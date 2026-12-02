@@ -17,7 +17,7 @@ export async function studentLogin(_state: StudentLoginState, formData: FormData
   if (!admissionNo || !password) return { error: "Enter your student ID and password.", admissionNo };
 
   const ip = (await requestIp()) ?? "local";
-  if (!rateLimit(`student-login:${ip}:${admissionNo}`, 10, 10 * 60).ok) {
+  if (!(await rateLimit(`student-login:${ip}:${admissionNo}`, 10, 10 * 60)).ok) {
     return { error: "Too many sign-in attempts. Try again in a few minutes.", admissionNo };
   }
 

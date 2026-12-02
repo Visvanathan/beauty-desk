@@ -35,10 +35,25 @@ export function deviceLabel(userAgent: string | null | undefined): string {
   return os ? `${browser} on ${os}` : browser;
 }
 
-/** The request's IP address (first hop behind nginx). */
+/**
+ * The request's IP address.
+ *
+ * X-Forwarded-For is "client, proxy1, proxy2…", so the *last* entry is the one appended by the
+ * proxy nearest to us and is the only one a client can't forge. Behind two trusted proxies (a CDN
+ * in front of nginx) set TRUSTED_PROXY_HOPS=2 and the entry that many from the end is used.
+ * Preferring the first hop would let anyone rotate the header to dodge rate limits and the staff
+ * network allow-list.
+ */
 export async function requestIp(): Promise<string | null> {
   const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim().slice(0, 45) || null;
+  const forwarded = (h.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const hops = Math.max(1, Math.min(10, Math.round(Number(process.env.TRUSTED_PROXY_HOPS)) || 1));
+  const fromList = forwarded.length ? forwarded[Math.max(0, forwarded.length - hops)] : "";
+  const raw = fromList || h.get("x-real-ip") || h.get("x-vercel-forwarded-for") || "";
+  return raw.trim().slice(0, 45) || null;
 }
 
 /** Start a session and set its httpOnly cookie. Call from a Server Action or Route Handler. Returns the session id. */

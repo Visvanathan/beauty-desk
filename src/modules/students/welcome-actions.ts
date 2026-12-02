@@ -31,7 +31,7 @@ export async function sendWelcomeCode(code: string): Promise<CodeState> {
   const check = welcomeCheck(row, new Date());
   if (check !== "ok") return { error: WELCOME_MESSAGES[check] };
   if (isBlockedStatus(row!.student.status)) return { error: BLOCKED };
-  if (!rateLimit(`welcome-send:${(await requestIp()) ?? "local"}`, 10, 3600).ok) return { error: "Too many tries. Please wait a while, or ask the desk." };
+  if (!(await rateLimit(`welcome-send:${(await requestIp()) ?? "local"}`, 10, 3600)).ok) return { error: "Too many tries. Please wait a while, or ask the desk." };
   const sent = await sendOtp(row!.student.phone, "welcome");
   return sent.ok ? { sent: true } : { error: sent.error };
 }
@@ -61,7 +61,7 @@ export async function sendLoginCode(_s: CodeState, fd: FormData): Promise<CodeSt
   const phone = normalisePhone(typed);
   if (!phone) return { error: "Enter your phone number.", phone: typed };
   const ip = (await requestIp()) ?? "local";
-  if (!rateLimit(`student-otp:${ip}`, 10, 3600).ok) return { error: "Too many tries. Please wait a while.", phone: typed };
+  if (!(await rateLimit(`student-otp:${ip}`, 10, 3600)).ok) return { error: "Too many tries. Please wait a while.", phone: typed };
   const student = await db.student.findUnique({ where: { phone }, select: { status: true, archivedAt: true } });
   if (student && !student.archivedAt && !isBlockedStatus(student.status)) {
     const sent = await sendOtp(phone, "student-login");
@@ -75,7 +75,7 @@ export async function verifyLoginCode(_s: CodeState, fd: FormData): Promise<Code
   const typed = String(fd.get("phone") ?? "").trim().slice(0, 20);
   const phone = normalisePhone(typed);
   if (!phone) return { error: "Enter your phone number.", phone: typed };
-  if (!rateLimit(`student-otp-check:${(await requestIp()) ?? "local"}`, 20, 600).ok) return { sent: true, error: "Too many tries. Please wait a few minutes.", phone: typed };
+  if (!(await rateLimit(`student-otp-check:${(await requestIp()) ?? "local"}`, 20, 600)).ok) return { sent: true, error: "Too many tries. Please wait a few minutes.", phone: typed };
   const student = await db.student.findUnique({ where: { phone }, select: { id: true, status: true, archivedAt: true } });
   const problem = await verifyOtp(phone, "student-login", fd.get("otp"));
   if (problem || !student || student.archivedAt) return { sent: true, error: problem ?? "That code isn't right.", phone: typed };

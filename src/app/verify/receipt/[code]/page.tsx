@@ -6,7 +6,7 @@ import { hashToken } from "@/lib/auth/tokens";
 import { formatDay, isoDate, zonedIsoDate } from "@/lib/dates";
 import { formatINR, toNumber } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
-import { isReceiptCode } from "@/modules/fees/codes";
+import { isReceiptCode, isReceiptPaidToken } from "@/modules/fees/codes";
 import { PAYMENT_MODES, type PaymentModeKey } from "@/modules/fees/rules";
 import { BrandStyle } from "@/components/brand-style";
 import { Wordmark } from "@/components/wordmark";
@@ -19,11 +19,12 @@ export const metadata: Metadata = { title: "Receipt", robots: { index: false, fo
  */
 export default async function VerifyReceiptPage({ params, searchParams }: PageProps<"/verify/receipt/[code]">) {
   const code = (await params).code;
-  const paid = (await searchParams).paid === "1";
   const settings = await getSettings();
   const r = isReceiptCode(code)
     ? await db.receipt.findUnique({ where: { codeHash: hashToken(code) }, include: { student: { select: { name: true, admissionNo: true } }, payment: { select: { mode: true, receivedAt: true } } } })
     : null;
+  // the flag is signed by /pay/return, so adding ?paid=… by hand doesn't change the heading
+  const paid = !!r && isReceiptPaidToken(r.nonce, (await searchParams).paid);
   const tz = settings.timezone;
 
   return (

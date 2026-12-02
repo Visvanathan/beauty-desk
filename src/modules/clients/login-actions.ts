@@ -25,7 +25,7 @@ export async function sendClientCode(_s: ClientCodeState, fd: FormData): Promise
   const phone = normalisePhone(typed);
   if (!(await getSettings()).feature_parlour) return { error: "Client accounts aren't open.", phone: typed };
   if (!phone) return { error: "Enter your phone number.", phone: typed };
-  if (!rateLimit(`client-otp:${(await requestIp()) ?? "local"}`, 10, 3600).ok) return { error: "Too many tries. Please wait a while.", phone: typed };
+  if (!(await rateLimit(`client-otp:${(await requestIp()) ?? "local"}`, 10, 3600)).ok) return { error: "Too many tries. Please wait a while.", phone: typed };
   const client = await db.client.findUnique({ where: { phone }, select: { blockedAt: true } });
   if (!client?.blockedAt) {
     const sent = await sendOtp(phone, "client-login");
@@ -38,7 +38,7 @@ export async function verifyClientCode(_s: ClientCodeState, fd: FormData): Promi
   const typed = String(fd.get("phone") ?? "").trim().slice(0, 20);
   const phone = normalisePhone(typed);
   if (!phone) return { error: "Enter your phone number.", phone: typed };
-  if (!rateLimit(`client-otp-check:${(await requestIp()) ?? "local"}`, 20, 600).ok) return { sent: true, error: "Too many tries. Please wait a few minutes.", phone: typed };
+  if (!(await rateLimit(`client-otp-check:${(await requestIp()) ?? "local"}`, 20, 600)).ok) return { sent: true, error: "Too many tries. Please wait a few minutes.", phone: typed };
   const problem = await verifyOtp(phone, "client-login", fd.get("otp"));
   if (problem) return { sent: true, error: problem, phone: typed };
 

@@ -24,6 +24,10 @@ export async function GET(request: Request, ctx: RouteContext<"/admin/students/[
     const admission = await db.admission.findFirst({ where: { id: Number(q.get("signature")) || 0, studentId: student.id }, select: { consentSignature: true } });
     return privateFileResponse(admission?.consentSignature, "signature.png");
   }
+  if (q.has("leave")) {
+    const leave = await db.leaveRequest.findFirst({ where: { id: Number(q.get("leave")) || 0, studentId: student.id }, select: { file: true } });
+    return privateFileResponse(leave?.file);
+  }
   const doc = await db.studentDocument.findFirst({ where: { id: Number(q.get("doc")) || 0, studentId: student.id } });
   if (!doc) return new Response("Not found", { status: 404 });
   if (/id proof|aadhaar|pan|passport|licen/i.test(doc.kind)) {

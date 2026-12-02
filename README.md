@@ -239,7 +239,7 @@ Each phase ends with working screens, seeded demo data and tests for its busines
 - [x] **Phase 4, enquiries (CRM, manual part):** leads, website enquiry form (`/enquiry`), enquiry QR posters with source tags (`/e/<slug>`, print-ready A4 / A5 / standee page), pipeline board and list, counsellor assignment (round robin, by branch or manual; away dates), follow-ups with today's list, tasks, notes and call log, duplicate check and merge, lost reasons with a "try again on" date. Settings → Enquiries for stages, sources, lost reasons and the form text. Seed: 120 demo leads, 3 posters, a second counsellor. Then completed: **CSV import** (column mapping, skip or update duplicates, up to 2,000 rows a file), **convert to admission**, **CRM reports** (funnel, by source / counsellor / course / poster, lost reasons, first-response time, CSV export), the **bridal & events pipeline** (its own stages, event date, venue, quote and advance; public form at `/enquiry/bridal`), and two **optional** extras that stay off until switched on: a **phone code on the enquiry form** (WhatsApp, MSG91 or console) and **WhatsApp automations** (new number → lead, course-menu auto-reply, thank-you after the form, visit reminder the day before, "we tried calling you" after missed calls), plus the counsellors' morning list. Seed: 12 demo bridal enquiries.
 - [x] **Phase 5, admissions and students:** admission form (from a lead or walk-in) with fee plan, kit and a discount within the role's limit, admission number per branch and financial year; **photo and ID proof** (only the last 4 kept, shown masked); **documents checklist** from Settings → Admissions (uploaded or "to collect", verify, private files for staff only); **consent** (terms and refund policy in full, signature on screen or on paper, terms version recorded); students list with status and "documents to collect" filters; **student profile** with Overview, Documents, Timeline and Portal & ID card tabs; **status changes** (on hold with return date, completed, dropped with reason, alumni; enrolments follow, sessions end); **batch transfer** within the same course; **admission slip** (A4 / A5, with timetable, fee due dates and the welcome QR); **welcome QR** (`/q/W…`, 7 days, one use, code to the phone on record); **ID card** (credit-card size, front and back, `/q/I…` shows staff the profile and others only the first name, reissue revokes the old card); student **portal sign-in by phone + code** (password kept as a fallback), ID card in the portal, sign out. Seed: 16 demo students from the admitted enquiries. *Moved to later phases:* receipt and first payment (Phase 6), upgrade with fee difference and make-up classes (Phase 6 / 7), kiosk PIN (Phase 2), bulk ID card printing and the remaining list filters (fee status, attendance) once fees and attendance exist, draft admissions.
 - [x] **Phase 6, fees and payments:** a **fee plan with instalments** per enrolment, made from the frozen fee terms at admission (existing enrolments were backfilled by the migration); **first payment at admission** with its receipt; **discounts above the role's limit wait for approval** (the admission is a draft that takes no seat; the approver can give the amount asked, less, or none); **collect fee** screen (search or scan the ID card), allocation to the oldest instalment first or chosen by hand, **overpayment kept as credit** and usable as a payment mode; **receipts** numbered per branch and financial year (`MAIN/R/26-27/00042`) with the GST break-up (CGST + SGST, or IGST for another state), balance left, next due date and a **verify QR** (`/verify/receipt/<code>`); **void** with a reason (number kept, marked VOID); **refunds** with their own numbered note, from fees paid or from credit, with the refund policy shown; **late fee** (none / once / per day with a cap, never for students on hold, waivable with a reason); **dues list** with ageing and a WhatsApp reminder per row; **payments list** with totals per mode and CSV export; **cash book and day close** (the desk counts, the accountant confirms, differences logged); **Razorpay payment links** from the fee page, the portal's **Pay now** and reminders, recorded by the return URL or the **webhook** (`/api/webhooks/razorpay`); **WhatsApp fee reminders** (-3, 0, 3, 7, 15 days, off until switched on) and receipts by email / WhatsApp; **course upgrade** with the fee difference as a new instalment; transfers and upgrades recorded in `enrolment_changes`; **fee page in the student portal**; Fees tab on the student profile, fee column and "fees overdue" filter on the students list. Settings → Fees. Seed: fee plans and 10 demo payments. Like the slip and ID card, receipts and refund notes are print pages (print or save as PDF), not generated PDF files. *Moved to later phases:* custom plans typed by the desk, referral rewards, Razorpay refunds through the API (refund in the Razorpay dashboard, then record it), bulk reminders from the dues list, the dashboard's fee widgets (Phase 12).
-- [ ] **Phase 7, attendance:** trainer's class screen with rotating class QR, student scan with checks (signed in, enrolled, within time window, optional location), trainer scans ID cards, manual register, kiosk mode, leave requests, staff check-in QR, attendance % and absent alerts.
+- [x] **Phase 7, attendance:** trainer's class screen with rotating class QR, student scan with checks (signed in, enrolled, within time window, optional location), trainer scans ID cards, manual register, kiosk mode (Settings → Kiosks, `/kiosk`), leave requests (approve/decline, desk recording), staff check-in QR and check-in log, attendance % and absent / low-attendance alerts from `/api/cron/attendance`. Unit tests for the rules in `tests/unit/attendance.test.ts`.
 - [ ] **Phase 8, assessments and certificates:** assessment marks and photos, certificate template designer, eligibility rules, bulk generate, numbered PDF with verify QR, public `/verify` page, send by WhatsApp and email.
 - [ ] **Phase 9, online learning:** public course catalogue and course pages, online checkout with Razorpay and coupons, video provider interface (Bunny Stream and local drivers), lesson player with watermark and progress, drip release, notes, quizzes, practical assignments with trainer grading, completion certificates, access expiry, device limit, reviews.
 - [ ] **Phase 10, inventory and operations:** items, kits, stock per branch, stock movements, transfers, stock count, suppliers, purchase orders, receiving, supplier bills and payments, kit issue by QR, consumables per batch, desk sales, low stock and expiry alerts.
@@ -253,7 +253,7 @@ Each phase ends with working screens, seeded demo data and tests for its busines
 
 ## Setup (once Phase 1 is built)
 
-**You need:** Node.js 22, PostgreSQL 17 and Redis.
+**You need:** Node.js 22 and PostgreSQL 17. Redis is only needed if you set `UPSTASH_REDIS_*` for shared rate-limit counters; otherwise the counters stay in memory.
 
 ```bash
 npm install
@@ -261,8 +261,11 @@ cp .env.example .env          # fill in DATABASE_URL and the other values
 npm run db:deploy             # create the tables
 npm run db:seed:demo          # first Owner admin + demo academy (npm run db:seed = empty academy)
 npm run dev                   # website: http://localhost:3000, admin: /admin, student portal: /portal
-npm run worker                # background jobs, in a second terminal
 ```
+
+**Deploying:** `npm run build` builds without touching the database; run `npm run db:deploy` once (or on every release) before starting. `npm run build:deploy` does both in one step. Uploaded files live on local disk unless `UPLOAD_DIR` points at a mounted volume — a serverless host such as Vercel loses them between deploys, so use a persistent volume or object storage for a real academy. Behind a proxy set `TRUSTED_PROXY_HOPS` to the number of proxies you run.
+
+Background work (reminders, late fees, closing registers) runs from the `/api/cron/*` routes below — point the server's crontab at them. A separate BullMQ worker is planned for a later phase.
 
 ### Schedule
 
@@ -280,20 +283,26 @@ Fees run from `/api/cron/fees` once a day (late fees, WhatsApp fee reminders, ex
 0 10 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-academy.example/api/cron/fees > /dev/null
 ```
 
+Attendance runs from `/api/cron/attendance` every 10 minutes. It closes registers that are due, sends the absent message, and raises the low-attendance and absence-run alerts:
+
+```bash
+*/10 * * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-academy.example/api/cron/attendance > /dev/null
+```
+
 ### Online fee payments (Razorpay)
 
 Put `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `.env` (test keys first). Payment links then appear on the student's Fees tab and the portal shows **Pay now**. In the Razorpay dashboard add the webhook `{APP_URL}/api/webhooks/razorpay` with the events `payment_link.paid`, `payment_link.cancelled` and `payment_link.expired`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`. The student's return from Razorpay records the payment too, so the webhook is the safety net for a closed tab.
 
 ### Demo mode
 
-With `DEMO_MODE=true` in `.env` (after `npm run db:seed:demo`), the staff sign-in page shows a clearly marked **Demo version** panel listing one account per role with a one-click **Sign in**, and the admin panel shows a **Demo version** bar with **Switch role**. Demo accounts are locked: their email, password and access can't be changed.
+With `DEMO_MODE=true` in `.env` (after `npm run db:seed:demo`), the staff sign-in page shows a clearly marked **Demo version** panel listing one account per role with a one-click **Sign in**, and the admin panel shows a **Demo version** bar with **Switch role**. Demo accounts are locked: their email, password and access can't be changed. In production demo mode is refused unless `ALLOW_DEMO=true` as well, so a stray `DEMO_MODE` can't expose a live academy.
 
 | Role | Email | Password |
 |---|---|---|
-| Owner | `DEMO_ADMIN_EMAIL` (default `admin@example.com`) | `DEMO_ADMIN_PASSWORD` from `.env` |
+| Owner | `DEMO_ADMIN_EMAIL` (only shown when set) | `DEMO_ADMIN_PASSWORD` from `.env` |
 | Manager, Counsellor, Front desk, Accountant, Trainer, Store keeper, Receptionist, Stylist | `manager@`, `counsellor@`, `desk@`, `accounts@`, `trainer@`, `stores@`, `reception@`, `stylist@example.com` | `demo12345` |
 
-**Leave `DEMO_MODE` blank for a real academy.** Nothing about the demo is shown then, and the demo seed should not be run.
+**Leave `DEMO_MODE` and `ALLOW_DEMO` blank for a real academy.** Nothing about the demo is shown then, and the demo seed should not be run. The demo Owner uses only `DEMO_ADMIN_*`, never the real `ADMIN_*` credentials.
 
 To test QR login on your phone during development, the phone must reach the dev server: run `npm run dev -- -H 0.0.0.0` and set `APP_URL` to your computer's LAN address (for example `http://192.168.1.20:3000`), or use a tunnel. The phone camera opens the URL in the QR, so `localhost` won't work. See [docs/QR-LOGIN.md § Development](docs/QR-LOGIN.md#development-and-testing).
 

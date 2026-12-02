@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { verifyLinkCallback } from "@/modules/payments/razorpay";
 import { recordLinkPayment } from "@/modules/fees/service";
-import { receiptCode } from "@/modules/fees/codes";
+import { receiptCode, receiptPaidToken } from "@/modules/fees/codes";
 
 /**
  * Where Razorpay sends the student after paying a link. The signature proves the payment, so no
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   if (!ok) return NextResponse.redirect(new URL("/portal/fees?payment=failed", req.url));
   try {
     const receipt = await recordLinkPayment(linkId, paymentId);
-    if (receipt) return NextResponse.redirect(new URL(`/verify/receipt/${receiptCode(receipt.nonce)}?paid=1`, req.url));
+    if (receipt) return NextResponse.redirect(new URL(`/verify/receipt/${receiptCode(receipt.nonce)}?paid=${receiptPaidToken(receipt.nonce)}`, req.url));
   } catch (e) {
     console.error("[razorpay] return failed", e);
   }

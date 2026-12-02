@@ -40,6 +40,13 @@ import {
 
 const QR_COOKIE = "bd_qr";
 
+/** Staff number-match choices, signed with AUTH_SECRET. Fail closed, like every other signed code. */
+function matchChoicesFor(requestId: number, number: number) {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error("AUTH_SECRET is not set.");
+  return matchChoices(number, createHmac("sha256", secret).update(`qr-match:${requestId}`).digest());
+}
+
 export function qrEnabled(audience: Audience, settings: Settings): boolean {
   return audience === "STAFF" ? settings.qr_login_staff : audience === "STUDENT" ? settings.qr_login_student : settings.qr_login_client && settings.feature_parlour;
 }
@@ -62,7 +69,7 @@ export async function startLoginRequest(audience: Audience): Promise<StartResult
   const settings = await getSettings();
   if (!qrEnabled(audience, settings)) return { ok: false, error: "QR sign-in is switched off." };
   const ip = await requestIp();
-  if (!rateLimit(`qr-start:${ip ?? "local"}`, QR_LOGIN.startsPer10Min, 600).ok) return { ok: false, error: "Too many codes from this computer. Wait a few minutes and try again." };
+  if (!(await rateLimit(`qr-start:${ip ?? "local"}`, QR_LOGIN.startsPer10Min, 600)).ok) return { ok: false, error: "Too many codes from this computer. Wait a few minutes and try again." };
 
   const secret = (await browserSecret(true))!;
   const code = `L${newToken(16)}`;
@@ -199,7 +206,7 @@ export type ScanView =
 export async function scanLoginCode(code: string): Promise<ScanView> {
   const refused = (r: Refusal): ScanView => ({ state: "refused", message: messageFor(r) });
   if (!isLoginCode(code)) return refused("expired");
-  if (!rateLimit(`qr-scan:${(await requestIp()) ?? "local"}`, QR_LOGIN.scansPerMinute, 60).ok) return { state: "refused", message: "Too many scans. Wait a minute and try again." };
+  if (!(await rateLimit(`qr-scan:${(await requestIp()) ?? "local"}`, QR_LOGIN.scansPerMinute, 60)).ok) return { state: "refused", message: "Too many scans. Wait a minute and try again." };
 
   const row = await db.qrLoginRequest.findUnique({ where: { codeHash: hashToken(code) } });
   if (!row) return refused("expired");
@@ -232,7 +239,7 @@ export async function scanLoginCode(code: string): Promise<ScanView> {
     device: row.requesterDevice ?? "A browser",
     ip: row.requesterIp,
     madeAt: row.createdAt.toISOString(),
-    choices: audience === "STAFF" && row.matchNumber ? matchChoices(row.matchNumber, createHmac("sha256", process.env.AUTH_SECRET ?? "dev").update(`qr-match:${row.id}`).digest()) : null,
+    choices: audience === "STAFF" && row.matchNumber ? matchChoicesFor(row.id, row.matchNumber) : null,
     // a different network is normal (phone on mobile data), so it is a gentle hint, not a block
     ipWarning: !!row.requesterIp && !!myIp && row.requesterIp !== myIp,
   };

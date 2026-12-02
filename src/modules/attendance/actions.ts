@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { readSession } from "@/lib/auth/session";
+import { destroySession, readSession } from "@/lib/auth/session";
 import { dateOnly, todayIso } from "@/lib/dates";
 import { isFile, PRIVATE_DOCUMENT_TYPES, saveUpload, UploadError } from "@/lib/storage";
 import { getSettings } from "@/modules/settings/service";
@@ -156,6 +156,9 @@ export async function createKiosk(_prev: FormState, fd: FormData): Promise<FormS
   const branch = await db.branch.findFirst({ where: { id: branchId, isActive: true, ...(scope && { id: { in: scope } }) } });
   if (!branch) return { error: "Choose a branch." };
   await makeKiosk({ name, branchId, modes, staffId: me.id });
+  // this browser is now a kiosk, not a signed-in staff device: leaving the admin session open
+  // would hand the whole panel to anyone who walks up to it
+  await destroySession("STAFF");
   redirect("/kiosk");
 }
 

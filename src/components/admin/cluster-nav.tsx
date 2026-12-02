@@ -169,6 +169,8 @@ export const SETTINGS_NAV: ClusterItem[] = [
   { label: "Branches", href: "/admin/settings/branches", icon: "store" },
   { label: "Admissions", href: "/admin/settings/admissions", icon: "inbox" },
   { label: "Fees", href: "/admin/settings/fees", icon: "rupee" },
+  { label: "Attendance", href: "/admin/settings/attendance", icon: "calendar" },
+  { label: "Kiosks", href: "/admin/settings/kiosks", icon: "qr" },
   { label: "Sign-in & QR", href: "/admin/settings/signin", icon: "qr" },
   { label: "Enquiries", href: "/admin/settings/enquiries", icon: "inbox", group: "Enquiries" },
   { label: "Pipeline & sources", href: "/admin/settings/enquiries/pipeline", icon: "squares", group: "Enquiries" },

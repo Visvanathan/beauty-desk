@@ -33,7 +33,7 @@ const fail = (message: string, extra: Partial<Extract<ScanResult, { ok: false }>
 
 /** A student's phone scanned the class QR (docs/QR-LOGIN.md § 8.3). Called from a Server Action (it sets the bd_dev cookie). */
 export async function markByClassCode(code: string, location: Loc): Promise<ScanResult> {
-  if (!rateLimit(`class-scan:${(await requestIp()) ?? "local"}`, 60, 60).ok) return fail("Too many scans. Wait a minute and try again.");
+  if (!(await rateLimit(`class-scan:${(await requestIp()) ?? "local"}`, 60, 60)).ok) return fail("Too many scans. Wait a minute and try again.");
   const now = new Date();
   const check = checkSignedCode(code, now);
   if (!check.ok || check.kind !== "C") return fail(SCAN_MESSAGES[check.ok ? "invalid" : check.reason]);
@@ -125,7 +125,7 @@ export async function markByCardForSession(value: string, sessionId: number, sta
 
 /** A kiosk scans an ID card: the student's class running now (or about to start) at this branch (docs/QR-LOGIN.md § 7.3). */
 export async function markByCardAtKiosk(value: string, kiosk: { id: number; branchId: number }): Promise<CardResult> {
-  if (!rateLimit(`kiosk-scan:${kiosk.id}`, 120, 60).ok) return { ok: false, message: "Too many scans. Wait a moment." };
+  if (!(await rateLimit(`kiosk-scan:${kiosk.id}`, 120, 60)).ok) return { ok: false, message: "Too many scans. Wait a moment." };
   const student = await cardStudent(value);
   if (!student) return { ok: false, message: "Card not valid. Please see the desk." };
   const who = { name: student.name, studentId: student.id, hasPhoto: !!student.photo };
@@ -164,7 +164,7 @@ export type CheckInResult = { ok: true; title: string; detail: string } | { ok: 
 
 /** A staff phone scanned the check-in QR (kiosk: rotating; poster: permanent, location required). */
 export async function checkInByCode(code: string, location: Loc): Promise<CheckInResult> {
-  if (!rateLimit(`staff-scan:${(await requestIp()) ?? "local"}`, 30, 60).ok) return { ok: false, message: "Too many scans. Wait a minute and try again." };
+  if (!(await rateLimit(`staff-scan:${(await requestIp()) ?? "local"}`, 30, 60)).ok) return { ok: false, message: "Too many scans. Wait a minute and try again." };
   const now = new Date();
   const check = checkSignedCode(code, now);
   if (!check.ok || check.kind !== "S") return { ok: false, message: check.ok || check.reason === "invalid" ? "This isn't a staff check-in code." : "This code has changed. Scan the screen again." };

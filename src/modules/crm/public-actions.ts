@@ -42,7 +42,7 @@ export async function sendEnquiryCode(phoneInput: string): Promise<{ ok?: boolea
   const phone = normalisePhone(phoneInput);
   if (!phone) return { error: "Please check the mobile number." };
   const ip = (await requestIp()) ?? "unknown";
-  if (!rateLimit(`otp:ip:${ip}`, 6, 3600).ok) return { error: "Too many codes from this connection. Please try again later, or call us." };
+  if (!(await rateLimit(`otp:ip:${ip}`, 6, 3600)).ok) return { error: "Too many codes from this connection. Please try again later, or call us." };
   const r = await sendOtp(phone, "enquiry");
   return r.ok ? { ok: true } : { error: r.error };
 }
@@ -57,7 +57,7 @@ export async function submitEnquiry(_s: EnquiryState, fd: FormData): Promise<Enq
   if (String(fd.get("company") ?? "").trim()) return { sent: true };
 
   const ip = (await requestIp()) ?? "unknown";
-  if (!rateLimit(`enquiry:ip:${ip}`, 5, 600).ok) return { error: "Too many enquiries from this connection. Please try again in a few minutes, or call us." };
+  if (!(await rateLimit(`enquiry:ip:${ip}`, 5, 600)).ok) return { error: "Too many enquiries from this connection. Please try again in a few minutes, or call us." };
 
   const parsed = EnquirySchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors as Record<string, string[]>, values: typed(fd) };
@@ -71,7 +71,7 @@ export async function submitEnquiry(_s: EnquiryState, fd: FormData): Promise<Enq
     const problem = await verifyOtp(phone, "enquiry", fd.get("otp"));
     if (problem) return { errors: { otp: [problem] }, values: typed(fd) };
   }
-  if (!rateLimit(`enquiry:phone:${phone}`, 3, 3600).ok) return { sent: true };
+  if (!(await rateLimit(`enquiry:phone:${phone}`, 3, 3600)).ok) return { sent: true };
 
   const slug = String(fd.get("poster") ?? "").trim();
   const poster = slug ? await db.enquiryPoster.findFirst({ where: { slug, isActive: true }, include: { source: true } }) : null;

@@ -12,3 +12,15 @@ export function receiptCode(nonce: string, secret = process.env.AUTH_SECRET ?? "
 }
 
 export const isReceiptCode = (code: string) => /^R[A-Za-z0-9_-]{22}$/.test(code);
+
+/**
+ * The "thank you" flag after a Razorpay payment, signed so a receipt link can't be edited to show
+ * "Payment received". Only /pay/return (which has checked Razorpay's signature) can make one.
+ */
+export function receiptPaidToken(nonce: string, secret = process.env.AUTH_SECRET ?? ""): string {
+  if (!secret) throw new Error("AUTH_SECRET is not set.");
+  return createHmac("sha256", secret).update(`receipt-paid:${nonce}`).digest("base64url").slice(0, 22);
+}
+
+export const isReceiptPaidToken = (nonce: string, token: string | string[] | undefined) =>
+  typeof token === "string" && token.length === 22 && token === receiptPaidToken(nonce);

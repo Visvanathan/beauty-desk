@@ -19,7 +19,7 @@ export async function payNow(_s: PayState, fd: FormData): Promise<PayState> {
   if (!session?.studentId) redirect("/login");
   const student = await db.student.findUnique({ where: { id: session.studentId }, select: { id: true, status: true } });
   if (!student || isBlockedStatus(student.status)) redirect("/login");
-  if (!rateLimit(`paynow:${student.id}`, 6, 600).ok) return { error: "Too many tries. Wait a few minutes and try again." };
+  if (!(await rateLimit(`paynow:${student.id}`, 6, 600)).ok) return { error: "Too many tries. Wait a few minutes and try again." };
 
   const open = await openInstalments(db, student.id);
   const target = String(fd.get("instalment") ?? "");

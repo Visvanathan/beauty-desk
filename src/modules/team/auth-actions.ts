@@ -29,7 +29,7 @@ export async function staffLogin(_state: LoginState, formData: FormData): Promis
   if (!parsed.success) return { error: "Enter your email and password.", email };
 
   const ip = (await requestIp()) ?? "local";
-  const limit = rateLimit(`staff-login:${ip}:${parsed.data.email}`, 10, 10 * 60);
+  const limit = await rateLimit(`staff-login:${ip}:${parsed.data.email}`, 10, 10 * 60);
   if (!limit.ok) return { error: `Too many attempts. Try again in ${Math.ceil(limit.retryAfter / 60)} min.`, email };
 
   const staff = await db.staff.findUnique({ where: { email: parsed.data.email } });

@@ -19,7 +19,7 @@ const STATUS_WORD: Record<string, string> = { PRESENT: "Present", LATE: "Late" }
  * and the device camera where the browser can read QR codes itself (BarcodeDetector: Chrome on
  * Android, Edge, Safari 17+). The same card twice within 4 seconds is read once.
  */
-export function CardScanner({ action, photoUrl, big = false }: { action: (value: string) => Promise<ScanAnswer>; /** with {id} for the student id */ photoUrl: string; big?: boolean }) {
+export function CardScanner({ action, photoUrl, big = false }: { action: (value: string) => Promise<ScanAnswer>; /** with {id} for the student id; omit where there is no staff session (a kiosk) */ photoUrl?: string; big?: boolean }) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [answer, setAnswer] = useState<ScanAnswer | null>(null);
@@ -132,7 +132,7 @@ export function CardScanner({ action, photoUrl, big = false }: { action: (value:
 
       {answer && (
         <div role="status" className={cx("flex items-center gap-4 rounded-xl p-4 ring-1", answer.ok ? "bg-green-50 ring-green-600/20" : "bg-red-50 ring-red-600/20", big && "p-6")}>
-          {answer.hasPhoto && answer.studentId ? (
+          {answer.hasPhoto && answer.studentId && photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photoUrl.replace("{id}", String(answer.studentId))} alt="" className={cx("rounded-xl object-cover", big ? "size-28" : "size-14")} />
           ) : answer.ok ? (
