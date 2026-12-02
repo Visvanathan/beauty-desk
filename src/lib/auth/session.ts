@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import type { SessionKind, SignInMethod } from "@/generated/prisma/enums";
 import { hashToken, newToken } from "./tokens";
 import { getSettings } from "@/modules/settings/service";
+import { sessionsToEnd } from "@/modules/learning/rules";
 
 /** Cookie names. The three logins (staff, students, parlour clients) have separate sessions. */
 export const SESSION_COOKIE = { STAFF: "bd_staff", STUDENT: "bd_student", CLIENT: "bd_client" } as const;
@@ -79,6 +80,9 @@ export async function createSession(
     },
   });
 
+  // students: only so many signed-in devices; the least recently used are signed out (Settings → Online learning)
+  if (kind === "STUDENT") await enforceDeviceLimit(userId, session.id);
+
   (await cookies()).set(SESSION_COOKIE[kind], token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -87,6 +91,14 @@ export async function createSession(
     ...((remember || kind !== "STAFF") && { expires: expiresAt }),
   });
   return session.id;
+}
+
+async function enforceDeviceLimit(studentId: number, keepId: number) {
+  const limit = Math.max(0, Math.round(Number((await getSettings()).learning_device_limit)) || 0);
+  if (!limit) return;
+  const others = await db.session.findMany({ where: { studentId, expiresAt: { gt: new Date() }, NOT: { id: keepId } }, select: { id: true, lastSeenAt: true } });
+  const end = sessionsToEnd(others, limit);
+  if (end.length) await db.session.deleteMany({ where: { id: { in: end } } });
 }
 
 /** The session row behind the cookie, or null when missing / expired. */

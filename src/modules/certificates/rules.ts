@@ -149,7 +149,9 @@ export function eligibility(i: EligibilityInput): { eligible: boolean; checks: C
     ok: !ENDED.has(i.enrolmentStatus),
     detail: ENDED.has(i.enrolmentStatus) ? `The enrolment is ${i.enrolmentStatus.toLowerCase()}` : "Active or completed",
   });
-  if (i.rules.minAttendance > 0) {
+  // online-only enrolments have no classes or classroom assessments: lessons, quizzes and assignments count instead
+  const online = i.mode === "ONLINE";
+  if (i.rules.minAttendance > 0 && !online) {
     const pct = i.attendancePercent;
     checks.push({
       key: "attendance",
@@ -158,7 +160,7 @@ export function eligibility(i: EligibilityInput): { eligible: boolean; checks: C
       detail: pct === null ? "No classes marked yet" : `${pct}%`,
     });
   }
-  if (i.rules.assessmentsPassed) {
+  if (i.rules.assessmentsPassed && !online) {
     const a = i.assessments;
     checks.push({
       key: "assessments",
@@ -190,6 +192,13 @@ export function eligibility(i: EligibilityInput): { eligible: boolean; checks: C
   }
   return { eligible: checks.every((c) => c.ok), checks };
 }
+
+/**
+ * Online certificates are issued by themselves the moment the last rule is met, once only: an
+ * enrolment that ever had a certificate (even a revoked one) is left to staff.
+ */
+export const shouldAutoIssue = (input: { mode: string; eligible: boolean; certificatesEver: number; lessonsPercent: number | null }) =>
+  input.mode !== "OFFLINE" && input.eligible && input.certificatesEver === 0 && input.lessonsPercent !== null && input.lessonsPercent >= 100;
 
 /**
  * Can this staff member issue? Eligible students: anyone with certificates.edit. Not eligible: only

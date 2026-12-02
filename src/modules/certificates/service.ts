@@ -10,6 +10,7 @@ import type { Settings } from "@/modules/settings/defaults";
 import { sendWhatsApp } from "@/modules/whatsapp/send";
 import { summaries } from "@/modules/attendance/service";
 import { feeSummary, fyLabel } from "@/modules/fees/rules";
+import { lessonPercents } from "@/modules/learning/progress";
 import type { Prisma } from "@/generated/prisma/client";
 import { certificateCode } from "./codes";
 import {
@@ -63,6 +64,7 @@ export async function checkEnrolments(enrolmentIds: number[], settings: Settings
     },
   });
   const attendance = await summaries(enrolmentIds, settings);
+  const lessons = await lessonPercents(enrolments.filter((e) => e.mode !== "OFFLINE").map((e) => ({ id: e.id, courseId: e.courseId })));
   const bands = parseGradeBands(settings.grade_bands);
   const today = todayIso(settings.timezone);
   for (const e of enrolments) {
@@ -83,8 +85,7 @@ export async function checkEnrolments(enrolmentIds: number[], settings: Settings
       attendancePercent: pct,
       assessments: a,
       feeBalance: fees,
-      // online lessons arrive with Phase 9; until then the rule is left out
-      lessonsPercent: null,
+      lessonsPercent: lessons.get(e.id) ?? null,
     });
     out.set(e.id, { enrolmentId: e.id, ...r, assessments: a, attendancePercent: pct, feeBalance: fees, grade: a.total ? gradeFor(a.percent, bands) : null });
   }
@@ -114,7 +115,7 @@ export type CertificateSnapshot = {
  */
 export async function issueCertificate(
   tx: Tx,
-  input: { enrolmentId: number; staffId: number; grade: string | null; percent: number | null; overrideReason: string | null; replacesId?: number | null; tz: string },
+  input: { enrolmentId: number; staffId: number | null; grade: string | null; percent: number | null; overrideReason: string | null; replacesId?: number | null; tz: string },
 ) {
   const e = await tx.enrolment.findUniqueOrThrow({
     where: { id: input.enrolmentId },

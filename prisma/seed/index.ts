@@ -15,6 +15,7 @@ import { seedCrmBasics, seedDemoCrm } from "./demo-crm";
 import { seedDemoStudents } from "./demo-students";
 import { seedDemoFees } from "./demo-fees";
 import { seedDemoCertificates } from "./demo-certificates";
+import { seedDemoLearning } from "./demo-learning";
 
 const db = new PrismaClient({ adapter: databaseAdapter() });
 const withDemo = process.argv.includes("--demo");
@@ -93,6 +94,7 @@ async function main() {
     await seedDemoStudents(db);
     await seedDemoFees(db);
     await seedDemoCertificates(db);
+    await seedDemoLearning(db);
   }
 }
 

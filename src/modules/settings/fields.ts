@@ -251,6 +251,50 @@ export const SETTING_PAGES: SettingPage[] = [
       },
     ],
   },
+  // Online learning: access, refunds and messages (docs/modules/02-online-learning.md)
+  {
+    id: "learning",
+    title: "Online learning",
+    href: "/admin/settings/learning",
+    sections: [
+      {
+        title: "Access and account sharing",
+        description: "Each course sets its own access period and drip in its content builder. Screen recording can't be fully stopped on the web; the moving watermark with the student's name and phone is the deterrent.",
+        icon: "lock",
+        fields: [
+          { key: "learning_device_limit", label: "Signed-in devices per student", type: "number", half: true, help: "Signing in on one more device signs out the least recently used. 0 = no limit." },
+          { key: "learning_unusual_ips", label: "Flag after this many IP addresses in a day", type: "number", half: true, help: "Shown on the student for you to check. 0 = off." },
+          { key: "learning_checkout_otp", label: "Confirm the buyer's phone with a code at checkout", type: "bool", help: "Only when a phone-code channel (OTP_DRIVER) is set up in .env." },
+          { key: "learning_submission_mb", label: "Largest assignment upload (MB)", type: "number", half: true },
+        ],
+      },
+      {
+        title: "Refunds",
+        description: "Refund an online purchase from Online learning → Sales. Razorpay refunds are made in the Razorpay dashboard; record them here to remove access.",
+        icon: "rupee",
+        fields: [
+          { key: "learning_refund_days", label: "Refund window (days)", type: "number", half: true, help: "0 = no refunds." },
+          { key: "learning_refund_max_percent", label: "Only while under this % complete", type: "number", half: true },
+        ],
+      },
+      {
+        title: "Messages",
+        description: "WhatsApp templates (needs WhatsApp in .env, approved templates and the schedule).",
+        icon: "chat",
+        column: "aside",
+        fields: [
+          { key: "learning_welcome_whatsapp", label: "Send the receipt and Start learning link after a purchase", type: "bool" },
+          { key: "learning_welcome_template", label: "Purchase template", type: "text", help: "{{1}} first name, {{2}} course, {{3}} link." },
+          { key: "learning_graded_whatsapp", label: "Tell the student when an assignment is graded", type: "bool" },
+          { key: "learning_graded_template", label: "Graded template", type: "text", help: "{{1}} first name, {{2}} assignment, {{3}} Approved / Redo, {{4}} link." },
+          { key: "learning_nudges", label: "Nudge inactive students and expiring access", type: "bool" },
+          { key: "learning_inactive_days", label: "Inactive for (days)", type: "number", help: "0 = no inactivity nudge." },
+          { key: "learning_nudge_template", label: "Continue learning template", type: "text", help: "{{1}} first name, {{2}} course, {{3}} link." },
+          { key: "learning_expiry_template", label: "Access ending template", type: "text", help: "{{1}} first name, {{2}} course, {{3}} end date." },
+        ],
+      },
+    ],
+  },
   // Admissions: documents checklist, terms and ID cards (docs/modules/01-academy-management.md § 5–6)
   {
     id: "admissions",

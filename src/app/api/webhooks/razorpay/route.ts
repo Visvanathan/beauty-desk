@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { verifyWebhookSignature } from "@/modules/payments/razorpay";
 import { recordLinkPayment } from "@/modules/fees/service";
+import { recordOrderPayment } from "@/modules/learning/checkout";
 
 type Entity = { id?: string; amount?: number; status?: string };
 type Event = { event?: string; payload?: { payment_link?: { entity?: Entity }; payment?: { entity?: Entity } } };
@@ -27,9 +28,12 @@ export async function POST(request: Request) {
   const payment = event.payload?.payment?.entity;
   try {
     if (event.event === "payment_link.paid" && link?.id && payment?.id) {
+      // an online course order, else a fee payment link
+      if (await recordOrderPayment(link.id, payment.id)) return new Response("ok");
       await recordLinkPayment(link.id, payment.id, typeof payment.amount === "number" ? payment.amount / 100 : undefined);
     } else if ((event.event === "payment_link.cancelled" || event.event === "payment_link.expired") && link?.id) {
       await db.paymentLink.updateMany({ where: { razorpayLinkId: link.id, status: "CREATED" }, data: { status: event.event === "payment_link.cancelled" ? "CANCELLED" : "EXPIRED" } });
+      await db.onlineOrder.updateMany({ where: { razorpayLinkId: link.id, status: "PENDING" }, data: { status: "CANCELLED" } });
     }
   } catch (e) {
     console.error("[razorpay] webhook failed", event.event, e);

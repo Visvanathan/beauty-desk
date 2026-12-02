@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AcademicCapIcon, ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, ClockIcon, ComputerDesktopIcon, PlusIcon, UserGroupIcon } from "@heroicons/react/24/outline";
+import { AcademicCapIcon, ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, ClockIcon, ComputerDesktopIcon, LockClosedIcon, PlayCircleIcon, PlusIcon, UserGroupIcon } from "@heroicons/react/24/outline";
+import { StarIcon } from "@heroicons/react/24/solid";
 import { db } from "@/lib/db";
-import { formatINR } from "@/lib/money";
+import { formatINR, toNumber } from "@/lib/money";
+import { siteUrl } from "@/lib/site-url";
+import { averageRating, formatDuration, LESSON_KINDS } from "@/modules/learning/rules";
+import { onlinePrice } from "@/modules/learning/checkout";
 import { getSettings } from "@/modules/settings/service";
 import { courseImage } from "@/content/site";
 import { btn, container, duration, Eyebrow, Photo, PublicShell } from "@/components/public-site";
@@ -13,7 +17,12 @@ type Props = PageProps<"/courses/[slug]">;
 async function getCourse(slug: string) {
   return db.course.findFirst({
     where: { slug, status: "PUBLISHED" },
-    include: { category: { select: { name: true } }, modules: { orderBy: { sortOrder: "asc" }, include: { topics: { orderBy: { sortOrder: "asc" }, select: { title: true } } } } },
+    include: {
+      category: { select: { name: true } },
+      modules: { orderBy: { sortOrder: "asc" }, include: { topics: { orderBy: { sortOrder: "asc" }, select: { title: true } } } },
+      sections: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { id: true, title: true, lessons: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { id: true, title: true, kind: true, isPreview: true, durationSec: true, video: { select: { durationSec: true } } } } } },
+      reviews: { where: { status: "APPROVED" }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, rating: true, body: true, reply: true, createdAt: true, student: { select: { name: true } } } },
+    },
   });
 }
 
@@ -29,6 +38,20 @@ export default async function CoursePage({ params }: Props) {
   const { slug } = await params;
   const [course, settings] = await Promise.all([getCourse(slug), getSettings()]);
   if (!course) notFound();
+  const rating = averageRating(course.reviews.map((r) => r.rating));
+  const price = onlinePrice(course);
+  const mrp = toNumber(course.mrp);
+  const lessonCount = course.sections.reduce((n, sec) => n + sec.lessons.length, 0);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Course",
+    name: course.name,
+    description: course.summary || course.description || course.name,
+    provider: { "@type": "Organization", name: settings.academy_name, sameAs: await siteUrl() },
+    ...(rating !== null && { aggregateRating: { "@type": "AggregateRating", ratingValue: rating, reviewCount: course.reviews.length } }),
+    offers: { "@type": "Offer", category: "Paid", price, priceCurrency: "INR" },
+    hasCourseInstance: { "@type": "CourseInstance", courseMode: course.mode === "OFFLINE" ? "Onsite" : course.mode === "ONLINE" ? "Online" : "Blended" },
+  };
   const highlights = Array.isArray(course.highlights) ? course.highlights.filter((item): item is string => typeof item === "string") : [];
   const checkout = course.mode === "ONLINE" || course.mode === "HYBRID";
   const actionHref = checkout ? `/checkout/${course.slug}` : `/enquiry?course=${course.id}`;
@@ -42,6 +65,7 @@ export default async function CoursePage({ params }: Props) {
 
   return (
     <PublicShell settings={settings}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <section className="border-b border-line bg-card">
         <div className={`${container} py-10 lg:py-14`}>
           <Link href="/courses" className="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-primary"><ArrowLeftIcon className="size-4" /> All courses</Link>
@@ -107,6 +131,52 @@ export default async function CoursePage({ params }: Props) {
               </div>
             </section>
           )}
+          {lessonCount > 0 && (
+            <section className="mt-14 first:mt-0">
+              <h2 className="font-serif text-3xl font-semibold text-secondary">Online lessons</h2>
+              <p className="mt-2 text-sm text-muted">{course.sections.length} sections · {lessonCount} lessons</p>
+              <div className="mt-6 divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
+                {course.sections.map((sec, index) => (
+                  <details key={sec.id} className="group" open={index === 0}>
+                    <summary className="flex cursor-pointer list-none items-center gap-4 px-6 py-5">
+                      <span className="flex-1 font-semibold text-secondary">{sec.title}</span>
+                      <span className="text-xs text-muted">{sec.lessons.length} lessons</span>
+                      <PlusIcon className="size-5 text-primary transition group-open:rotate-45" />
+                    </summary>
+                    <ul className="space-y-1 px-6 pb-5">
+                      {sec.lessons.map((l) => {
+                        const dur = formatDuration(l.video?.durationSec || l.durationSec);
+                        return (
+                          <li key={l.id} className="flex items-center gap-3 text-sm">
+                            {l.isPreview ? <PlayCircleIcon className="size-5 shrink-0 text-primary" /> : <LockClosedIcon className="size-4 shrink-0 text-muted" />}
+                            {l.isPreview ? <Link href={`/courses/${course.slug}/preview/${l.id}`} className="flex-1 font-medium text-primary hover:underline">{l.title}</Link> : <span className="flex-1 text-muted">{l.title}</span>}
+                            {l.isPreview && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-primary">Free preview</span>}
+                            <span className="w-14 text-right text-xs tabular-nums text-muted">{dur || LESSON_KINDS[l.kind].split(" ")[0]}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+          {course.reviews.length > 0 && (
+            <section className="mt-14 first:mt-0">
+              <h2 className="font-serif text-3xl font-semibold text-secondary">What students say</h2>
+              <p className="mt-2 flex items-center gap-2 text-sm text-muted"><StarIcon className="size-5 text-amber-400" /> <b className="text-secondary">{rating}</b> from {course.reviews.length} review{course.reviews.length === 1 ? "" : "s"}</p>
+              <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+                {course.reviews.map((r) => (
+                  <li key={r.id} className="rounded-2xl border border-line bg-card p-5">
+                    <span className="flex">{[1, 2, 3, 4, 5].map((n) => <StarIcon key={n} className={`size-4 ${n <= r.rating ? "text-amber-400" : "text-line-strong"}`} />)}</span>
+                    {r.body && <p className="mt-3 text-[15px] leading-7 text-ink">{r.body}</p>}
+                    <p className="mt-3 text-sm font-semibold text-secondary">{r.student.name.split(" ")[0]}</p>
+                    {r.reply && <p className="mt-3 rounded-xl bg-surface p-3 text-sm text-muted"><b className="text-secondary">{settings.academy_name}:</b> {r.reply}</p>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="mt-14 first:mt-0 rounded-3xl bg-secondary p-8 text-on-dark">
             <h2 className="font-serif text-2xl font-semibold text-white">Every career course includes</h2>
             <ul className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -116,15 +186,26 @@ export default async function CoursePage({ params }: Props) {
         </div>
 
         <aside className="h-fit rounded-[2rem] border border-line bg-card p-8 shadow-soft lg:sticky lg:top-28">
-          <p className="text-sm text-muted">Course fee</p>
-          <p className="mt-1 font-serif text-5xl font-semibold text-secondary">{formatINR(course.fee)}</p>
-          {Number(course.registrationFee) > 0 && <p className="mt-2 text-sm text-muted">+ {formatINR(course.registrationFee)} registration</p>}
+          <p className="text-sm text-muted">{checkout ? "Online price" : "Course fee"}</p>
+          {checkout ? (
+            <>
+              <p className="mt-1 font-serif text-5xl font-semibold text-secondary">{formatINR(price)}</p>
+              {mrp > price && <p className="mt-1 text-sm text-muted"><s>{formatINR(mrp)}</s> · save {Math.round(((mrp - price) / mrp) * 100)}%</p>}
+              <p className="mt-2 text-xs text-muted">{toNumber(course.gstRate) > 0 ? (course.gstInclusive ? `Includes ${toNumber(course.gstRate)}% GST · ` : `+ ${toNumber(course.gstRate)}% GST · `) : ""}{course.accessDays ? `${course.accessDays} days access` : "Lifetime access"}</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 font-serif text-5xl font-semibold text-secondary">{formatINR(course.fee)}</p>
+              {Number(course.registrationFee) > 0 && <p className="mt-2 text-sm text-muted">+ {formatINR(course.registrationFee)} registration</p>}
+            </>
+          )}
+          {rating !== null && <p className="mt-3 flex items-center gap-1.5 text-sm text-muted"><StarIcon className="size-4 text-amber-400" /><b className="text-secondary">{rating}</b> ({course.reviews.length})</p>}
           <ul className="mt-6 space-y-3 border-t border-line pt-6 text-sm text-secondary">
             <li className="flex gap-3"><CheckCircleIcon className="size-5 text-primary" />Easy instalment plans</li>
             <li className="flex gap-3"><CheckCircleIcon className="size-5 text-primary" />Free demo class before you join</li>
             <li className="flex gap-3"><CheckCircleIcon className="size-5 text-primary" />Weekday and weekend batches</li>
           </ul>
-          <Link href={actionHref} className={`${btn} mt-7 w-full`}>{checkout ? "Enrol now" : "Enquire about this course"} <ArrowRightIcon className="size-4" /></Link>
+          <Link href={actionHref} className={`${btn} mt-7 w-full`}>{checkout ? (lessonCount ? "Buy now" : "Enrol now") : "Enquire about this course"} <ArrowRightIcon className="size-4" /></Link>
           <Link href={`/enquiry?course=${course.id}`} className="mt-3 block text-center text-sm font-semibold text-primary hover:underline">{checkout ? "Have a question first?" : "Book a free demo"}</Link>
         </aside>
       </div>

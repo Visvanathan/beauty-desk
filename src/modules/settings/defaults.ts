@@ -150,6 +150,31 @@ export const SETTING_DEFAULTS = {
   certificate_whatsapp: false,
   certificate_template: "certificate_issued",
 
+  // ── Online learning (docs/modules/02-online-learning.md) ──
+  /** signed-in devices per student; signing in on one more signs out the least recently used (0 = no limit) */
+  learning_device_limit: 2,
+  /** flag a student for the admin when this many different IP addresses use the account in a day (0 = off) */
+  learning_unusual_ips: 6,
+  /** online purchases can be refunded within this many days (0 = no refunds) */
+  learning_refund_days: 7,
+  /** ...and only while the student has completed no more than this % of the course */
+  learning_refund_max_percent: 20,
+  /** WhatsApp "continue where you left off" after this many days without learning (0 = off) */
+  learning_inactive_days: 7,
+  learning_nudges: false,
+  learning_nudge_template: "continue_learning",
+  learning_expiry_template: "access_ending",
+  /** WhatsApp the buyer their receipt and "Start learning" link */
+  learning_welcome_whatsapp: false,
+  learning_welcome_template: "course_purchased",
+  /** WhatsApp the student when an assignment is graded */
+  learning_graded_whatsapp: false,
+  learning_graded_template: "assignment_graded",
+  /** largest photo or video a student can submit for an assignment (MB) */
+  learning_submission_mb: 25,
+  /** the buyer must confirm their phone with a code at checkout (needs an OTP channel in .env) */
+  learning_checkout_otp: true,
+
   // ── Features (switch whole areas on or off) ──
   feature_academy: true,
   feature_online_learning: true,

@@ -14,7 +14,7 @@ const LABELS: Record<Mode, string> = { phone: "Phone code", password: "Student I
 /**
  * Student sign-in: phone number + a code (when codes are set up), or student ID + password.
  */
-export function StudentLoginForm({ otp }: { otp: boolean }) {
+export function StudentLoginForm({ otp, next = "" }: { otp: boolean; next?: string }) {
   const modes: Mode[] = otp ? ["phone", "password"] : ["password"];
   const [mode, setMode] = useState<Mode>(modes[0]);
   return (
@@ -28,12 +28,12 @@ export function StudentLoginForm({ otp }: { otp: boolean }) {
           ))}
         </div>
       )}
-      {mode === "phone" ? <PhoneForm /> : <PasswordForm />}
+      {mode === "phone" ? <PhoneForm next={next} /> : <PasswordForm next={next} />}
     </div>
   );
 }
 
-function PhoneForm() {
+function PhoneForm({ next }: { next: string }) {
   const [sent, send, sending] = useActionState<CodeState, FormData>(sendLoginCode, {});
   const [checked, check, checking] = useActionState<CodeState, FormData>(verifyLoginCode, {});
   const phone = checked.phone ?? sent.phone ?? "";
@@ -54,6 +54,7 @@ function PhoneForm() {
     <div className="space-y-4">
       <form action={check} className="space-y-5">
         <input type="hidden" name="phone" value={phone} />
+        <input type="hidden" name="next" value={next} />
         <p className="text-sm leading-6 text-muted">If {phone} belongs to a student, a code is on its way.</p>
         <div>
           <label className={label} htmlFor="otp">Code</label>
@@ -70,10 +71,11 @@ function PhoneForm() {
   );
 }
 
-function PasswordForm() {
+function PasswordForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<StudentLoginState, FormData>(studentLogin, {});
   return (
     <form action={action} className="space-y-5">
+      <input type="hidden" name="next" value={next} />
       <div>
         <label className={label} htmlFor="admissionNo">Student ID</label>
         <input id="admissionNo" name="admissionNo" autoComplete="username" required defaultValue={state.admissionNo} className={field} placeholder="Your admission number" />

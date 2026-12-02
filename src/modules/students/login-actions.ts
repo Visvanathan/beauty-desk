@@ -15,6 +15,12 @@ export type CodeState = { error?: string; sent?: boolean; phone?: string };
 
 type StudentCredential = { id: number; passwordHash: string | null; status: string };
 
+/** Back to the portal page that asked for sign-in (only /portal paths), else the portal home. */
+const nextPath = (fd: FormData) => {
+  const n = String(fd.get("next") ?? "");
+  return /^\/portal(\/[\w\-/]*)?$/.test(n) ? n : "/portal";
+};
+
 const BLOCKED = "Your student account is paused. Please contact the academy.";
 
 export async function studentLogin(_state: StudentLoginState, formData: FormData): Promise<StudentLoginState> {
@@ -41,7 +47,7 @@ export async function studentLogin(_state: StudentLoginState, formData: FormData
 
   await createSession("STUDENT", student.id, { method: "PASSWORD" });
   await audit({ studentId: student.id, action: "student.signin", entity: "student", entityId: student.id, changes: { method: "PASSWORD" } });
-  redirect("/portal");
+  redirect(nextPath(formData));
 }
 
 /** Portal sign-in, step 1: a code to the student's phone (docs/modules/01-academy-management.md § 6). Doesn't say whether the number is a student's. */
@@ -71,7 +77,7 @@ export async function verifyLoginCode(_s: CodeState, fd: FormData): Promise<Code
   if (isBlockedStatus(student.status)) return { error: BLOCKED, phone: typed };
   await createSession("STUDENT", student.id, { method: "OTP" });
   await audit({ studentId: student.id, action: "student.signin", entity: "student", entityId: student.id, changes: { method: "OTP" } });
-  redirect("/portal");
+  redirect(nextPath(fd));
 }
 
 /** Sign out of the portal on this device. */

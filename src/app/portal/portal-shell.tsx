@@ -27,7 +27,7 @@ export function PortalShell({
         <div className="mx-auto flex h-[68px] max-w-6xl items-center gap-8 px-5">
           <Link href="/portal" className="shrink-0"><Wordmark name={settings.academy_name} logo={settings.logo} caption={caption} /></Link>
           {nav.length > 0 && (
-            <nav className="flex gap-1 text-sm font-semibold" aria-label="Portal">
+            <nav className="flex gap-1 overflow-x-auto text-sm font-semibold" aria-label="Portal">
               {nav.map((n) => (
                 <Link key={n.href} href={n.href} aria-current={active === n.href ? "page" : undefined} className={active === n.href ? "rounded-full bg-accent px-4 py-2 text-primary" : "rounded-full px-4 py-2 text-muted hover:text-secondary"}>
                   {n.label}
@@ -49,6 +49,7 @@ export function PortalShell({
 
 export const PORTAL_NAV = [
   { href: "/portal", label: "Home" },
+  { href: "/portal/learn", label: "My courses" },
   { href: "/portal/fees", label: "Fees" },
   { href: "/portal/certificates", label: "Certificates" },
 ];

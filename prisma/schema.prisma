@@ -297,6 +297,20 @@ model Course {
   batches               Batch[]
   leads                 LeadCourse[]
   enrolments            Enrolment[]
+  /// Online learning (Phase 9): null = lifetime access, else days from purchase
+  accessDays            Int?
+  /// each lesson stays locked until the one before it is complete
+  lessonsInOrder        Boolean              @default(false)
+  /// offline (classroom) students also get the online lessons as revision
+  onlineForOffline      Boolean              @default(false)
+  /// the price before the offer, shown struck through (null = none)
+  mrp                   Decimal?             @db.Decimal(10, 2)
+  /// a YouTube / Vimeo / Bunny embed link shown on the course page
+  introVideoUrl         String?              @db.VarChar(255)
+  sections              ContentSection[]
+  quizQuestions         QuizQuestion[]
+  orders                OnlineOrder[]
+  reviews               Review[]
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
 
@@ -871,6 +885,12 @@ model Student {
   paymentLinks     PaymentLink[]
   leaveRequests    LeaveRequest[]
   certificates     Certificate[]
+  reviews          Review[]
+  /// the device session that last started a video: one video plays at a time
+  playingSessionId Int?
+  playingAt        DateTime?
+  /// set when many different IPs used the account in a day; the admin clears it
+  unusualUseAt     DateTime?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
@@ -897,19 +917,19 @@ enum KitMode {
 
 /// One course a student takes. The fee terms are frozen in feeSnapshot at admission.
 model Enrolment {
-  id               Int                @id @default(autoincrement())
+  id               Int                    @id @default(autoincrement())
   studentId        Int
-  student          Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student          Student                @relation(fields: [studentId], references: [id], onDelete: Cascade)
   courseId         Int
-  course           Course             @relation(fields: [courseId], references: [id])
+  course           Course                 @relation(fields: [courseId], references: [id])
   batchId          Int?
-  batch            Batch?             @relation(fields: [batchId], references: [id], onDelete: SetNull)
-  mode             CourseMode         @default(OFFLINE)
-  startDate        DateTime?          @db.Date
-  status           EnrolmentStatus    @default(ACTIVE)
+  batch            Batch?                 @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  mode             CourseMode             @default(OFFLINE)
+  startDate        DateTime?              @db.Date
+  status           EnrolmentStatus        @default(ACTIVE)
   /// { plan, kind, courseFee, kitFee, registrationFee, discount, discountReason, gstRate, gstInclusive, total }
   feeSnapshot      Json
-  kitMode          KitMode            @default(INCLUDED)
+  kitMode          KitMode                @default(INCLUDED)
   admission        Admission?
   feePlan          FeePlan?
   changes          EnrolmentChange[]
@@ -918,8 +938,20 @@ model Enrolment {
   attendanceAlerts AttendanceAlert[]
   results          AssessmentResult[]
   certificates     Certificate[]
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
+  /// online access ends (null = lifetime); access is also paused while revoked
+  accessEndsAt     DateTime?
+  accessRevokedAt  DateTime?
+  lastLessonId     Int?
+  lastActiveAt     DateTime?
+  /// nudges already sent, e.g. "inactive:2026-12-02", "expiring"
+  nudges           String[]               @default([])
+  progress         LessonProgress[]
+  quizAttempts     QuizAttempt[]
+  submissions      AssignmentSubmission[]
+  review           Review?
+  order            OnlineOrder?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 
   @@index([studentId])
   @@index([courseId])
@@ -1547,4 +1579,312 @@ model Certificate {
   @@index([studentId])
   @@index([branchId, issuedAt])
   @@map("certificates")
+}
+
+// ───────────────────────── Online learning (Phase 9) ─────────────────────────
+
+/// A section of a course's online content. Drip: unlocks N days after enrolment, or on a date.
+model ContentSection {
+  id         Int       @id @default(autoincrement())
+  courseId   Int
+  course     Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title      String    @db.VarChar(160)
+  sortOrder  Int       @default(0)
+  unlockDays Int?
+  unlockOn   DateTime? @db.Date
+  lessons    Lesson[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([courseId, sortOrder])
+  @@map("content_sections")
+}
+
+enum LessonKind {
+  VIDEO
+  PDF
+  TEXT
+  QUIZ
+  ASSIGNMENT
+  LIVE
+}
+
+/// One lesson. Quiz and assignment settings live in their JSON columns (see learning/rules.ts).
+model Lesson {
+  id            Int                    @id @default(autoincrement())
+  sectionId     Int
+  section       ContentSection         @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  kind          LessonKind             @default(VIDEO)
+  title         String                 @db.VarChar(160)
+  description   String?                @db.Text
+  /// TEXT lessons: the text; LIVE lessons: joining notes
+  body          String?                @db.Text
+  videoId       Int?
+  video         Video?                 @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  /// PDF lessons: a private file served only to students with access
+  file          String?                @db.VarChar(255)
+  fileName      String?                @db.VarChar(200)
+  allowDownload Boolean                @default(false)
+  /// LIVE lessons: the Zoom / Meet link and start time
+  liveUrl       String?                @db.VarChar(500)
+  liveAt        DateTime?
+  durationSec   Int                    @default(0)
+  isPreview     Boolean                @default(false)
+  isRequired    Boolean                @default(true)
+  unlockDays    Int?
+  unlockOn      DateTime?              @db.Date
+  sortOrder     Int                    @default(0)
+  /// { questionIds, randomCount, passPercent, timeLimitMin, attempts, shuffle, showAnswers, countMode }
+  quiz          Json?
+  /// { brief, checklist[], rubric[], maxScore, dueDays }
+  assignment    Json?
+  progress      LessonProgress[]
+  attempts      QuizAttempt[]
+  submissions   AssignmentSubmission[]
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@index([sectionId, sortOrder])
+  @@map("lessons")
+}
+
+enum VideoStatus {
+  UPLOADING
+  PROCESSING
+  READY
+  FAILED
+}
+
+/// A video file at the provider (VIDEO_PROVIDER in .env: local or bunny).
+model Video {
+  id            Int         @id @default(autoincrement())
+  provider      String      @db.VarChar(20)
+  /// bunny: the video GUID; local: the private file URL
+  providerId    String?     @db.VarChar(255)
+  title         String      @db.VarChar(200)
+  status        VideoStatus @default(UPLOADING)
+  durationSec   Int         @default(0)
+  thumbnail     String?     @db.VarChar(500)
+  sizeBytes     BigInt      @default(0)
+  /// local uploads: bytes received so far (chunked upload)
+  receivedBytes BigInt      @default(0)
+  lessons       Lesson[]
+  createdById   Int?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([provider, providerId])
+  @@map("videos")
+}
+
+model LessonProgress {
+  id              Int       @id @default(autoincrement())
+  enrolmentId     Int
+  enrolment       Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  lessonId        Int
+  lesson          Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  watchedPercent  Int       @default(0)
+  lastPositionSec Int       @default(0)
+  /// seconds of video actually watched (analytics)
+  watchedSec      Int       @default(0)
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([enrolmentId, lessonId])
+  @@index([lessonId])
+  @@map("lesson_progress")
+}
+
+enum QuestionKind {
+  SINGLE
+  MULTIPLE
+  TRUE_FALSE
+  IMAGE
+}
+
+/// The course's question bank. options: [{ text, image }]; correct: indexes into options.
+model QuizQuestion {
+  id          Int          @id @default(autoincrement())
+  courseId    Int
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  kind        QuestionKind @default(SINGLE)
+  text        String       @db.VarChar(1000)
+  image       String?      @db.VarChar(255)
+  options     Json
+  correct     Int[]
+  explanation String?      @db.VarChar(1000)
+  sortOrder   Int          @default(0)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([courseId])
+  @@map("quiz_questions")
+}
+
+model QuizAttempt {
+  id          Int       @id @default(autoincrement())
+  lessonId    Int
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  enrolmentId Int
+  enrolment   Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  /// the questions drawn for this attempt, in the order shown
+  questionIds Int[]
+  /// { "<questionId>": [optionIndex, ...] }
+  answers     Json?
+  score       Decimal?  @db.Decimal(5, 2)
+  passed      Boolean   @default(false)
+  startedAt   DateTime  @default(now())
+  submittedAt DateTime?
+
+  @@index([lessonId, enrolmentId])
+  @@map("quiz_attempts")
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  APPROVED
+  REDO
+}
+
+model AssignmentSubmission {
+  id          Int              @id @default(autoincrement())
+  lessonId    Int
+  lesson      Lesson           @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  enrolmentId Int
+  enrolment   Enrolment        @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  attempt     Int              @default(1)
+  /// [{ url, name, type }] private files
+  files       Json
+  note        String?          @db.VarChar(1000)
+  status      SubmissionStatus @default(SUBMITTED)
+  /// { "<criterion>": score }
+  scores      Json?
+  score       Decimal?         @db.Decimal(6, 2)
+  feedback    String?          @db.VarChar(2000)
+  gradedById  Int?
+  gradedAt    DateTime?
+  /// the student agreed to show this work in the public gallery
+  galleryOk   Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+
+  @@index([status, createdAt])
+  @@index([lessonId, enrolmentId])
+  @@map("assignment_submissions")
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+/// An online purchase. Paid through a Razorpay payment link; on payment the student, enrolment,
+/// fee plan, payment and receipt (the tax invoice) are made in one transaction.
+model OnlineOrder {
+  id             Int         @id @default(autoincrement())
+  /// our reference sent to Razorpay (unique, starts with OL)
+  reference      String      @unique @db.VarChar(40)
+  courseId       Int
+  course         Course      @relation(fields: [courseId], references: [id])
+  studentId      Int?
+  name           String      @db.VarChar(120)
+  phone          String      @db.VarChar(16)
+  email          String?     @db.VarChar(191)
+  state          String?     @db.VarChar(80)
+  subtotal       Decimal     @db.Decimal(10, 2)
+  discount       Decimal     @default(0) @db.Decimal(10, 2)
+  gst            Decimal     @default(0) @db.Decimal(10, 2)
+  total          Decimal     @db.Decimal(10, 2)
+  couponId       Int?
+  coupon         Coupon?     @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  razorpayLinkId String?     @unique @db.VarChar(60)
+  shortUrl       String?     @db.VarChar(255)
+  status         OrderStatus @default(PENDING)
+  enrolmentId    Int?        @unique
+  enrolment      Enrolment?  @relation(fields: [enrolmentId], references: [id], onDelete: SetNull)
+  receiptId      Int?
+  paymentId      String?     @unique @db.VarChar(60)
+  paidAt         DateTime?
+  refundedAt     DateTime?
+  expiresAt      DateTime
+  couponUse      CouponUse?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([status, createdAt])
+  @@index([phone])
+  @@map("online_orders")
+}
+
+enum CouponKind {
+  PERCENT
+  AMOUNT
+}
+
+model Coupon {
+  id                Int           @id @default(autoincrement())
+  code              String        @unique @db.VarChar(40)
+  kind              CouponKind    @default(PERCENT)
+  value             Decimal       @db.Decimal(10, 2)
+  /// PERCENT only: the most it can take off (null = no cap)
+  maxDiscount       Decimal?      @db.Decimal(10, 2)
+  minAmount         Decimal       @default(0) @db.Decimal(10, 2)
+  /// empty = every online course
+  courseIds         Int[]         @default([])
+  firstPurchaseOnly Boolean       @default(false)
+  startsAt          DateTime?
+  endsAt            DateTime?
+  /// total uses allowed (null = no limit)
+  usageLimit        Int?
+  perPhoneLimit     Int           @default(1)
+  usedCount         Int           @default(0)
+  isActive          Boolean       @default(true)
+  orders            OnlineOrder[]
+  uses              CouponUse[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@map("coupons")
+}
+
+model CouponUse {
+  id        Int         @id @default(autoincrement())
+  couponId  Int
+  coupon    Coupon      @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  orderId   Int         @unique
+  order     OnlineOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  phone     String      @db.VarChar(16)
+  createdAt DateTime    @default(now())
+
+  @@index([couponId, phone])
+  @@map("coupon_uses")
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  HIDDEN
+}
+
+model Review {
+  id          Int          @id @default(autoincrement())
+  courseId    Int
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  studentId   Int
+  student     Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  enrolmentId Int          @unique
+  enrolment   Enrolment    @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  rating      Int
+  body        String?      @db.VarChar(2000)
+  status      ReviewStatus @default(PENDING)
+  reply       String?      @db.VarChar(2000)
+  repliedAt   DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([courseId, status])
+  @@map("reviews")
 }

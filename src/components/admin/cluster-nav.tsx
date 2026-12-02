@@ -42,6 +42,12 @@ import {
   ArrowUturnLeftIcon,
   CheckBadgeIcon,
   CalculatorIcon,
+  PlayCircleIcon,
+  QuestionMarkCircleIcon,
+  StarIcon,
+  ReceiptPercentIcon,
+  TicketIcon,
+  AcademicCapIcon,
 } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import { cx, type Icon } from "@/components/ui";
@@ -84,6 +90,12 @@ const ICONS: Record<string, Icon> = {
   refund: ArrowUturnLeftIcon,
   approve: CheckBadgeIcon,
   calculator: CalculatorIcon,
+  play: PlayCircleIcon,
+  question: QuestionMarkCircleIcon,
+  star: StarIcon,
+  receipt: ReceiptPercentIcon,
+  ticket: TicketIcon,
+  cap: AcademicCapIcon,
 };
 
 export type ClusterIcon = keyof typeof ICONS;
@@ -169,6 +181,7 @@ export const SETTINGS_NAV: ClusterItem[] = [
   { label: "Fees", href: "/admin/settings/fees", icon: "rupee" },
   { label: "Attendance", href: "/admin/settings/attendance", icon: "calendar" },
   { label: "Certificates", href: "/admin/settings/certificates", icon: "approve" },
+  { label: "Online learning", href: "/admin/settings/learning", icon: "play" },
   { label: "Sign-in", href: "/admin/settings/signin", icon: "contacts" },
   { label: "Enquiries", href: "/admin/settings/enquiries", icon: "inbox", group: "Enquiries" },
   { label: "Pipeline & sources", href: "/admin/settings/enquiries/pipeline", icon: "squares", group: "Enquiries" },

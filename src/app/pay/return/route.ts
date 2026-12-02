@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { verifyLinkCallback } from "@/modules/payments/razorpay";
 import { recordLinkPayment } from "@/modules/fees/service";
+import { recordOrderPayment } from "@/modules/learning/checkout";
 import { receiptCode, receiptPaidToken } from "@/modules/fees/codes";
 
 /**
@@ -17,6 +18,18 @@ export async function GET(req: NextRequest) {
   const ok =
     status === "paid" &&
     verifyLinkCallback({ linkId, reference: p.get("razorpay_payment_link_reference_id") ?? "", status, paymentId, signature: p.get("razorpay_signature") ?? "" });
+  const reference = p.get("razorpay_payment_link_reference_id") ?? "";
+  // online course orders (references start with OL) go to their thank-you page
+  if (reference.startsWith("OL")) {
+    if (ok) {
+      try {
+        await recordOrderPayment(linkId, paymentId);
+      } catch (e) {
+        console.error("[razorpay] order return failed", e);
+      }
+    }
+    return NextResponse.redirect(new URL(`/checkout/done/${encodeURIComponent(reference)}${ok ? "" : "?payment=failed"}`, req.url));
+  }
   if (!ok) return NextResponse.redirect(new URL("/portal/fees?payment=failed", req.url));
   try {
     const receipt = await recordLinkPayment(linkId, paymentId);

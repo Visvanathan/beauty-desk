@@ -28,10 +28,10 @@ export async function currentIdCard(studentId: number) {
   return row ? { row } : null;
 }
 
-const FILE_TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".pdf": "application/pdf" };
+const FILE_TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".pdf": "application/pdf", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime" };
 
 /** A private file as a response: never cached, never sniffed, opened inline. */
-export async function privateFileResponse(url: string | null | undefined, downloadName?: string | null): Promise<Response> {
+export async function privateFileResponse(url: string | null | undefined, downloadName?: string | null, disposition: "inline" | "attachment" = "inline"): Promise<Response> {
   const file = resolveUpload(url);
   const type = file && FILE_TYPES[path.extname(file).toLowerCase()];
   if (!file || !type || !url?.startsWith("/uploads/private/")) return new Response("Not found", { status: 404 });
@@ -46,7 +46,7 @@ export async function privateFileResponse(url: string | null | undefined, downlo
         "Content-Length": String(info.size),
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": `inline; filename="${name}"`,
+        "Content-Disposition": `${disposition}; filename="${name}"`,
         "Referrer-Policy": "no-referrer",
       },
     });

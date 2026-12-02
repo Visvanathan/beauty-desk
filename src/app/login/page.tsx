@@ -53,7 +53,7 @@ export default async function StudentLoginPage({ searchParams }: PageProps<"/log
             </div>
           )}
 
-          {asClient ? <ClientLoginForm otp={otp} /> : <StudentLoginForm otp={otp} />}
+          {asClient ? <ClientLoginForm otp={otp} /> : <StudentLoginForm otp={otp} next={typeof params.next === "string" && /^\/portal(\/[\w\-/]*)?$/.test(params.next) ? params.next : ""} />}
 
           <p className="mt-10 text-center text-sm text-muted">
             {asClient ? "First visit? The code creates your account." : "New student? Ask the front desk to set up your portal login."}
