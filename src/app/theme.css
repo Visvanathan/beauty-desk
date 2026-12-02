@@ -1,0 +1,152 @@
+/* ═══════════════════════════ Colour scheme ═══════════════════════════
+ *
+ * THIS IS THE ONLY PLACE COLOURS ARE DEFINED.
+ * The storefront, the admin panel, invoices and emails all read these tokens,
+ * so changing the values in section 1 re-themes everything.
+ *
+ *   primary    buttons, links, prices, active states, the wordmark
+ *   secondary  the dark colour: top bar, footer, headings, bands, tags
+ *   accent     highlights: stars, step numbers, coupons, focus rings
+ *   surface    page background         card   cards, header, menus
+ *   ink        body text               muted  secondary text
+ *   line       borders and dividers
+ *
+ * A shop owner can still override primary / secondary / accent from
+ * Admin → Settings → General → Brand (leave those blank to use this file).
+ *
+ * Use them in markup as normal Tailwind classes, for example
+ * bg-primary, text-secondary-800, border-line, bg-primary-50, ring-accent.
+ * Each of primary, secondary and accent also has 50–950 shades (section 3).
+ */
+
+/* ── 1. The scheme: edit these ── */
+@theme {
+  /* Ink & Terracotta: warm paper, near-black ink and a restrained burnt orange */
+  --color-primary: #a93f22;
+  --color-secondary: #1d1a16;
+  --color-accent: #f4e2d8;
+
+  --color-surface: #f7f4ee;
+  --color-card: #fffdf9;
+  --color-ink: #1d1a16;
+  --color-muted: #6f685f;
+  --color-line: #e1ddd7;
+
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+  --color-info: #1d4ed8;
+
+  /* WhatsApp's own colours: not part of the theme */
+  --color-wa: #1fa855;
+  --color-wa-dark: #075e54;
+}
+
+/* ── 2. Ready-made schemes ──
+ * To switch, copy one block's values over section 1.
+ *
+ * Botanical (wine buttons, deep-green bands, dusty-rose highlights)
+ *   primary #64333a  secondary #293a32  accent #cb7b86
+ *   surface #faf5f3  card #fffcfb  ink #1d2420  muted #5f7463  line #ecdedc
+ *
+ * Gold & Emerald (antique-gold buttons, emerald bands)
+ *   primary #8c6a36  secondary #185844  accent #b08a4f
+ *   surface #f9f6ef  card #fffdf9  ink #0e1f1a  muted #56695d  line #e9e1d0
+ *
+ * Emerald & Antique Gold (emerald buttons, forest bands, gold highlights)
+ *   primary #185844  secondary #102f27  accent #b08a4f
+ *   surface #f9f6ef  card #fffdf9  ink #0e1f1a  muted #56695d  line #e9e1d0
+ *
+ * Black Cherry (cherry, dark cherry and rose gold on champagne)
+ *   primary #721d35  secondary #42121f  accent #b9857c
+ *   surface #f8f1e8  card #fffcf8  ink #1c0b12  muted #6e5a60  line #efe1ce
+ *
+ * Midnight & Gold (sapphire, deep navy and champagne gold)
+ *   primary #1f4e8c  secondary #0f1d33  accent #c9a45c
+ *   surface #f8f6f1  card #ffffff  ink #141a24  muted #5f6672  line #e8e3d9
+ *
+ * Teal (teal, navy and amber)
+ *   primary #0f766e  secondary #172554  accent #f59e0b
+ *   surface #f5f7fa  card #ffffff  ink #0f172a  muted #5b6b80  line #e2e8f0
+ *
+ * Onyx (black, charcoal and gold: luxury / fashion)
+ *   primary #1c1c1e  secondary #0b0b0c  accent #b8935a
+ *   surface #f7f5f2  card #ffffff  ink #111111  muted #66625c  line #e6e1d8
+ *
+ * Classic (cream, plum and orange)
+ *   primary #e2551e  secondary #5b1a5e  accent #d9a441
+ *   surface #faf5ec  card #fffdf8  ink #2a1a20  muted #6e5f63  line #eadfce
+ *
+ * Royal (indigo and gold)
+ *   primary #4f46e5  secondary #1e1b4b  accent #eab308
+ *   surface #f6f6fb  card #ffffff  ink #111127  muted #5f5f7a  line #e4e4f0
+ *
+ * Forest (green and terracotta)
+ *   primary #15803d  secondary #14281d  accent #c2410c
+ *   surface #f5f7f2  card #ffffff  ink #14201a  muted #5c6b60  line #dfe6dc
+ *
+ * Rose (pink and charcoal)
+ *   primary #db2777  secondary #27272a  accent #f59e0b
+ *   surface #fbf7f8  card #ffffff  ink #18181b  muted #6b6470  line #ece4e7
+ */
+
+/* ── 3. Shades and effects, generated from section 1: no need to edit ──
+ * "inline" keeps the var() references, so a colour saved in Admin → Settings
+ * (written to :root at request time) flows through every shade.
+ */
+@theme inline {
+  --color-primary-50: color-mix(in oklab, var(--color-primary) 6%, white);
+  --color-primary-100: color-mix(in oklab, var(--color-primary) 14%, white);
+  --color-primary-200: color-mix(in oklab, var(--color-primary) 30%, white);
+  --color-primary-300: color-mix(in oklab, var(--color-primary) 50%, white);
+  --color-primary-400: color-mix(in oklab, var(--color-primary) 72%, white);
+  --color-primary-500: color-mix(in oklab, var(--color-primary) 88%, white);
+  --color-primary-600: var(--color-primary);
+  --color-primary-700: color-mix(in oklab, var(--color-primary) 82%, black);
+  --color-primary-800: color-mix(in oklab, var(--color-primary) 66%, black);
+  --color-primary-900: color-mix(in oklab, var(--color-primary) 52%, black);
+  --color-primary-950: color-mix(in oklab, var(--color-primary) 35%, black);
+
+  --color-secondary-50: color-mix(in oklab, var(--color-secondary) 5%, white);
+  --color-secondary-100: color-mix(in oklab, var(--color-secondary) 11%, white);
+  --color-secondary-200: color-mix(in oklab, var(--color-secondary) 24%, white);
+  --color-secondary-300: color-mix(in oklab, var(--color-secondary) 45%, white);
+  --color-secondary-400: color-mix(in oklab, var(--color-secondary) 65%, white);
+  --color-secondary-500: color-mix(in oklab, var(--color-secondary) 85%, white);
+  --color-secondary-600: var(--color-secondary);
+  --color-secondary-700: color-mix(in oklab, var(--color-secondary) 85%, black);
+  --color-secondary-800: color-mix(in oklab, var(--color-secondary) 70%, black);
+  --color-secondary-900: color-mix(in oklab, var(--color-secondary) 55%, black);
+  --color-secondary-950: color-mix(in oklab, var(--color-secondary) 40%, black);
+
+  --color-accent-50: color-mix(in oklab, var(--color-accent) 8%, white);
+  --color-accent-100: color-mix(in oklab, var(--color-accent) 18%, white);
+  --color-accent-200: color-mix(in oklab, var(--color-accent) 35%, white);
+  --color-accent-300: color-mix(in oklab, var(--color-accent) 55%, white);
+  --color-accent-400: color-mix(in oklab, var(--color-accent) 78%, white);
+  --color-accent-500: color-mix(in oklab, var(--color-accent) 92%, white);
+  --color-accent-600: var(--color-accent);
+  --color-accent-700: color-mix(in oklab, var(--color-accent) 80%, black);
+  --color-accent-800: color-mix(in oklab, var(--color-accent) 62%, black);
+  --color-accent-900: color-mix(in oklab, var(--color-accent) 48%, black);
+  --color-accent-950: color-mix(in oklab, var(--color-accent) 30%, black);
+
+  /* text and lines on the dark secondary colour */
+  --color-on-dark: color-mix(in oklab, var(--color-secondary) 12%, white);
+  --color-on-dark-muted: color-mix(in oklab, var(--color-secondary) 35%, white);
+  --color-line-dark: color-mix(in oklab, white 14%, transparent);
+  /* a slightly stronger border for inputs, and the faint row divider for tables */
+  --color-line-strong: color-mix(in oklab, var(--color-line) 70%, var(--color-muted));
+  --color-line-soft: color-mix(in oklab, var(--color-line) 55%, var(--color-card));
+
+  /* status tints */
+  --color-success-50: color-mix(in oklab, var(--color-success) 10%, white);
+  --color-warning-50: color-mix(in oklab, var(--color-warning) 11%, white);
+  --color-danger-50: color-mix(in oklab, var(--color-danger) 9%, white);
+  --color-info-50: color-mix(in oklab, var(--color-info) 9%, white);
+
+  /* shadows tinted with the dark colour */
+  --shadow-soft: 0 6px 24px color-mix(in oklab, var(--color-secondary) 9%, transparent);
+  --shadow-lift: 0 18px 44px -12px color-mix(in oklab, var(--color-secondary) 28%, transparent);
+  --shadow-pop: 0 24px 60px -16px color-mix(in oklab, var(--color-secondary) 35%, transparent);
+}

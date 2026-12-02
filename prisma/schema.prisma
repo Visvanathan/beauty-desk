@@ -1,0 +1,1409 @@
+// BeautyDesk — database schema (PostgreSQL).
+// Money is Decimal(10,2) in rupees. Second-language text lives in `translations`
+// JSON: { "<locale>": { "name": "...", "description": "..." } }.
+// Full table plan: docs/DATABASE.md. Tables are added phase by phase (README → Build plan).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Team ─────────────────────────
+
+/// A staff role. `isOwner` roles pass every permission check; other roles list
+/// permissions as "section.ability" strings, e.g. ["fees.view", "fees.edit"].
+model Role {
+  id                 Int      @id @default(autoincrement())
+  name               String   @unique @db.VarChar(60)
+  isOwner            Boolean  @default(false)
+  permissions        Json
+  /// highest discount % this role may give without approval
+  maxDiscountPercent Int      @default(0)
+  /// sees every branch, not only the staff member's own
+  allBranches        Boolean  @default(false)
+  /// sees only their own records: trainers their batches, counsellors their leads, stylists their appointments
+  ownRecordsOnly     Boolean  @default(false)
+  staff              Staff[]
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("roles")
+}
+
+/// Everyone who uses the admin panel: owners, managers, counsellors, desk, accountants,
+/// trainers, stylists, store keepers.
+model Staff {
+  id               Int                 @id @default(autoincrement())
+  name             String              @db.VarChar(120)
+  email            String              @unique @db.VarChar(191)
+  phone            String?             @db.VarChar(15)
+  photo            String?             @db.VarChar(255)
+  passwordHash     String              @db.VarChar(255)
+  isActive         Boolean             @default(true)
+  roleId           Int
+  role             Role                @relation(fields: [roleId], references: [id])
+  lastLoginAt      DateTime?
+  branches         StaffBranch[]
+  sessions         Session[]
+  notifications    StaffNotification[]
+  trainer          Trainer?
+  /// counsellors: no new leads by round robin until this moment (leave, holidays)
+  leadsPausedUntil DateTime?
+  ownedLeads       Lead[]              @relation("LeadOwner")
+  leadActivities   LeadActivity[]
+  leadTasks        LeadTask[]          @relation("LeadTaskAssignee")
+  admissions       Admission[]         @relation("AdmissionCounsellor")
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([roleId])
+  @@map("staff")
+}
+
+// ───────────────────────── Branches ─────────────────────────
+
+model Branch {
+  id                Int             @id @default(autoincrement())
+  name              String          @db.VarChar(120)
+  /// short code used in numbers, e.g. CHN in CHN-260142
+  code              String          @unique @db.VarChar(10)
+  address           String?         @db.VarChar(500)
+  lat               Decimal?        @db.Decimal(9, 6)
+  lng               Decimal?        @db.Decimal(9, 6)
+  /// metres around the map pin for the attendance location check (null = no check)
+  attendanceRadiusM Int?
+  phone             String?         @db.VarChar(20)
+  whatsapp          String?         @db.VarChar(20)
+  email             String?         @db.VarChar(191)
+  gstin             String?         @db.VarChar(20)
+  hasAcademy        Boolean         @default(true)
+  hasParlour        Boolean         @default(false)
+  isActive          Boolean         @default(true)
+  sortOrder         Int             @default(0)
+  staff             StaffBranch[]
+  classrooms        Classroom[]
+  holidays          Holiday[]
+  courses           CourseBranch[]
+  batches           Batch[]
+  leads             Lead[]
+  posters           EnquiryPoster[]
+  students          Student[]
+  payments          Payment[]
+  receipts          Receipt[]
+  refunds           Refund[]
+  dayCloses         CashDayClose[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@map("branches")
+}
+
+model StaffBranch {
+  staffId  Int
+  staff    Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  branchId Int
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, branchId])
+  @@index([branchId])
+  @@map("staff_branches")
+}
+
+// ───────────────────────── Sign-in ─────────────────────────
+// QR login tables (qr_login_requests, welcome_codes, id_cards, kiosk_devices) come in Phase 2.
+
+/// The three logins: staff (admin panel), students (portal) and parlour clients (portal).
+enum SessionKind {
+  STAFF
+  STUDENT
+  CLIENT
+}
+
+enum SignInMethod {
+  QR
+  OTP
+  PASSWORD
+  WELCOME
+  KIOSK_PIN
+  APP
+}
+
+/// Browser session. Only a SHA-256 hash of the cookie token is stored.
+model Session {
+  id                  Int          @id @default(autoincrement())
+  tokenHash           String       @unique @db.Char(64)
+  kind                SessionKind
+  staffId             Int?
+  staff               Staff?       @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  /// students arrive in Phase 5 and parlour clients in Phase 13; the columns are ready
+  studentId           Int?
+  clientId            Int?
+  method              SignInMethod @default(PASSWORD)
+  /// may approve QR sign-ins (OTP, password, welcome and app sessions)
+  trusted             Boolean      @default(false)
+  approvedBySessionId Int?
+  kioskId             Int?
+  deviceLabel         String?      @db.VarChar(120)
+  ip                  String?      @db.VarChar(45)
+  userAgent           String?      @db.VarChar(500)
+  lastSeenAt          DateTime     @default(now())
+  expiresAt           DateTime
+  createdAt           DateTime     @default(now())
+
+  @@index([staffId])
+  @@index([studentId])
+  @@index([clientId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ───────────────────────── Settings, numbers, audit ─────────────────────────
+
+model Setting {
+  key       String   @id @db.VarChar(100)
+  value     Json?
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
+/// Number series (admission, receipt, invoice, certificate…), one row per series + branch + financial year.
+model Counter {
+  key       String   @id @db.VarChar(100)
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("counters")
+}
+
+enum ActorKind {
+  STAFF
+  STUDENT
+  CLIENT
+  SYSTEM
+}
+
+/// Who did what. Written for money, attendance, certificates, stock, team, settings and sign-in events.
+model AuditLog {
+  id        Int       @id @default(autoincrement())
+  actorKind ActorKind
+  staffId   Int?
+  studentId Int?
+  clientId  Int?
+  action    String    @db.VarChar(80)
+  entity    String?   @db.VarChar(60)
+  entityId  Int?
+  /// { field: [before, after] } for changed fields, or extra details
+  changes   Json?
+  ip        String?   @db.VarChar(45)
+  createdAt DateTime  @default(now())
+
+  @@index([entity, entityId])
+  @@index([staffId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/// The bell in the admin top bar.
+model StaffNotification {
+  id        Int       @id @default(autoincrement())
+  staffId   Int
+  staff     Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  title     String    @db.VarChar(191)
+  body      String?   @db.VarChar(500)
+  /// enquiry | admission | fee | class | stock | warning
+  icon      String    @default("enquiry") @db.VarChar(20)
+  url       String?   @db.VarChar(255)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([staffId, readAt])
+  @@map("staff_notifications")
+}
+
+// ───────────────────────── QR login (docs/QR-LOGIN.md § Flow A) ─────────────────────────
+
+enum QrLoginStatus {
+  PENDING
+  SCANNED
+  APPROVED
+  DENIED
+  CONSUMED
+  EXPIRED
+}
+
+/// One web sign-in by QR. The code in the QR and the browser's bd_qr cookie are stored only as hashes.
+model QrLoginRequest {
+  id                Int           @id @default(autoincrement())
+  codeHash          String        @unique @db.Char(64)
+  browserSecretHash String        @db.Char(64)
+  audience          SessionKind
+  status            QrLoginStatus @default(PENDING)
+  /// 10–99, shown on the computer; the phone must pick it (staff only)
+  matchNumber       Int?
+  requesterIp       String?       @db.VarChar(45)
+  requesterAgent    String?       @db.VarChar(500)
+  requesterDevice   String?       @db.VarChar(120)
+  /// the phone session that scanned it
+  scannedSessionId  Int?
+  staffId           Int?
+  studentId         Int?
+  clientId          Int?
+  scannedByName     String?       @db.VarChar(120)
+  createdSessionId  Int?
+  scannedAt         DateTime?
+  decidedAt         DateTime?
+  consumedAt        DateTime?
+  expiresAt         DateTime
+  createdAt         DateTime      @default(now())
+
+  @@index([expiresAt])
+  @@index([browserSecretHash])
+  @@map("qr_login_requests")
+}
+
+// ───────────────────────── Courses (docs/modules/01-academy-management.md § 2) ─────────────────────────
+
+model CourseCategory {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(80)
+  slug         String   @unique @db.VarChar(100)
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+  translations Json?
+  courses      Course[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("course_categories")
+}
+
+enum CourseMode {
+  OFFLINE
+  ONLINE
+  HYBRID
+}
+
+enum CourseLevel {
+  BEGINNER
+  ADVANCED
+  PROFESSIONAL
+  MASTERCLASS
+}
+
+enum DurationUnit {
+  DAYS
+  WEEKS
+  MONTHS
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  HIDDEN
+  ARCHIVED
+}
+
+model Course {
+  id               Int               @id @default(autoincrement())
+  categoryId       Int
+  category         CourseCategory    @relation(fields: [categoryId], references: [id])
+  name             String            @db.VarChar(160)
+  slug             String            @unique @db.VarChar(180)
+  /// short code used in certificate numbers, e.g. BMK
+  code             String            @unique @db.VarChar(10)
+  mode             CourseMode        @default(OFFLINE)
+  level            CourseLevel       @default(BEGINNER)
+  durationValue    Int               @default(1)
+  durationUnit     DurationUnit      @default(MONTHS)
+  totalHours       Int?
+  summary          String?           @db.VarChar(300)
+  description      String?           @db.Text
+  /// ["Hands-on practice on models", ...]
+  highlights       Json?
+  image            String?           @db.VarChar(255)
+  fee              Decimal           @db.Decimal(10, 2)
+  kitFee           Decimal           @default(0) @db.Decimal(10, 2)
+  registrationFee  Decimal           @default(0) @db.Decimal(10, 2)
+  /// 0 = no GST
+  gstRate          Decimal           @default(0) @db.Decimal(5, 2)
+  gstInclusive     Boolean           @default(true)
+  /// { minAttendance: 75, assessmentsPassed: true, feesPaid: true, lessonsCompleted: true }
+  certificateRules Json?
+  status           CourseStatus      @default(DRAFT)
+  featured         Boolean           @default(false)
+  sortOrder        Int               @default(0)
+  translations     Json?
+  modules          SyllabusModule[]
+  feePlans         FeePlanTemplate[]
+  branches         CourseBranch[]
+  trainers         TrainerCourse[]
+  batches          Batch[]
+  leads            LeadCourse[]
+  posters          EnquiryPoster[]
+  enrolments       Enrolment[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([categoryId])
+  @@index([status])
+  @@map("courses")
+}
+
+model CourseBranch {
+  courseId Int
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  branchId Int
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, branchId])
+  @@index([branchId])
+  @@map("course_branches")
+}
+
+model SyllabusModule {
+  id        Int             @id @default(autoincrement())
+  courseId  Int
+  course    Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String          @db.VarChar(160)
+  sortOrder Int             @default(0)
+  topics    SyllabusTopic[]
+
+  @@index([courseId])
+  @@map("syllabus_modules")
+}
+
+model SyllabusTopic {
+  id           Int            @id @default(autoincrement())
+  moduleId     Int
+  module       SyllabusModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title        String         @db.VarChar(200)
+  plannedHours Decimal        @default(0) @db.Decimal(5, 1)
+  sortOrder    Int            @default(0)
+  sessions     ClassSession[]
+
+  @@index([moduleId])
+  @@map("syllabus_topics")
+}
+
+enum FeePlanKind {
+  FULL
+  INSTALMENTS
+  MONTHLY
+}
+
+/// A way to pay for a course. Parts: [{ label, percent, due: "ADMISSION" | "AFTER_START" | "AFTER_ADMISSION", days }]
+model FeePlanTemplate {
+  id                  Int         @id @default(autoincrement())
+  courseId            Int
+  course              Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  name                String      @db.VarChar(80)
+  kind                FeePlanKind @default(FULL)
+  parts               Json
+  /// discount for paying in full, in rupees
+  fullPaymentDiscount Decimal     @default(0) @db.Decimal(10, 2)
+  isActive            Boolean     @default(true)
+  sortOrder           Int         @default(0)
+
+  @@index([courseId])
+  @@map("fee_plan_templates")
+}
+
+// ───────────────────────── Trainers, rooms, holidays ─────────────────────────
+
+enum TrainerPayType {
+  SALARY
+  PER_SESSION
+  PER_HOUR
+  PER_BATCH
+  PERCENT
+}
+
+/// Trainer profile on a staff member.
+model Trainer {
+  id              Int             @id @default(autoincrement())
+  staffId         Int             @unique
+  staff           Staff           @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  bio             String?         @db.Text
+  specialisations String?         @db.VarChar(300)
+  experienceYears Int?
+  instagram       String?         @db.VarChar(120)
+  showOnSite      Boolean         @default(true)
+  payType         TrainerPayType  @default(PER_SESSION)
+  payAmount       Decimal         @default(0) @db.Decimal(10, 2)
+  isActive        Boolean         @default(true)
+  courses         TrainerCourse[]
+  batches         BatchTrainer[]
+  sessions        ClassSession[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@map("trainers")
+}
+
+model TrainerCourse {
+  trainerId Int
+  trainer   Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  courseId  Int
+  course    Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([trainerId, courseId])
+  @@index([courseId])
+  @@map("trainer_courses")
+}
+
+model Classroom {
+  id       Int            @id @default(autoincrement())
+  branchId Int
+  branch   Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  name     String         @db.VarChar(80)
+  seats    Int            @default(10)
+  notes    String?        @db.VarChar(300)
+  isActive Boolean        @default(true)
+  batches  Batch[]
+  sessions ClassSession[]
+
+  @@index([branchId])
+  @@map("classrooms")
+}
+
+model Holiday {
+  id       Int      @id @default(autoincrement())
+  date     DateTime @db.Date
+  name     String   @db.VarChar(120)
+  /// null = every branch
+  branchId Int?
+  branch   Branch?  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([date])
+  @@map("holidays")
+}
+
+// ───────────────────────── Batches and timetable (§ 4) ─────────────────────────
+
+enum BatchStatus {
+  PLANNED
+  OPEN
+  RUNNING
+  COMPLETED
+  CANCELLED
+}
+
+model Batch {
+  id          Int            @id @default(autoincrement())
+  courseId    Int
+  course      Course         @relation(fields: [courseId], references: [id])
+  branchId    Int
+  branch      Branch         @relation(fields: [branchId], references: [id])
+  classroomId Int?
+  classroom   Classroom?     @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+  name        String         @db.VarChar(160)
+  startDate   DateTime       @db.Date
+  /// blank = worked out from the timetable and the course hours
+  endDate     DateTime?      @db.Date
+  capacity    Int            @default(12)
+  status      BatchStatus    @default(PLANNED)
+  liveLink    String?        @db.VarChar(255)
+  notes       String?        @db.VarChar(500)
+  trainers    BatchTrainer[]
+  slots       BatchSlot[]
+  sessions    ClassSession[]
+  enrolments  Enrolment[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([courseId])
+  @@index([branchId])
+  @@index([status])
+  @@map("batches")
+}
+
+enum BatchTrainerRole {
+  LEAD
+  ASSISTANT
+}
+
+model BatchTrainer {
+  batchId   Int
+  batch     Batch            @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  trainerId Int
+  trainer   Trainer          @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  role      BatchTrainerRole @default(LEAD)
+
+  @@id([batchId, trainerId])
+  @@index([trainerId])
+  @@map("batch_trainers")
+}
+
+/// One weekly class time, e.g. Saturday 10:00–14:00. weekday: 0 = Sunday … 6 = Saturday.
+model BatchSlot {
+  id        Int            @id @default(autoincrement())
+  batchId   Int
+  batch     Batch          @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  weekday   Int
+  startTime String         @db.VarChar(5)
+  endTime   String         @db.VarChar(5)
+  sessions  ClassSession[]
+
+  @@index([batchId])
+  @@map("batch_slots")
+}
+
+enum SessionStatus {
+  SCHEDULED
+  CANCELLED
+  DONE
+}
+
+/// One class. Made from the timetable; slotId + slotDate remember which weekly class it was,
+/// so a rescheduled class is never made again.
+model ClassSession {
+  id              Int            @id @default(autoincrement())
+  batchId         Int
+  batch           Batch          @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  slotId          Int?
+  slot            BatchSlot?     @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  slotDate        DateTime?      @db.Date
+  date            DateTime       @db.Date
+  startAt         DateTime
+  endAt           DateTime
+  classroomId     Int?
+  classroom       Classroom?     @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+  trainerId       Int?
+  trainer         Trainer?       @relation(fields: [trainerId], references: [id], onDelete: SetNull)
+  topicId         Int?
+  topic           SyllabusTopic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topicCovered    String?        @db.VarChar(300)
+  status          SessionStatus  @default(SCHEDULED)
+  rescheduled     Boolean        @default(false)
+  originalStartAt DateTime?
+  cancelReason    String?        @db.VarChar(300)
+  isExtra         Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([batchId, slotId, slotDate])
+  @@index([date])
+  @@index([trainerId, startAt])
+  @@index([classroomId, startAt])
+  @@map("class_sessions")
+}
+
+// ───────────────────────── Enquiries (docs/modules/03-enquiries-crm.md) ─────────────────────────
+
+/// What kind of channel a source is. Automatic captures (website form, poster, later WhatsApp and
+/// Instagram) look their source up by kind, so the academy can rename sources freely.
+enum LeadSourceKind {
+  WEBSITE
+  POSTER
+  PHONE
+  WALK_IN
+  REFERRAL
+  INSTAGRAM
+  FACEBOOK
+  WHATSAPP
+  LEAD_ADS
+  EVENT
+  ADS
+  OTHER
+}
+
+model LeadSource {
+  id        Int             @id @default(autoincrement())
+  name      String          @unique @db.VarChar(80)
+  kind      LeadSourceKind  @default(OTHER)
+  isActive  Boolean         @default(true)
+  sortOrder Int             @default(0)
+  leads     Lead[]
+  posters   EnquiryPoster[]
+
+  @@map("lead_sources")
+}
+
+/// A pipeline column. Each pipeline has exactly one "won" stage and one "lost" stage (needs a reason).
+/// Academy: won = Admitted, set only by an admission. Bridal: won = Done, set by hand until parlour
+/// bookings arrive (Phase 13). `asksVisit` stages ask for a date and time (visit / demo, bridal trial).
+model LeadStage {
+  id        Int      @id @default(autoincrement())
+  /// ACADEMY = course enquiries, PARLOUR = the bridal and events pipeline
+  pipeline  LeadType @default(ACADEMY)
+  name      String   @db.VarChar(60)
+  sortOrder Int      @default(0)
+  /// badge tone: gray, blue, indigo, violet, amber, brand, green, red
+  color     String   @default("gray") @db.VarChar(20)
+  isWon     Boolean  @default(false)
+  isLost    Boolean  @default(false)
+  asksVisit Boolean  @default(false)
+  leads     Lead[]
+
+  @@index([pipeline, sortOrder])
+  @@map("lead_stages")
+}
+
+enum LeadType {
+  ACADEMY
+  PARLOUR
+}
+
+enum LeadTemperature {
+  HOT
+  WARM
+  COLD
+}
+
+/// One person's enquiry. Phone is the key: normalised to +91XXXXXXXXXX, one record per phone and type.
+model Lead {
+  id               Int               @id @default(autoincrement())
+  type             LeadType          @default(ACADEMY)
+  name             String            @db.VarChar(120)
+  /// normalised, e.g. +919840012345; blank only for social contacts not yet asked
+  phone            String?           @db.VarChar(16)
+  altPhone         String?           @db.VarChar(16)
+  email            String?           @db.VarChar(191)
+  city             String?           @db.VarChar(80)
+  sourceId         Int
+  source           LeadSource        @relation(fields: [sourceId], references: [id])
+  /// campaign, poster, ad name, event…
+  subSource        String?           @db.VarChar(120)
+  /// utm_source, utm_medium, utm_campaign, utm_term, utm_content
+  utm              Json?
+  landingPage      String?           @db.VarChar(255)
+  referrerName     String?           @db.VarChar(120)
+  posterId         Int?
+  poster           EnquiryPoster?    @relation(fields: [posterId], references: [id], onDelete: SetNull)
+  branchId         Int?
+  branch           Branch?           @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  stageId          Int
+  stage            LeadStage         @relation(fields: [stageId], references: [id])
+  ownerId          Int?
+  owner            Staff?            @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  temperature      LeadTemperature?
+  /// required while the lead is open; on a lost lead it is the "try again on" moment
+  nextFollowUpAt   DateTime?
+  preferredMode    CourseMode?
+  /// weekday, weekend, evening…
+  preferredTiming  String?           @db.VarChar(40)
+  budget           Decimal?          @db.Decimal(10, 2)
+  startWhen        String?           @db.VarChar(60)
+  /// what they wrote in the enquiry form
+  message          String?           @db.Text
+  tags             String[]          @default([])
+  visitAt          DateTime?
+  lostReason       String?           @db.VarChar(80)
+  lostNote         String?           @db.VarChar(300)
+  /// set by the admission
+  studentId        Int?
+  student          Student?          @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  /// confirmed with a one-time code on the public form
+  phoneVerifiedAt  DateTime?
+  /// bridal and event enquiries (type PARLOUR)
+  eventDate        DateTime?         @db.Date
+  eventType        String?           @db.VarChar(60)
+  eventPlace       String?           @db.VarChar(200)
+  peopleCount      Int?
+  quoteAmount      Decimal?          @db.Decimal(10, 2)
+  advanceAmount    Decimal?          @db.Decimal(10, 2)
+  firstContactedAt DateTime?
+  lastActivityAt   DateTime          @default(now())
+  stageChangedAt   DateTime          @default(now())
+  createdById      Int?
+  courses          LeadCourse[]
+  activities       LeadActivity[]
+  tasks            LeadTask[]
+  whatsappMessages WhatsAppMessage[]
+  admissions       Admission[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([type, phone])
+  @@index([studentId])
+  @@index([ownerId, nextFollowUpAt])
+  @@index([stageId])
+  @@index([sourceId])
+  @@index([posterId])
+  @@index([createdAt])
+  @@map("leads")
+}
+
+model LeadCourse {
+  leadId   Int
+  lead     Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  courseId Int
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([leadId, courseId])
+  @@index([courseId])
+  @@map("lead_courses")
+}
+
+enum LeadActivityKind {
+  NOTE
+  CALL
+  STAGE
+  MESSAGE
+  VISIT
+  TASK
+  SYSTEM
+}
+
+enum CallOutcome {
+  CONNECTED
+  NO_ANSWER
+  BUSY
+  SWITCHED_OFF
+  WRONG_NUMBER
+}
+
+/// The lead's timeline: notes, calls, stage changes, returns, assignments.
+model LeadActivity {
+  id        Int              @id @default(autoincrement())
+  leadId    Int
+  lead      Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  kind      LeadActivityKind
+  outcome   CallOutcome?
+  body      String?          @db.Text
+  /// extra details, e.g. from / to stage names
+  meta      Json?
+  staffId   Int?
+  staff     Staff?           @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  createdAt DateTime         @default(now())
+
+  @@index([leadId, createdAt])
+  @@index([staffId, createdAt])
+  @@map("lead_activities")
+}
+
+model LeadTask {
+  id           Int       @id @default(autoincrement())
+  leadId       Int
+  lead         Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  title        String    @db.VarChar(191)
+  dueAt        DateTime
+  assignedToId Int?
+  assignedTo   Staff?    @relation("LeadTaskAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  doneAt       DateTime?
+  createdById  Int?
+  createdAt    DateTime  @default(now())
+
+  @@index([leadId])
+  @@index([assignedToId, doneAt, dueAt])
+  @@map("lead_tasks")
+}
+
+/// A printed QR poster or standee. Its QR opens /e/<slug>, so every lead it brings is tagged with it.
+model EnquiryPoster {
+  id        Int        @id @default(autoincrement())
+  name      String     @db.VarChar(120)
+  slug      String     @unique @db.VarChar(60)
+  headline  String?    @db.VarChar(120)
+  sourceId  Int
+  source    LeadSource @relation(fields: [sourceId], references: [id])
+  subSource String?    @db.VarChar(120)
+  /// pre-selects the course on the form
+  courseId  Int?
+  course    Course?    @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  branchId  Int?
+  branch    Branch?    @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  scans     Int        @default(0)
+  isActive  Boolean    @default(true)
+  leads     Lead[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@map("enquiry_posters")
+}
+
+// ───────────────────────── Phone OTP (docs/ARCHITECTURE.md § OTP) ─────────────────────────
+
+/// A one-time code sent to a phone. Only an HMAC of the code is stored; a code is used once.
+model OtpCode {
+  id        Int       @id @default(autoincrement())
+  phone     String    @db.VarChar(16)
+  /// enquiry (public form); student and client sign-in come with Phase 2
+  purpose   String    @db.VarChar(30)
+  codeHash  String    @db.Char(64)
+  tries     Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone, purpose, createdAt])
+  @@index([expiresAt])
+  @@map("otp_codes")
+}
+
+// ───────────────────────── WhatsApp (CRM automations; the inbox comes in Phase 11) ─────────────────────────
+
+enum WhatsAppDirection {
+  IN
+  OUT
+}
+
+/// Every WhatsApp message the CRM sends or receives: auto-replies, reminders and replies from leads.
+model WhatsAppMessage {
+  id           Int               @id @default(autoincrement())
+  leadId       Int?
+  lead         Lead?             @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  phone        String            @db.VarChar(16)
+  direction    WhatsAppDirection
+  /// inbound | auto_reply | form_thanks | visit_reminder | no_answer | otp
+  kind         String            @db.VarChar(30)
+  body         String?           @db.Text
+  templateName String?           @db.VarChar(120)
+  waMessageId  String?           @unique @db.VarChar(128)
+  /// sent | delivered | read | failed | skipped | received
+  status       String            @default("sent") @db.VarChar(20)
+  error        String?           @db.VarChar(300)
+  /// one per reminder (e.g. visit:12:2026-12-05T04:30:00.000Z), so it never goes twice
+  dedupeKey    String?           @unique @db.VarChar(120)
+  createdAt    DateTime          @default(now())
+
+  @@index([leadId, createdAt])
+  @@index([phone, createdAt])
+  @@map("whatsapp_messages")
+}
+
+// ───────────────────────── Students and admissions (docs/modules/01-academy-management.md § 5–6) ─────────────────────────
+// The core of Phase 5, built early for "Convert to admission". Documents, consent signature,
+// welcome QR and ID cards follow in Phase 5; fee plans and payments (below) in Phase 6.
+
+enum StudentStatus {
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  DROPPED
+  ALUMNI
+}
+
+enum Gender {
+  FEMALE
+  MALE
+  OTHER
+}
+
+/// One person who joined the academy. Phone is the key; a second course is a second enrolment.
+model Student {
+  id               Int               @id @default(autoincrement())
+  /// series per branch and financial year, e.g. MAIN-260042
+  admissionNo      String            @unique @db.VarChar(30)
+  type             CourseMode        @default(OFFLINE)
+  name             String            @db.VarChar(120)
+  phone            String            @unique @db.VarChar(16)
+  passwordHash     String?           @db.VarChar(255)
+  altPhone         String?           @db.VarChar(16)
+  email            String?           @db.VarChar(191)
+  dob              DateTime?         @db.Date
+  gender           Gender?
+  address          String?           @db.VarChar(500)
+  city             String?           @db.VarChar(80)
+  state            String?           @db.VarChar(80)
+  pincode          String?           @db.VarChar(10)
+  education        String?           @db.VarChar(120)
+  occupation       String?           @db.VarChar(120)
+  experience       String?           @db.VarChar(300)
+  goals            String?           @db.VarChar(300)
+  guardianName     String?           @db.VarChar(120)
+  guardianRelation String?           @db.VarChar(40)
+  guardianPhone    String?           @db.VarChar(16)
+  branchId         Int
+  branch           Branch            @relation(fields: [branchId], references: [id])
+  /// the enquiry this student came from
+  sourceLeadId     Int?
+  status           StudentStatus     @default(ACTIVE)
+  tags             String[]          @default([])
+  photoConsent     Boolean           @default(false)
+  whatsappConsent  Boolean           @default(true)
+  notes            String?           @db.Text
+  archivedAt       DateTime?
+  photo            String?           @db.VarChar(255)
+  /// AADHAAR / PAN / VOTER_ID / PASSPORT / DRIVING_LICENCE
+  idProofType      String?           @db.VarChar(20)
+  /// only the last 4 characters are kept (Aadhaar rule), shown masked
+  idProofLast4     String?           @db.VarChar(4)
+  /// ON_HOLD: the return date
+  holdUntil        DateTime?         @db.Date
+  /// why the student is on hold or dropped
+  statusReason     String?           @db.VarChar(300)
+  statusChangedAt  DateTime?
+  enrolments       Enrolment[]
+  admissions       Admission[]
+  leads            Lead[]
+  documents        StudentDocument[]
+  welcomeCodes     WelcomeCode[]
+  idCards          IdCard[]
+  payments         Payment[]
+  receipts         Receipt[]
+  refunds          Refund[]
+  credits          StudentCredit[]
+  paymentLinks     PaymentLink[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([branchId])
+  @@index([status])
+  @@map("students")
+}
+
+enum EnrolmentStatus {
+  /// waiting for a discount approval (draft admission): takes no seat
+  PENDING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  DROPPED
+  TRANSFERRED
+}
+
+enum KitMode {
+  INCLUDED
+  SEPARATE
+  OWN
+}
+
+/// One course a student takes. The fee terms are frozen in feeSnapshot at admission.
+model Enrolment {
+  id          Int             @id @default(autoincrement())
+  studentId   Int
+  student     Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId    Int
+  course      Course          @relation(fields: [courseId], references: [id])
+  batchId     Int?
+  batch       Batch?          @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  mode        CourseMode      @default(OFFLINE)
+  startDate   DateTime?       @db.Date
+  status      EnrolmentStatus @default(ACTIVE)
+  /// { plan, kind, courseFee, kitFee, registrationFee, discount, discountReason, gstRate, gstInclusive, total }
+  feeSnapshot Json
+  kitMode     KitMode         @default(INCLUDED)
+  admission   Admission?
+  feePlan     FeePlan?
+  changes     EnrolmentChange[]
+  refunds     Refund[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([studentId])
+  @@index([courseId])
+  @@index([batchId, status])
+  @@map("enrolments")
+}
+
+enum AdmissionStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+/// The admission event: who admitted whom to which course, and which counsellor gets the credit.
+model Admission {
+  id               Int             @id @default(autoincrement())
+  studentId        Int
+  student          Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  enrolmentId      Int             @unique
+  enrolment        Enrolment       @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  leadId           Int?
+  lead             Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  counsellorId     Int?
+  counsellor       Staff?          @relation("AdmissionCounsellor", fields: [counsellorId], references: [id], onDelete: SetNull)
+  status           AdmissionStatus @default(CONFIRMED)
+  /// "How did you hear about us", from the lead's source
+  heardFrom        String?         @db.VarChar(120)
+  /// the signature drawn on screen (private file), null when signed on paper
+  consentSignature String?         @db.VarChar(255)
+  /// "paper" when the printed form was signed instead
+  consentMethod    String?         @db.VarChar(10)
+  /// version (date) of the terms the student agreed to
+  termsVersion     String?         @db.VarChar(40)
+  consentAt        DateTime?
+  discountApproval DiscountApproval?
+  createdById      Int?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([counsellorId, createdAt])
+  @@index([createdAt])
+  @@map("admissions")
+}
+
+enum DocumentStatus {
+  TO_COLLECT
+  UPLOADED
+  VERIFIED
+}
+
+/// One paper on the student's checklist (Settings → Admissions), uploaded now or marked "to collect".
+/// Files are private: served only to staff through /admin/students/documents/<id>.
+model StudentDocument {
+  id           Int            @id @default(autoincrement())
+  studentId    Int
+  student      Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  kind         String         @db.VarChar(80)
+  file         String?        @db.VarChar(255)
+  fileName     String?        @db.VarChar(200)
+  status       DocumentStatus @default(TO_COLLECT)
+  verifiedById Int?
+  verifiedAt   DateTime?
+  uploadedById Int?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([studentId, kind])
+  @@map("student_documents")
+}
+
+/// Welcome QR (docs/QR-LOGIN.md § 5): one use, 7 days, only the newest works.
+/// The code is HMAC(AUTH_SECRET, nonce) so the admission slip can be printed again.
+model WelcomeCode {
+  id         Int       @id @default(autoincrement())
+  studentId  Int
+  student    Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  codeHash   String    @unique @db.Char(64)
+  nonce      String    @db.VarChar(40)
+  otpTries   Int       @default(0)
+  issuedById Int?
+  expiresAt  DateTime
+  usedAt     DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([studentId])
+  @@map("welcome_codes")
+}
+
+/// Student ID card (docs/QR-LOGIN.md § 10). Reissue = new row, old one revoked.
+/// The code is HMAC(AUTH_SECRET, nonce), so the card can be printed again while a database copy alone
+/// can't make working codes. The QR is an identity, never a password.
+model IdCard {
+  id         Int       @id @default(autoincrement())
+  studentId  Int
+  student    Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  codeHash   String    @unique @db.Char(64)
+  nonce      String    @db.VarChar(40)
+  validUntil DateTime? @db.Date
+  issuedById Int?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([studentId])
+  @@map("id_cards")
+}
+
+// ───────────────────────── Fees and payments (docs/modules/01-academy-management.md § 8) ─────────────────────────
+
+enum EnrolmentChangeKind {
+  TRANSFER
+  UPGRADE
+  HOLD
+  RESUME
+  DROP
+}
+
+/// Transfers and upgrades of one enrolment, with the fee difference of an upgrade.
+model EnrolmentChange {
+  id            Int                 @id @default(autoincrement())
+  enrolmentId   Int
+  enrolment     Enrolment           @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  kind          EnrolmentChangeKind
+  fromBatchId   Int?
+  toBatchId     Int?
+  fromCourseId  Int?
+  toCourseId    Int?
+  feeDifference Decimal             @default(0) @db.Decimal(10, 2)
+  reason        String?             @db.VarChar(300)
+  staffId       Int?
+  createdAt     DateTime            @default(now())
+
+  @@index([enrolmentId])
+  @@map("enrolment_changes")
+}
+
+enum FeePlanStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  CLOSED
+}
+
+/// The fee of one enrolment, frozen at admission (an upgrade adds to it). Instalments hold the due dates.
+model FeePlan {
+  id                   Int                @id @default(autoincrement())
+  enrolmentId          Int                @unique
+  enrolment            Enrolment          @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  templateName         String             @db.VarChar(80)
+  kind                 String             @default("FULL") @db.VarChar(20)
+  courseFee            Decimal            @db.Decimal(10, 2)
+  kitFee               Decimal            @default(0) @db.Decimal(10, 2)
+  registrationFee      Decimal            @default(0) @db.Decimal(10, 2)
+  /// the plan's full-payment discount
+  planDiscount         Decimal            @default(0) @db.Decimal(10, 2)
+  discountAmount       Decimal            @default(0) @db.Decimal(10, 2)
+  discountReason       String?            @db.VarChar(200)
+  discountApprovedById Int?
+  gstRate              Decimal            @default(0) @db.Decimal(5, 2)
+  gstInclusive         Boolean            @default(true)
+  taxableAmount        Decimal            @db.Decimal(10, 2)
+  gstAmount            Decimal            @default(0) @db.Decimal(10, 2)
+  total                Decimal            @db.Decimal(10, 2)
+  status               FeePlanStatus      @default(ACTIVE)
+  instalments          FeeInstalment[]
+  approvals            DiscountApproval[]
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([status])
+  @@map("fee_plans")
+}
+
+enum InstalmentStatus {
+  DUE
+  PART_PAID
+  PAID
+  CANCELLED
+}
+
+/// One part of a fee plan. Balance = amount + late fee (unless waived) − paid.
+model FeeInstalment {
+  id            Int                 @id @default(autoincrement())
+  feePlanId     Int
+  feePlan       FeePlan             @relation(fields: [feePlanId], references: [id], onDelete: Cascade)
+  sequence      Int
+  label         String              @db.VarChar(80)
+  /// ADMISSION | AFTER_ADMISSION | AFTER_START | DATE (upgrade differences)
+  dueRule       String              @default("ADMISSION") @db.VarChar(20)
+  dueDays       Int                 @default(0)
+  dueDate       DateTime            @db.Date
+  amount        Decimal             @db.Decimal(10, 2)
+  paidAmount    Decimal             @default(0) @db.Decimal(10, 2)
+  lateFee       Decimal             @default(0) @db.Decimal(10, 2)
+  lateFeeWaived Boolean             @default(false)
+  waiveReason   String?             @db.VarChar(200)
+  status        InstalmentStatus    @default(DUE)
+  /// reminder offsets already sent (days from the due date, e.g. -3, 0, 3, 7, 15)
+  remindersSent Int[]               @default([])
+  allocations   PaymentAllocation[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([feePlanId, sequence])
+  @@index([status, dueDate])
+  @@map("fee_instalments")
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  CARD
+  BANK
+  CHEQUE
+  RAZORPAY
+  CREDIT
+}
+
+/// Money received. Never edited: a mistake is voided through its receipt.
+model Payment {
+  id                Int                 @id @default(autoincrement())
+  studentId         Int
+  student           Student             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  branchId          Int
+  branch            Branch              @relation(fields: [branchId], references: [id])
+  amount            Decimal             @db.Decimal(10, 2)
+  mode              PaymentMode
+  reference         String?             @db.VarChar(120)
+  note              String?             @db.VarChar(300)
+  razorpayPaymentId String?             @unique @db.VarChar(60)
+  paymentLinkId     Int?
+  receivedById      Int?
+  receivedAt        DateTime            @default(now())
+  voidedAt          DateTime?
+  allocations       PaymentAllocation[]
+  receipt           Receipt?
+  credits           StudentCredit[]
+  createdAt         DateTime            @default(now())
+
+  @@index([studentId])
+  @@index([branchId, receivedAt])
+  @@index([receivedById, receivedAt])
+  @@map("payments")
+}
+
+/// How a payment was split over instalments.
+model PaymentAllocation {
+  id           Int           @id @default(autoincrement())
+  paymentId    Int
+  payment      Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  instalmentId Int
+  instalment   FeeInstalment @relation(fields: [instalmentId], references: [id], onDelete: Cascade)
+  amount       Decimal       @db.Decimal(10, 2)
+
+  @@index([paymentId])
+  @@index([instalmentId])
+  @@map("payment_allocations")
+}
+
+/// Numbered per branch and financial year (MAIN/R/26-27/00042). Never edited; voided with a reason.
+/// The verify QR code is HMAC(AUTH_SECRET, nonce): only its hash is stored.
+model Receipt {
+  id           Int       @id @default(autoincrement())
+  number       String    @unique @db.VarChar(40)
+  branchId     Int
+  branch       Branch    @relation(fields: [branchId], references: [id])
+  studentId    Int
+  student      Student   @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  paymentId    Int       @unique
+  payment      Payment   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  nonce        String    @db.VarChar(40)
+  codeHash     String    @unique @db.Char(64)
+  amount       Decimal   @db.Decimal(10, 2)
+  taxable      Decimal   @default(0) @db.Decimal(10, 2)
+  cgst         Decimal   @default(0) @db.Decimal(10, 2)
+  sgst         Decimal   @default(0) @db.Decimal(10, 2)
+  igst         Decimal   @default(0) @db.Decimal(10, 2)
+  /// the student's fee balance left after this payment, and the next due date then
+  balanceAfter Decimal   @default(0) @db.Decimal(10, 2)
+  nextDueDate  DateTime? @db.Date
+  sentAt       DateTime?
+  voidedAt     DateTime?
+  voidReason   String?   @db.VarChar(300)
+  voidedById   Int?
+  createdAt    DateTime  @default(now())
+
+  @@index([studentId])
+  @@index([branchId, createdAt])
+  @@map("receipts")
+}
+
+/// Money paid back, with its own number (MAIN/RF/26-27/00003) and a printable refund note.
+model Refund {
+  id               Int             @id @default(autoincrement())
+  number           String          @unique @db.VarChar(40)
+  branchId         Int
+  branch           Branch          @relation(fields: [branchId], references: [id])
+  studentId        Int
+  student          Student         @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  enrolmentId      Int?
+  enrolment        Enrolment?      @relation(fields: [enrolmentId], references: [id], onDelete: SetNull)
+  amount           Decimal         @db.Decimal(10, 2)
+  mode             PaymentMode
+  reference        String?         @db.VarChar(120)
+  reason           String          @db.VarChar(300)
+  /// paid back out of the student's credit balance (an overpayment) rather than fees paid
+  fromCredit       Boolean         @default(false)
+  razorpayRefundId String?         @db.VarChar(60)
+  approvedById     Int?
+  paidAt           DateTime        @default(now())
+  credits          StudentCredit[]
+  createdAt        DateTime        @default(now())
+
+  @@index([studentId])
+  @@index([branchId, paidAt])
+  @@map("refunds")
+}
+
+enum CreditSource {
+  OVERPAYMENT
+  REFERRAL
+  ADJUSTMENT
+  USED
+  REFUNDED
+}
+
+/// The student's credit as a ledger: positive rows add (overpayment, referral), negative rows use it.
+/// Balance = sum of amount.
+model StudentCredit {
+  id          Int          @id @default(autoincrement())
+  studentId   Int
+  student     Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  amount      Decimal      @db.Decimal(10, 2)
+  source      CreditSource
+  paymentId   Int?
+  payment     Payment?     @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  refundId    Int?
+  refund      Refund?      @relation(fields: [refundId], references: [id], onDelete: Cascade)
+  note        String?      @db.VarChar(200)
+  createdById Int?
+  createdAt   DateTime     @default(now())
+
+  @@index([studentId])
+  @@map("student_credits")
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+/// A discount above the counsellor's limit. The admission waits as a draft until decided.
+/// The approver may approve a smaller amount (0 = no discount).
+model DiscountApproval {
+  id             Int            @id @default(autoincrement())
+  admissionId    Int            @unique
+  admission      Admission      @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  feePlanId      Int
+  feePlan        FeePlan        @relation(fields: [feePlanId], references: [id], onDelete: Cascade)
+  requestedById  Int?
+  amount         Decimal        @db.Decimal(10, 2)
+  percent        Decimal        @db.Decimal(5, 2)
+  reason         String         @db.VarChar(200)
+  status         ApprovalStatus @default(PENDING)
+  approvedAmount Decimal?       @db.Decimal(10, 2)
+  decidedById    Int?
+  decidedAt      DateTime?
+  note           String?        @db.VarChar(300)
+  createdAt      DateTime       @default(now())
+
+  @@index([status])
+  @@map("discount_approvals")
+}
+
+enum PaymentLinkStatus {
+  CREATED
+  PAID
+  CANCELLED
+  EXPIRED
+}
+
+/// A Razorpay payment link for some instalments, sent on WhatsApp or opened from the portal's Pay now.
+model PaymentLink {
+  id             Int               @id @default(autoincrement())
+  studentId      Int
+  student        Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  instalmentIds  Int[]             @default([])
+  amount         Decimal           @db.Decimal(10, 2)
+  /// our reference sent to Razorpay (unique)
+  reference      String            @unique @db.VarChar(40)
+  razorpayLinkId String?           @unique @db.VarChar(60)
+  shortUrl       String?           @db.VarChar(255)
+  status         PaymentLinkStatus @default(CREATED)
+  expiresAt      DateTime
+  createdById    Int?
+  paymentId      Int?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([studentId, status])
+  @@map("payment_links")
+}
+
+/// The desk's cash count at the end of a day, confirmed by the accountant. Differences are logged.
+model CashDayClose {
+  id            Int       @id @default(autoincrement())
+  branchId      Int
+  branch        Branch    @relation(fields: [branchId], references: [id])
+  staffId       Int
+  date          DateTime  @db.Date
+  expected      Decimal   @db.Decimal(10, 2)
+  counted       Decimal   @db.Decimal(10, 2)
+  difference    Decimal   @db.Decimal(10, 2)
+  note          String?   @db.VarChar(300)
+  confirmedById Int?
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([branchId, staffId, date])
+  @@map("cash_day_closes")
+}

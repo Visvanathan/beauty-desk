@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Beauty Academy">
+  <defs>
+    <path id="star" d="M0 -1 L0.224 -0.309 L0.951 -0.309 L0.363 0.118 L0.588 0.809 L0 0.382 L-0.588 0.809 L-0.363 0.118 L-0.951 -0.309 L-0.224 -0.309 Z"/>
+    <clipPath id="inner"><circle cx="256" cy="256" r="196"/></clipPath>
+  </defs>
+  <circle cx="256" cy="256" r="236" fill="#fff" stroke="#3b1530" stroke-width="28"/>
+  <g fill="#3b1530">
+    <use href="#star" transform="translate(256 52) scale(18)"/>
+    <use href="#star" transform="translate(200 60) scale(11)"/>
+    <use href="#star" transform="translate(312 60) scale(11)"/>
+  </g>
+  <g clip-path="url(#inner)">
+    <circle cx="236" cy="250" r="140" fill="#d6177a"/>
+    <path d="M150 470 Q172 330 236 318 L276 318 Q340 330 362 470 Z" fill="#fff" stroke="#3b1530" stroke-width="8"/>
+    <path d="M238 270 L238 322 Q256 334 274 322 L274 270 Z" fill="#fff" stroke="#3b1530" stroke-width="8"/>
+    <path d="M220 170 C220 128 292 128 292 172 L292 228 C292 270 272 290 256 290 C240 290 220 270 220 228 Z" fill="#fff" stroke="#3b1530" stroke-width="8"/>
+    <path d="M304 156 C346 198 332 252 352 290 C370 326 344 364 368 392 C320 382 304 332 304 292 C302 252 302 214 288 186 Z" fill="#3b1530"/>
+    <path d="M224 170 C194 210 204 260 186 294 C172 324 194 350 180 376 C220 362 224 322 222 284 C220 246 224 210 232 188 Z" fill="#3b1530"/>
+    <path d="M204 192 C196 116 274 86 322 128 C338 146 342 170 336 196 C308 160 258 144 204 192 Z" fill="#d6177a" stroke="#3b1530" stroke-width="8"/>
+  </g>
+</svg>
