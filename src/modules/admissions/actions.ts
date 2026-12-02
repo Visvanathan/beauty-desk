@@ -15,6 +15,9 @@ import { normalisePhone, stageChangeProblem } from "@/modules/crm/rules";
 import { IMAGE_TYPES, isFile, PRIVATE_DOCUMENT_TYPES, saveBytes, saveUpload } from "@/lib/storage";
 import { documentChecklist, ID_PROOF_TYPES, idProofLast4, signatureBytes } from "@/modules/students/rules";
 import { issueIdCard, issueWelcomeCode, privateFolder } from "@/modules/students/service";
+import { createFeePlan, FeeError, recordPayment, sendReceipt } from "@/modules/fees/service";
+import { discountNeedsApproval, discountPercent, paymentProblem, PAYMENT_MODES, type PaymentModeKey } from "@/modules/fees/rules";
+import type { PaymentMode } from "@/generated/prisma/enums";
 import { admissionCounterKey, admissionNumber, batchHasRoom, discountProblem, feeBase, feeSnapshot, financialYear, KIT_MODES, type KitModeKey } from "./rules";
 
 const blank = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
@@ -140,13 +143,28 @@ export async function admitStudent(_s: FormState, fd: FormData): Promise<FormSta
   const parts = plan ? z.array(PlanPartSchema).safeParse(plan.parts) : null;
   const planInput = plan ? { name: plan.name, kind: plan.kind, parts: parts?.success ? parts.data : [], fullPaymentDiscount: plan.fullPaymentDiscount } : null;
   const base = feeBase({ course, plan: planInput, kitMode: d.kitMode });
-  const discountIssue = discountProblem(d.discount, base, me.role.maxDiscountPercent, d.discountReason, me.role.isOwner);
+  // a reason and no more than the fee; above the role's limit the admission waits for a manager's approval
+  const discountIssue = discountProblem(d.discount, base, 100, d.discountReason, true);
   if (discountIssue) return { errors: { [d.discountReason ? "discount" : "discountReason"]: [discountIssue] } };
+  const needsApproval = discountNeedsApproval(d.discount, base, me.role.maxDiscountPercent, me.role.isOwner);
   const fees = feeSnapshot({ course, plan: planInput, kitMode: d.kitMode, discount: d.discount, discountReason: d.discountReason });
+
+  // first payment (optional; not while the discount waits for approval)
+  const tzNow = settings.timezone;
+  const payNow = !needsApproval && fd.get("payNow") === "on";
+  const payMode = String(fd.get("payMode") ?? "") as PaymentModeKey;
+  const payAmount = Math.round(Number(String(fd.get("payAmount") ?? "").replace(/[,₹\s]/g, "")) * 100) / 100;
+  const payReference = String(fd.get("payReference") ?? "").trim().slice(0, 120) || null;
+  if (payNow) {
+    const modes = new Set<string>(settings.payment_modes);
+    if (!(payMode in PAYMENT_MODES) || !modes.has(payMode)) return { errors: { payMode: ["Choose how the student paid"] }, error: "Check the first payment." };
+    const problem = paymentProblem({ amount: payAmount, mode: payMode, reference: payReference, dues: fees.total, credit: 0, receivedIso: todayIso(tzNow), today: todayIso(tzNow) });
+    if (problem) return { errors: { payAmount: [problem] }, error: "Check the first payment." };
+  }
 
   const counsellorId = d.counsellorId ?? lead?.ownerId ?? null;
   const tz = settings.timezone;
-  const existing = await db.student.findUnique({ where: { phone }, include: { enrolments: { where: { courseId: course.id, status: { in: ["ACTIVE", "ON_HOLD"] } } } } });
+  const existing = await db.student.findUnique({ where: { phone }, include: { enrolments: { where: { courseId: course.id, status: { in: ["ACTIVE", "ON_HOLD", "PENDING"] } } } } });
   if (existing?.enrolments.length) return { errors: { courseId: [`${existing.name} is already enrolled in ${course.name} (${existing.admissionNo}).`] } };
 
   const { won } = await getStages("ACADEMY");
@@ -192,8 +210,9 @@ export async function admitStudent(_s: FormState, fd: FormData): Promise<FormSta
       const fill = Object.fromEntries(Object.entries(personal).filter(([k, v]) => v !== null && v !== false && (existing as Record<string, unknown>)[k] == null));
       await tx.student.update({ where: { id: student.id }, data: { ...fill, status: "ACTIVE" } });
     }
+    const startDate = d.startDate ? new Date(`${d.startDate}T00:00:00Z`) : (batch?.startDate ?? null);
     const enrolment = await tx.enrolment.create({
-      data: { studentId: student.id, courseId: course.id, batchId: batch?.id ?? null, mode: d.mode, startDate: d.startDate ? new Date(`${d.startDate}T00:00:00Z`) : (batch?.startDate ?? null), feeSnapshot: fees, kitMode: d.kitMode },
+      data: { studentId: student.id, courseId: course.id, batchId: batch?.id ?? null, mode: d.mode, startDate, feeSnapshot: fees, kitMode: d.kitMode, status: needsApproval ? "PENDING" : "ACTIVE" },
     });
     const admission = await tx.admission.create({
       data: {
@@ -201,6 +220,7 @@ export async function admitStudent(_s: FormState, fd: FormData): Promise<FormSta
         enrolmentId: enrolment.id,
         leadId: lead?.id ?? null,
         counsellorId,
+        status: needsApproval ? "DRAFT" : "CONFIRMED",
         heardFrom: d.heardFrom ?? lead?.source.name ?? null,
         consentMethod: onPaper ? "paper" : "screen",
         termsVersion: settings.admission_terms_version || null,
@@ -208,6 +228,19 @@ export async function admitStudent(_s: FormState, fd: FormData): Promise<FormSta
         createdById: me.id,
       },
     });
+    // the fee plan with its instalments; a discount above the limit waits for approval
+    const plan = await createFeePlan(tx, {
+      enrolmentId: enrolment.id,
+      snapshot: fees,
+      admittedIso: todayIso(tz),
+      startIso: startDate ? startDate.toISOString().slice(0, 10) : null,
+      status: needsApproval ? "PENDING_APPROVAL" : "ACTIVE",
+    });
+    if (needsApproval) {
+      await tx.discountApproval.create({
+        data: { admissionId: admission.id, feePlanId: plan.id, requestedById: me.id, amount: fees.discount, percent: discountPercent(fees.discount, base), reason: (d.discountReason ?? "").slice(0, 200) },
+      });
+    }
     // the checklist: every document has a row, "to collect" until its file arrives
     for (const kind of checklist) {
       await tx.studentDocument.upsert({ where: { studentId_kind: { studentId: student.id, kind } }, create: { studentId: student.id, kind }, update: {} });
@@ -236,8 +269,16 @@ export async function admitStudent(_s: FormState, fd: FormData): Promise<FormSta
         },
       });
     }
-    return { student, admission };
+    // the first payment and its receipt, in the same transaction: no admission without its money or the other way round
+    const paid = payNow
+      ? await recordPayment(tx, { studentId: student.id, amount: payAmount, mode: payMode as PaymentMode, reference: payReference, receivedById: me.id })
+      : null;
+    return { student, admission, paid };
+  }, { timeout: 20_000 }).catch((e) => {
+    if (e instanceof FeeError) return { error: e.message } as const;
+    throw e;
   });
+  if ("error" in result) return { error: result.error };
 
   // files go in the student's private folder once the student exists
   const studentId = result.student.id;
@@ -255,12 +296,34 @@ export async function admitStudent(_s: FormState, fd: FormData): Promise<FormSta
     await db.admission.update({ where: { id: result.admission.id }, data: { consentSignature: url } });
   }
 
-  await audit({ staffId: me.id, action: "admission.created", entity: "admission", entityId: result.admission.id, changes: { student: result.student.admissionNo, course: course.name, total: fees.total, discount: fees.discount } });
-  if (counsellorId && counsellorId !== me.id) {
+  await audit({
+    staffId: me.id,
+    action: "admission.created",
+    entity: "admission",
+    entityId: result.admission.id,
+    changes: { student: result.student.admissionNo, course: course.name, total: fees.total, discount: fees.discount, ...(needsApproval && { status: "waiting for discount approval" }) },
+  });
+  if (result.paid) {
+    await audit({ staffId: me.id, action: "fee.payment", entity: "student", entityId: result.student.id, changes: { receipt: result.paid.receipt.number, amount: payAmount, mode: payMode, ...(payReference && { reference: payReference }) } });
+    await sendReceipt(result.paid.receipt.id);
+  }
+  if (needsApproval) {
+    // everyone whose limit covers this discount (Owners always)
+    const percent = discountPercent(fees.discount, base);
+    const approvers = await db.staff.findMany({
+      where: { isActive: true, id: { not: me.id }, role: { OR: [{ isOwner: true }, { maxDiscountPercent: { gte: Math.ceil(percent) } }] } },
+      select: { id: true },
+      take: 20,
+    });
+    for (const a of approvers) {
+      await notify(a.id, { title: `Discount to approve: ${d.name}`, body: `${course.name}: ₹${fees.discount.toLocaleString("en-IN")} (${percent}%) · ${d.discountReason ?? ""}`, url: "/admin/fees/approvals", icon: "fee" });
+    }
+  } else if (counsellorId && counsellorId !== me.id) {
     await notify(counsellorId, { title: `Admitted: ${d.name}`, body: `${course.name}. The admission counts for you.`, url: `/admin/students/${result.student.id}`, icon: "admission" });
   }
   revalidatePath("/admin/admissions");
   revalidatePath("/admin/students");
+  revalidatePath("/admin/fees", "layout");
   revalidatePath("/admin/enquiries", "layout");
-  redirect(`/admin/students/${result.student.id}?admitted=${result.admission.id}`);
+  redirect(`/admin/students/${result.student.id}?admitted=${result.admission.id}${needsApproval ? "&approval=1" : ""}${result.paid ? `&receipt=${result.paid.receipt.id}` : ""}`);
 }

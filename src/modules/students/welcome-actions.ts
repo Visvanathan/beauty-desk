@@ -10,6 +10,12 @@ import { normalisePhone } from "@/modules/crm/rules";
 import { audit } from "@/modules/audit/log";
 import { isBlockedStatus, qrKindOf, WELCOME_MESSAGES, WELCOME_RULES, welcomeCheck } from "./rules";
 
+/** After sign-in: back to a scanned QR sign-in code on this phone, else the portal. */
+function portalNext(next: FormDataEntryValue | null): string {
+  const n = String(next ?? "");
+  return /^\/q\/L[A-Za-z0-9_-]{22}$/.test(n) ? n : "/portal";
+}
+
 export type CodeState = { error?: string; sent?: boolean; phone?: string };
 
 const BLOCKED = "Your student account is paused. Please contact the academy.";
@@ -76,5 +82,5 @@ export async function verifyLoginCode(_s: CodeState, fd: FormData): Promise<Code
   if (isBlockedStatus(student.status)) return { error: BLOCKED, phone: typed };
   await createSession("STUDENT", student.id, { method: "OTP" });
   await audit({ studentId: student.id, action: "student.signin", entity: "student", entityId: student.id, changes: { method: "OTP" } });
-  redirect("/portal");
+  redirect(portalNext(fd.get("next")));
 }

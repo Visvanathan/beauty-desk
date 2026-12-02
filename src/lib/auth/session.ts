@@ -4,13 +4,23 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import type { SessionKind, SignInMethod } from "@/generated/prisma/enums";
 import { hashToken, newToken } from "./tokens";
+import { getSettings } from "@/modules/settings/service";
 
 /** Cookie names. The three logins (staff, students, parlour clients) have separate sessions. */
 export const SESSION_COOKIE = { STAFF: "bd_staff", STUDENT: "bd_student", CLIENT: "bd_client" } as const;
 
-/** Default lengths; Settings → Sign-in & QR can shorten them (Phase 2). */
-const SESSION_HOURS = { STAFF: 12, STUDENT: 30 * 24, CLIENT: 90 * 24 } as const;
+/** "Remember me" on the staff password form keeps the session this long. */
 const REMEMBER_STAFF_DAYS = 7;
+
+/** Session length in hours from Settings → Sign-in & QR: staff 1–168 hours, students and clients 1–90 days. */
+export async function sessionHours(kind: Kind): Promise<number> {
+  const s = await getSettings();
+  const clamp = (n: unknown, min: number, max: number, fallback: number) => {
+    const v = Math.round(Number(n));
+    return Number.isFinite(v) && v > 0 ? Math.min(max, Math.max(min, v)) : fallback;
+  };
+  return kind === "STAFF" ? clamp(s.staff_session_hours, 1, 168, 12) : clamp(s.student_session_days, 1, 90, 30) * 24;
+}
 
 type Kind = keyof typeof SessionKind;
 
@@ -31,18 +41,19 @@ export async function requestIp(): Promise<string | null> {
   return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim().slice(0, 45) || null;
 }
 
-/** Start a session and set its httpOnly cookie. Call from a Server Action or Route Handler. */
+/** Start a session and set its httpOnly cookie. Call from a Server Action or Route Handler. Returns the session id. */
 export async function createSession(
   kind: Kind,
   userId: number,
-  { method = "PASSWORD", remember = true, approvedBySessionId }: { method?: SignInMethod; remember?: boolean; approvedBySessionId?: number } = {},
-): Promise<void> {
+  { method = "PASSWORD", remember = true, approvedBySessionId }: { method?: SignInMethod; remember?: boolean; approvedBySessionId?: number | null } = {},
+): Promise<number> {
   const token = newToken();
-  const hours = kind === "STAFF" && remember ? REMEMBER_STAFF_DAYS * 24 : SESSION_HOURS[kind];
+  // QR sign-ins never get "remember me": they follow the staff session length
+  const hours = kind === "STAFF" && remember && method !== "QR" ? REMEMBER_STAFF_DAYS * 24 : await sessionHours(kind);
   const expiresAt = new Date(Date.now() + hours * 3_600_000);
   const userAgent = (await headers()).get("user-agent");
 
-  await db.session.create({
+  const session = await db.session.create({
     data: {
       tokenHash: hashToken(token),
       kind,
@@ -64,8 +75,9 @@ export async function createSession(
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    ...(remember && { expires: expiresAt }),
+    ...((remember || kind !== "STAFF") && { expires: expiresAt }),
   });
+  return session.id;
 }
 
 /** The session row behind the cookie, or null when missing / expired. */
@@ -74,6 +86,10 @@ export async function readSession(kind: Kind) {
   if (!token) return null;
   const session = await db.session.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!session || session.kind !== kind || session.expiresAt < new Date()) return null;
+  // last seen, at most once a minute (the devices list)
+  if (Date.now() - session.lastSeenAt.getTime() > 60_000) {
+    await db.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
+  }
   return session;
 }
 
@@ -85,10 +101,30 @@ export async function destroySession(kind: Kind): Promise<void> {
   jar.delete(SESSION_COOKIE[kind]);
 }
 
+/** Every live session of one user, newest first, for the "My devices" list. */
+export function listSessions(kind: Kind, userId: number) {
+  return db.session.findMany({
+    where: { ...ownerWhere(kind, userId), expiresAt: { gt: new Date() } },
+    orderBy: { lastSeenAt: "desc" },
+    select: { id: true, method: true, trusted: true, deviceLabel: true, ip: true, lastSeenAt: true, createdAt: true, approvedBySessionId: true },
+  });
+}
+
+/** End one session of this user (the devices list). Returns false when it isn't theirs. */
+export async function destroyUserSession(kind: Kind, userId: number, sessionId: number): Promise<boolean> {
+  const r = await db.session.deleteMany({ where: { id: sessionId, ...ownerWhere(kind, userId) } });
+  return r.count > 0;
+}
+
+const ownerWhere = (kind: Kind, userId: number) => (kind === "STAFF" ? { staffId: userId } : kind === "STUDENT" ? { studentId: userId } : { clientId: userId });
+
 /** End every session of one staff member, student or client (password change, deactivation, "sign out everywhere"). */
 export async function destroyAllSessions(kind: Kind, userId: number, exceptSessionId?: number): Promise<void> {
-  await db.session.deleteMany({
-    where: { ...(kind === "STAFF" ? { staffId: userId } : kind === "STUDENT" ? { studentId: userId } : { clientId: userId }), ...(exceptSessionId && { NOT: { id: exceptSessionId } }) },
+  await db.session.deleteMany({ where: { ...ownerWhere(kind, userId), ...(exceptSessionId && { NOT: { id: exceptSessionId } }) } });
+  // open QR sign-ins this user scanned can't be finished any more
+  await db.qrLoginRequest.updateMany({
+    where: { ...ownerWhere(kind, userId), status: { in: ["SCANNED", "APPROVED"] } },
+    data: { status: "DENIED", decidedAt: new Date() },
   });
 }
 
@@ -101,9 +137,14 @@ export const currentStaff = cache(async () => {
     include: { role: true, branches: { select: { branchId: true } } },
   });
   if (!staff?.isActive) return null;
-  // last seen, at most once a minute
-  if (Date.now() - session.lastSeenAt.getTime() > 60_000) {
-    await db.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
-  }
   return { ...staff, sessionId: session.id };
+});
+
+/** The signed-in parlour client, or null. Cached per request. */
+export const currentClient = cache(async () => {
+  const session = await readSession("CLIENT");
+  if (!session?.clientId) return null;
+  const client = await db.client.findUnique({ where: { id: session.clientId } });
+  if (!client || client.blockedAt) return null;
+  return { ...client, sessionId: session.id };
 });

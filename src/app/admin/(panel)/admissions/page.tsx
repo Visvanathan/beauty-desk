@@ -7,7 +7,7 @@ import { getSettings } from "@/modules/settings/service";
 import { branchScope, can, requireStaff } from "@/modules/team/access";
 import { whenLabel } from "@/modules/crm/rules";
 import type { FeeSnapshot } from "@/modules/admissions/rules";
-import { ButtonLink, PageHeader, Table } from "@/components/ui";
+import { Badge, ButtonLink, PageHeader, Table } from "@/components/ui";
 import { TablePagination } from "@/components/admin/list-toolbar";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -66,7 +66,11 @@ export default async function AdmissionsPage({ searchParams }: PageProps<"/admin
               {a.enrolment.course.name}
               {a.enrolment.batch && <p className="text-xs text-gray-400">{a.enrolment.batch.name}</p>}
             </td>
-            <td>{formatINR((a.enrolment.feeSnapshot as unknown as FeeSnapshot).total)}</td>
+            <td>
+              {formatINR((a.enrolment.feeSnapshot as unknown as FeeSnapshot).total)}
+              {a.status === "DRAFT" && <p><Badge tone="amber">Waiting for discount approval</Badge></p>}
+              {a.status === "CANCELLED" && <p><Badge tone="red">Cancelled</Badge></p>}
+            </td>
             <td className="text-gray-600">{a.counsellor?.name ?? "—"}</td>
             <td className="text-gray-600">{a.lead ? <Link href={`/admin/enquiries/${a.lead.id}`} className="hover:text-primary-600">Enquiry</Link> : "Walk-in"}</td>
             <td className="text-xs text-gray-500">{whenLabel(a.createdAt, now, settings.timezone)}</td>

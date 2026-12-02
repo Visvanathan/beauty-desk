@@ -66,7 +66,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { key: "timetable", label: "Timetable", href: "/admin/timetable", icon: ClockIcon, permission: "batches.view", feature: "feature_academy" },
       { key: "trainers", label: "Trainers", href: "/admin/trainers", icon: PresentationChartLineIcon, permission: "batches.view", feature: "feature_academy" },
       { key: "attendance", label: "Attendance", href: "/admin/attendance", icon: ClipboardDocumentCheckIcon, permission: "attendance.view", feature: "feature_academy", soon: true },
-      { key: "fees", label: "Fees", href: "/admin/fees", icon: BanknotesIcon, permission: "fees.view", feature: "feature_academy", soon: true },
+      { key: "fees", label: "Fees", href: "/admin/fees/collect", match: "/admin/fees", icon: BanknotesIcon, permission: "fees.view", feature: "feature_academy" },
       { key: "certificates", label: "Certificates", href: "/admin/certificates", icon: DocumentCheckIcon, permission: "certificates.view", feature: "feature_academy", soon: true },
       { key: "learning", label: "Online learning", href: "/admin/learning", icon: PlayCircleIcon, permission: "learning.view", feature: "feature_online_learning", soon: true },
     ],

@@ -31,8 +31,8 @@ Full Prisma for these is in [QR-LOGIN.md § Tables](QR-LOGIN.md#16-tables).
 
 | Table | Key fields |
 |---|---|
-| `sessions` ✳ (extended) | tokenHash, kind (STAFF / STUDENT), staffId?, studentId?, method, trusted, approvedBySessionId, kioskId, deviceLabel, ip, userAgent, lastSeenAt, expiresAt |
-| `qr_login_requests` | codeHash, browserSecretHash, audience, status, matchNumber, requester ip / agent / city, scannedSessionId, staffId?, studentId?, createdSessionId, scannedAt, decidedAt, consumedAt, expiresAt |
+| `sessions` ✳ (extended) | tokenHash, kind (STAFF / STUDENT / CLIENT), staffId?, studentId?, clientId?, method, trusted, approvedBySessionId, kioskId, deviceLabel, ip, userAgent, lastSeenAt, expiresAt |
+| `qr_login_requests` ✓ | codeHash, browserSecretHash, audience (STAFF / STUDENT / CLIENT), status, matchNumber, requester ip / agent / device, scannedSessionId, staffId?, studentId?, clientId?, scannedByName, createdSessionId, scannedAt, decidedAt, consumedAt, expiresAt |
 | `welcome_codes` ✓ | studentId, codeHash, nonce, otpTries, issuedById, expiresAt, usedAt, revokedAt |
 | `id_cards` ✓ | studentId, codeHash, nonce, validUntil, issuedById, revokedAt |
 | `kiosk_devices` | name, branchId, tokenHash, modes (JSON), isActive, lastSeenAt |
@@ -95,7 +95,9 @@ Copied for WhatsApp ✳: `whatsapp_accounts`, `whatsapp_contacts`, `whatsapp_gro
 
 Built early for "Convert to admission" (✓ = in the schema now, with the core fields): `students` ✓, `enrolments` ✓ (feeSnapshot holds the frozen fee terms until Phase 6 builds fee_plans), `admissions` ✓ (leadId, counsellorId, heardFrom). `otp_codes` ✓ is in place for the enquiry form's phone check.
 
-Phase 5 added: `students` photo, idProofType, idProofLast4, holdUntil, statusReason, statusChangedAt, passwordHash (optional portal password); `admissions` consentSignature, consentMethod (screen / paper), termsVersion, consentAt; `student_documents` ✓ (unique per student and kind; files are private, served only to staff); `welcome_codes` ✓ and `id_cards` ✓ (see Sign-in and QR). Transfers and status changes are recorded in `audit_logs` and shown on the student's timeline; `enrolment_changes` comes with upgrades and fee differences in Phase 6.
+Phase 5 added: `students` photo, idProofType, idProofLast4, holdUntil, statusReason, statusChangedAt, passwordHash (optional portal password); `admissions` consentSignature, consentMethod (screen / paper), termsVersion, consentAt; `student_documents` ✓ (unique per student and kind; files are private, served only to staff); `welcome_codes` ✓ and `id_cards` ✓ (see Sign-in and QR). Transfers and status changes are recorded in `audit_logs` and shown on the student's timeline.
+
+Phase 6 added: `enrolments.status` PENDING (a draft admission waiting for a discount approval: no seat, no payment) and `enrolment_changes` ✓ (TRANSFER and UPGRADE are written; the other kinds stay in `audit_logs`).
 
 | Table | Key fields | Notes |
 |---|---|---|
@@ -110,6 +112,8 @@ Phase 5 added: `students` photo, idProofType, idProofLast4, holdUntil, statusRea
 | `referrals` | referrerStudentId, leadId, studentId?, rewardKind, rewardAmount, status | |
 
 ## Fees and payments
+
+All ✓ in Phase 6. Differences from the first plan: `student_credits` is a ledger (positive rows add credit, negative rows use or refund it; balance = sum) instead of a usedAmount column; receipts keep `nonce` + `codeHash` for the verify QR (like ID cards) and no PDF path, since receipts are print pages; `fee_instalments` also keep `dueRule` / `dueDays` (so a later start date moves the instalments counted from it) and `remindersSent`; `payment_links` keep our `reference` and the paid `paymentId`; `discount_approvals` keep `approvedAmount` (the approver may give less).
 
 | Table | Key fields | Notes |
 |---|---|---|
@@ -193,7 +197,7 @@ Phase 5 added: `students` photo, idProofType, idProofLast4, holdUntil, statusRea
 | `stylists` | staffId (unique), level (JUNIOR / SENIOR / EXPERT), photo, showOnBooking |
 | `stylist_skills` | stylistId, serviceId |
 | `stylist_shifts` | stylistId, branchId, weekday, startTime, endTime, breaks (JSON) |
-| `clients` | name, phone (unique, normalised), gender, dob, anniversary, email, photo, sourceId, tags, skinType, hairType, allergies, preferredStylistId, notes, studentId?, leadId?, photoConsent, whatsappConsent, noShowCount, firstVisitAt, lastVisitAt, lifetimeSpend |
+| `clients` ✓ (early: name, phone, email, studentId?, blockedAt, lastSeenAt; made for client sign-in, the rest in Phase 13) | name, phone (unique, normalised), gender, dob, anniversary, email, photo, sourceId, tags, skinType, hairType, allergies, preferredStylistId, notes, studentId?, leadId?, photoConsent, whatsappConsent, noShowCount, firstVisitAt, lastVisitAt, lifetimeSpend |
 | `patch_tests` | clientId, product, result, testedAt, validUntil, staffId |
 | `client_photos` | clientId, appointmentId?, kind (BEFORE / AFTER), file |
 | `appointments` | branchId, clientId, startAt, endAt, status (BOOKED / CONFIRMED / CHECKED_IN / IN_SERVICE / DONE / CANCELLED / NO_SHOW), channel (DESK / PHONE / ONLINE / WHATSAPP / INSTAGRAM / WALK_IN), isClinic, supervisorId?, depositPaymentId?, billId?, notes, cancelReason |

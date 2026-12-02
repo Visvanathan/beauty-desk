@@ -4,6 +4,7 @@ import { addDays, formatDay, formatTime, zonedIsoDate, zonedToUtc } from "@/lib/
 import { getSettings } from "@/modules/settings/service";
 import { sendWhatsApp } from "@/modules/whatsapp/send";
 import { deleteOldOtps } from "@/modules/otp/service";
+import { deleteOldQrRequests } from "@/modules/qr/login";
 import { Prisma } from "@/generated/prisma/client";
 import { firstName, hourReached, sendsMissedCallMessage, unreachedStreak, visitReminderDue } from "./automation-rules";
 import { notify } from "./service";
@@ -126,6 +127,6 @@ async function morningDigest(now: Date) {
  * often or from two servers: each reminder goes once (dedupe keys) and the digest once a day.
  */
 export async function runCrmSchedule(now = new Date()) {
-  const [visitRemindersSent, digests, otps] = await Promise.all([visitReminders(now), morningDigest(now), deleteOldOtps(now)]);
-  return { visitRemindersSent, digests, oldCodesDeleted: otps.count };
+  const [visitRemindersSent, digests, otps, qr] = await Promise.all([visitReminders(now), morningDigest(now), deleteOldOtps(now), deleteOldQrRequests(now)]);
+  return { visitRemindersSent, digests, oldCodesDeleted: otps.count, oldQrSignInsDeleted: qr.count };
 }

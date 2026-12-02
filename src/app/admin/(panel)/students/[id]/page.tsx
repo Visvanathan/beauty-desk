@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChatBubbleLeftRightIcon, DocumentTextIcon, PhoneIcon, PlusIcon, PrinterIcon } from "@heroicons/react/24/outline";
+import { BanknotesIcon, ChatBubbleLeftRightIcon, DocumentTextIcon, PhoneIcon, PlusIcon, PrinterIcon } from "@heroicons/react/24/outline";
 import { db } from "@/lib/db";
 import { formatDay, isoDate, todayIso } from "@/lib/dates";
 import { formatINR } from "@/lib/money";
@@ -25,6 +25,13 @@ import {
 } from "@/modules/students/rules";
 import { Alert, Badge, ButtonLink, Card, cx, PageHeader } from "@/components/ui";
 import { StudentPasswordForm } from "./student-password-form";
+import { FeesPanel, openInstalmentOptions } from "@/components/fees/fees-panel";
+import { PaymentLinkAction, RefundAction, UpgradeAction } from "@/components/fees/fee-actions";
+import { feeSummaries, refundable, studentFees } from "@/modules/fees/service";
+import { instalmentBalance } from "@/modules/fees/rules";
+import { razorpayConfigured } from "@/modules/payments/razorpay";
+import { feeSnapshot as priceCourse } from "@/modules/admissions/rules";
+import { toNumber } from "@/lib/money";
 import {
   DocumentStatusActions,
   IdentityAction,
@@ -38,7 +45,7 @@ import {
 
 export const metadata: Metadata = { title: "Student" };
 
-const TABS = { overview: "Overview", documents: "Documents", timeline: "Timeline", access: "Portal & ID card" } as const;
+const TABS = { overview: "Overview", fees: "Fees", documents: "Documents", timeline: "Timeline", access: "Portal & ID card" } as const;
 type Tab = keyof typeof TABS;
 
 /** Student profile (docs/modules/01-academy-management.md § 6): courses, documents, timeline, portal access and ID card. */
@@ -46,7 +53,9 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
   const me = await requireStaff("students.view");
   const id = Number((await params).id);
   const sp = await searchParams;
-  const tab: Tab = typeof sp.tab === "string" && sp.tab in TABS ? (sp.tab as Tab) : "overview";
+  const tabParam: Tab = typeof sp.tab === "string" && sp.tab in TABS ? (sp.tab as Tab) : "overview";
+  const seesFees = can(me, "fees.view");
+  const tab: Tab = tabParam === "fees" && !seesFees ? "overview" : tabParam;
   const scope = branchScope(me);
   const s = Number.isInteger(id)
     ? await db.student.findFirst({
@@ -59,6 +68,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
               course: { select: { name: true } },
               batch: { select: { id: true, name: true, endDate: true } },
               admission: { include: { counsellor: { select: { name: true } } } },
+              feePlan: { include: { instalments: true } },
             },
           },
           leads: { include: { stage: true, source: { select: { name: true } } } },
@@ -78,6 +88,9 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
   const admittedId = Number(sp.admitted) || null;
   const [welcome, card] = await Promise.all([currentWelcome(s.id), currentIdCard(s.id)]);
   const welcomeSvg = welcome?.url ? await qrSvg(welcome.url) : null;
+  const fees = seesFees ? (await feeSummaries([s.id], tz)).get(s.id) : undefined;
+  const receiptId = Number(sp.receipt) || null;
+  const waitingApproval = sp.approval === "1";
 
   return (
     <>
@@ -114,7 +127,9 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
           <Alert tone="green">
             Admitted. Admission no. {s.admissionNo}.{" "}
             <Link href={`/admin/print/admission/${admittedId}`} target="_blank" className="font-semibold underline">Print the admission slip</Link> (it has the welcome QR) and the{" "}
-            <Link href={`/admin/print/id-card/${s.id}`} target="_blank" className="font-semibold underline">ID card</Link>. Fee collection and receipts come with Fees.
+            <Link href={`/admin/print/id-card/${s.id}`} target="_blank" className="font-semibold underline">ID card</Link>.
+            {receiptId && <> First payment received: <Link href={`/admin/print/receipt/${receiptId}`} target="_blank" className="font-semibold underline">print the receipt</Link>.</>}
+            {waitingApproval && <> The discount is above your limit, so the admission waits for a manager&apos;s approval (Fees → Discount approvals). Take the first payment after it is approved.</>}
           </Alert>
         </div>
       )}
@@ -130,7 +145,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
       )}
 
       <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-gray-200" aria-label="Student sections">
-        {(Object.keys(TABS) as Tab[]).map((t) => (
+        {(Object.keys(TABS) as Tab[]).filter((t) => t !== "fees" || seesFees).map((t) => (
           <Link
             key={t}
             href={t === "overview" ? `/admin/students/${s.id}` : `/admin/students/${s.id}?tab=${t}`}
@@ -138,12 +153,14 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
             className={cx("-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium", tab === t ? "border-primary-600 text-primary-700" : "border-transparent text-gray-500 hover:text-gray-800")}
           >
             {TABS[t]}
+            {t === "fees" && fees && fees.overdue > 0 && <span className="ml-1.5 rounded-full bg-red-100 px-1.5 text-xs text-red-700">due</span>}
             {t === "documents" && missing.length > 0 && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-xs text-amber-800">{missing.length}</span>}
           </Link>
         ))}
       </nav>
 
       {tab === "overview" && <Overview />}
+      {tab === "fees" && <Fees />}
       {tab === "documents" && <Documents />}
       {tab === "timeline" && <Timeline />}
       {tab === "access" && <Access />}
@@ -159,6 +176,13 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
           include: { _count: { select: { enrolments: { where: { status: "ACTIVE" } } } } },
         })
       : [];
+    const canUpgrade = can(me, "fees.edit");
+    const [upgradeCourses, upgradeBatches] = canUpgrade && editable
+      ? await Promise.all([
+          db.course.findMany({ where: { status: { not: "ARCHIVED" } }, orderBy: { name: "asc" } }),
+          db.batch.findMany({ where: { status: { in: ["PLANNED", "OPEN", "RUNNING"] }, ...(scope && { branchId: { in: scope } }) }, orderBy: { startDate: "asc" }, include: { _count: { select: { enrolments: { where: { status: "ACTIVE" } } } } } }),
+        ])
+      : [[], []];
     return (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
@@ -175,6 +199,15 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
                   <div className="flex items-center gap-2">
                     {e.status !== "ACTIVE" && <Badge tone={e.status === "DROPPED" ? "red" : e.status === "COMPLETED" ? "blue" : "amber"}>{e.status.replace("_", " ").toLowerCase()}</Badge>}
                     {canMove && <TransferAction enrolmentId={e.id} batches={others} />}
+                    {canMove && canUpgrade && e.feePlan && e.status !== "PENDING" && (
+                      <UpgradeAction
+                        enrolmentId={e.id}
+                        currentTotal={toNumber(e.feePlan.total)}
+                        courses={upgradeCourses.filter((c) => c.id !== e.courseId).map((c) => ({ id: c.id, name: c.name, total: priceCourse({ course: c, plan: null, kitMode: e.kitMode, discount: f.discount }).total }))}
+                        batches={upgradeBatches.map((b) => ({ id: b.id, name: b.name, courseId: b.courseId, seatsLeft: b.capacity - b._count.enrolments }))}
+                        today={todayIso(tz)}
+                      />
+                    )}
                     {e.admission && <ButtonLink href={`/admin/print/admission/${e.admission.id}`} target="_blank" variant="secondary" icon={PrinterIcon}>Slip</ButtonLink>}
                   </div>
                 }
@@ -189,13 +222,21 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
                   <div className="flex justify-between"><dt className="text-gray-500">Counsellor</dt><dd>{e.admission?.counsellor?.name ?? "—"}</dd></div>
                   <div className="flex justify-between"><dt className="text-gray-500">Admitted</dt><dd>{e.admission ? whenLabel(e.admission.createdAt, now, tz) : "—"}</dd></div>
                 </dl>
-                {f.parts.length > 1 && (
-                  <ul className="mt-4 divide-y divide-gray-950/5 rounded-lg bg-gray-50 text-sm">
-                    {f.parts.map((x) => (
-                      <li key={x.label} className="flex justify-between px-3 py-2"><span className="text-gray-600">{x.label}</span><span>{formatINR(x.amount)}</span></li>
-                    ))}
-                  </ul>
-                )}
+                {seesFees && e.feePlan && (() => {
+                  const live = e.feePlan.status === "ACTIVE" ? e.feePlan.instalments.filter((i) => i.status !== "CANCELLED") : [];
+                  const paid = live.reduce((a, i) => a + toNumber(i.paidAmount), 0);
+                  const balance = live.reduce((a, i) => a + instalmentBalance({ amount: toNumber(i.amount), paidAmount: toNumber(i.paidAmount), lateFee: toNumber(i.lateFee), lateFeeWaived: i.lateFeeWaived }), 0);
+                  return (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm">
+                      {e.feePlan.status === "PENDING_APPROVAL" ? (
+                        <span className="text-amber-700">Waiting for the discount approval. No seat or payment until then.</span>
+                      ) : (
+                        <span className="text-gray-600">Paid <span className="font-semibold text-gray-950">{formatINR(paid)}</span> · Balance <span className={balance > 0 ? "font-semibold text-gray-950" : "font-semibold text-green-700"}>{balance > 0 ? formatINR(balance) : "nil"}</span></span>
+                      )}
+                      <Link href={`/admin/students/${s!.id}?tab=fees`} className="font-semibold text-primary-600 hover:underline">Fees</Link>
+                    </div>
+                  );
+                })()}
               </Card>
             );
           })}
@@ -247,6 +288,59 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
             </Card>
           )}
         </div>
+      </div>
+    );
+  }
+
+  async function Fees() {
+    const [{ summary, credit }, options, avail] = await Promise.all([studentFees(s!.id, tz), openInstalmentOptions(s!.id, todayIso(tz)), refundable(db, s!.id)]);
+    const canCollect = can(me, "fees.edit");
+    const canRefund = can(me, "fees.delete");
+    const suggested = summary.dueNow > 0 ? summary.dueNow : (options[0]?.balance ?? 0);
+    const receipt = receiptId ? await db.receipt.findFirst({ where: { id: receiptId, studentId: s!.id } }) : null;
+    return (
+      <div className="space-y-6">
+        {receipt && (
+          <Alert tone="green">
+            Payment saved. Receipt <span className="font-semibold">{receipt.number}</span> for {formatINR(receipt.amount)}.{" "}
+            <Link href={`/admin/print/receipt/${receipt.id}`} target="_blank" className="font-semibold underline">Print the receipt</Link>
+          </Alert>
+        )}
+        <Card
+          title="Fees"
+          description={summary.nextDue ? `Next due ${formatDay(summary.nextDue, { year: true })}` : summary.total > 0 ? "Fully paid." : undefined}
+          actions={
+            <div className="flex flex-wrap gap-2">
+              {canCollect && <ButtonLink href={`/admin/fees/collect?student=${s!.id}`} icon={BanknotesIcon}>Take payment</ButtonLink>}
+              {canCollect && <PaymentLinkAction studentId={s!.id} instalments={options} suggested={suggested} configured={razorpayConfigured()} />}
+              {canRefund && (
+                <RefundAction
+                  studentId={s!.id}
+                  refundable={avail.fees}
+                  credit={credit}
+                  enrolments={s!.enrolments.map((e) => ({ id: e.id, name: e.course.name }))}
+                  policy={settings.refund_policy}
+                />
+              )}
+            </div>
+          }
+        >
+          <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
+            {[
+              ["Total", formatINR(summary.total)],
+              ["Paid", formatINR(summary.paid)],
+              ["Balance", formatINR(summary.balance)],
+              ["Overdue", formatINR(summary.overdue)],
+              ["Credit", formatINR(credit)],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-lg bg-gray-50 px-3 py-2">
+                <dt className="text-xs text-gray-500">{k}</dt>
+                <dd className={k === "Overdue" && summary.overdue > 0 ? "font-semibold text-red-600" : "font-semibold text-gray-950"}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+        <FeesPanel studentId={s!.id} studentName={s!.name} phone={s!.phone} tz={tz} canVoid={canRefund} canEdit={canCollect} />
       </div>
     );
   }

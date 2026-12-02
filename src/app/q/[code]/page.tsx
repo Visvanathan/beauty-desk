@@ -12,13 +12,18 @@ import { otpDriver } from "@/modules/otp/service";
 import { BrandStyle } from "@/components/brand-style";
 import { Wordmark } from "@/components/wordmark";
 import { WelcomeForm } from "./welcome-form";
+import { ApproveLogin } from "./approve-login";
+import { scanLoginCode } from "@/modules/qr/login";
+import { AUDIENCE, isLoginCode } from "@/modules/qr/login-rules";
+import { isSignedCode } from "@/modules/attendance/codes";
+import { AttendanceScan } from "./attendance-scan";
 
 export const metadata: Metadata = { title: "Scan", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 /**
  * One landing route for every QR a phone camera scans (docs/QR-LOGIN.md § 3). The first letter
- * says what it is: W = welcome QR for a new student, I = student ID card. Sign-in QRs (L),
- * class (C) and staff check-in (S) come with Phase 2 and Phase 7.
+ * says what it is: L = sign in on a computer, W = welcome QR for a new student, I = student ID
+ * card, C = class attendance, S = staff check-in (signed codes, docs/QR-LOGIN.md § 8–9).
  */
 export default async function ScanPage({ params }: PageProps<"/q/[code]">) {
   const code = (await params).code;
@@ -26,7 +31,9 @@ export default async function ScanPage({ params }: PageProps<"/q/[code]">) {
   const kind = qrKindOf(code);
 
   let body: React.ReactNode;
-  if (kind === "W") body = await Welcome(code);
+  if (isLoginCode(code)) body = await LoginApprove(code, settings.academy_name, settings.timezone);
+  else if (isSignedCode(code)) body = <AttendanceScan code={code} kind={code[0] as "C" | "S"} askLocation={code[0] === "C" ? !!settings.attendance_location_check : code.split(".")[2] === "P"} />;
+  else if (kind === "W") body = await Welcome(code);
   else if (kind === "I") body = await IdCard(code, settings.academy_name, settings.timezone);
   else body = <Message title="This code isn't valid" text="It may have expired. Refresh the page on the other screen and scan again, or ask the academy." />;
 
@@ -49,6 +56,38 @@ function Message({ title, text, link }: { title: string; text: string; link?: { 
       <h1 className="text-2xl font-semibold text-secondary">{title}</h1>
       <p className="mt-3 text-sm leading-6 text-muted">{text}</p>
       {link && <Link href={link.href} className="mt-6 inline-flex rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">{link.label}</Link>}
+    </>
+  );
+}
+
+/** QR sign-in on the phone (docs/QR-LOGIN.md § 4.3). */
+async function LoginApprove(code: string, academy: string, tz: string) {
+  const view = await scanLoginCode(code);
+  if (view.state === "refused") return <Message title="Can't use this code" text={view.message} />;
+  const place = view.audience === "STAFF" ? `${academy} admin` : view.audience === "STUDENT" ? `the ${academy} student portal` : `your ${academy} account`;
+  if (view.state === "sign_in") {
+    return <Message title={`Sign in to ${place}?`} text="First sign in on this phone, then this page opens again so you can approve the computer." link={{ href: view.loginUrl, label: "Sign in on this phone" }} />;
+  }
+  const at = new Date(view.madeAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: tz });
+  return (
+    <>
+      <p className="text-xs font-bold tracking-[.18em] text-primary">{AUDIENCE[view.audience].place.toUpperCase()} SIGN-IN</p>
+      <h1 className="mt-3 text-2xl font-semibold text-secondary">Sign in to {place}?</h1>
+      <p className="mt-2 text-sm text-muted">Signed in on this phone as {view.name}.</p>
+      <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-2xl bg-accent/40 p-4 text-sm">
+        <dt className="text-muted">Device</dt>
+        <dd className="font-medium text-secondary">{view.device}</dd>
+        {view.ip && (
+          <>
+            <dt className="text-muted">IP address</dt>
+            <dd className="font-mono text-secondary">{view.ip}</dd>
+          </>
+        )}
+        <dt className="text-muted">Time</dt>
+        <dd className="text-secondary">{at}</dd>
+      </dl>
+      {view.ipWarning && <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">The computer is on a different network from this phone. That&apos;s fine if your phone uses mobile data. If you don&apos;t recognise this computer, tap “This wasn&apos;t me”.</p>}
+      <ApproveLogin code={code} audience={view.audience} choices={view.choices} />
     </>
   );
 }

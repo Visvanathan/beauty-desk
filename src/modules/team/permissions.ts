@@ -53,7 +53,7 @@ export const SECTIONS = {
   fees: {
     label: "Fees",
     help: "Fee collection, receipts, dues, refunds and discounts",
-    abilities: { view: null, edit: "Collect fees", delete: "Void receipts & refunds" },
+    abilities: { view: null, edit: "Collect fees & payment links", delete: "Void, refund, waive & confirm cash" },
   },
   certificates: {
     label: "Certificates & assessments",

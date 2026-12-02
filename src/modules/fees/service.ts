@@ -25,7 +25,6 @@ import {
   receiptNumber,
   refundCounterKey,
   refundNumber,
-  reopenedStatus,
   round2,
   voidCreditProblem,
 } from "./rules";
@@ -110,15 +109,6 @@ export async function closePlansForDrop(tx: Tx, studentId: number) {
   await tx.feePlan.updateMany({ where: { id: { in: ids } }, data: { status: "CLOSED" } });
   await tx.feeInstalment.updateMany({ where: { feePlanId: { in: ids }, status: { in: ["DUE", "PART_PAID"] } }, data: { status: "CANCELLED" } });
   await tx.paymentLink.updateMany({ where: { studentId, status: "CREATED" }, data: { status: "CANCELLED" } });
-}
-
-/** Made active again after dropping: closed plans of the courses now active reopen, with their instalments. */
-export async function reopenPlans(tx: Tx, studentId: number) {
-  const plans = await tx.feePlan.findMany({ where: { enrolment: { studentId, status: { in: ["ACTIVE", "ON_HOLD"] } }, status: "CLOSED" }, include: { instalments: { where: { status: "CANCELLED" } } } });
-  for (const p of plans) {
-    await tx.feePlan.update({ where: { id: p.id }, data: { status: "ACTIVE" } });
-    for (const i of p.instalments) await tx.feeInstalment.update({ where: { id: i.id }, data: { status: reopenedStatus(money(i)) } });
-  }
 }
 
 // ───────────── Reading ─────────────

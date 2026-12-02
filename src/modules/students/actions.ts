@@ -11,6 +11,7 @@ import { branchScope, requireStaff, type StaffWithRole } from "@/modules/team/ac
 import type { FormState } from "@/modules/team/schemas";
 import { audit } from "@/modules/audit/log";
 import { issueIdCard, issueWelcomeCode, privateFolder } from "./service";
+import { closePlansForDrop, shiftStartDueDates } from "@/modules/fees/service";
 import { enrolmentStatusChange, ID_PROOF_TYPES, idProofLast4, isBlockedStatus, statusChangeProblem, transferProblem, type StudentStatusKey } from "./rules";
 
 /** The student, if this staff member's branches include them. */
@@ -60,6 +61,8 @@ export async function changeStudentStatus(studentId: number, _s: FormState, fd: 
       data: { status: to, statusReason: to === "ACTIVE" ? null : reason, holdUntil: to === "ON_HOLD" ? new Date(`${holdUntil}T00:00:00Z`) : null, statusChangedAt: new Date() },
     });
     if (move) await tx.enrolment.updateMany({ where: { studentId: student.id, status: { in: move.from } }, data: { status: move.to } });
+    // fees follow: dropping closes the plans (unpaid instalments cancelled; a dropped course comes back only by a new admission)
+    if (to === "DROPPED") await closePlansForDrop(tx, student.id);
     if (isBlockedStatus(to)) await tx.welcomeCode.updateMany({ where: { studentId: student.id, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
   });
   if (isBlockedStatus(to)) await destroyAllSessions("STUDENT", student.id);
@@ -87,6 +90,9 @@ export async function transferBatch(enrolmentId: number, _s: FormState, fd: Form
     // not started yet: the course now starts with the new batch; already started: the start date stays
     const notStarted = !enrolment.startDate || enrolment.startDate > new Date();
     await tx.enrolment.update({ where: { id: enrolment.id }, data: { batchId: target.id, ...(notStarted && { startDate: target.startDate }) } });
+    // instalments due N days after the start move with the new start date
+    if (notStarted) await shiftStartDueDates(tx, enrolment.id, target.startDate.toISOString().slice(0, 10));
+    await tx.enrolmentChange.create({ data: { enrolmentId: enrolment.id, kind: "TRANSFER", fromBatchId: enrolment.batchId, toBatchId: target.id, reason, staffId: me.id } });
     // a student who changes branch with the batch belongs to the new branch
     if (enrolment.batch && target.branchId !== enrolment.batch.branchId) await tx.student.update({ where: { id: enrolment.studentId }, data: { branchId: target.branchId } });
   });

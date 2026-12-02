@@ -10,6 +10,7 @@ import { Button, ButtonLink, Card, Checkbox, Field, Input, Select, Textarea } fr
 import { FormStatus } from "@/components/form-status";
 import { SignaturePad } from "@/components/signature-pad";
 import { ID_PROOF_TYPES } from "@/modules/students/rules";
+import { discountNeedsApproval, discountPercent, needsReference, PAYMENT_MODES, type PaymentModeKey } from "@/modules/fees/rules";
 
 type Option = { id: number; name: string };
 export type AdmissionCourse = Option & { fee: number; kitFee: number; registrationFee: number; gstRate: number; gstInclusive: boolean; mode: "OFFLINE" | "ONLINE" | "HYBRID" };
@@ -29,6 +30,8 @@ export function AdmissionForm(p: {
   documents: string[];
   terms: string;
   termsVersion: string;
+  paymentModes: PaymentModeKey[];
+  discountReasons: string[];
 }) {
   const [state, action, pending] = useActionState(admitStudent, undefined);
   const e = state?.errors;
@@ -50,8 +53,17 @@ export function AdmissionForm(p: {
   const plan = plans.find((x) => x.id === planId) ?? null;
   const base = course ? feeBase({ course, plan, kitMode }) : 0;
   const summary = course
-    ? { base, fees: feeSnapshot({ course, plan, kitMode, discount: Number(discount) || 0, discountReason: reason }), problem: discountProblem(Number(discount) || 0, base, p.maxDiscountPercent, reason, p.isOwner) }
+    ? {
+        base,
+        fees: feeSnapshot({ course, plan, kitMode, discount: Number(discount) || 0, discountReason: reason }),
+        problem: discountProblem(Number(discount) || 0, base, 100, reason, true),
+        needsApproval: discountNeedsApproval(Number(discount) || 0, base, p.maxDiscountPercent, p.isOwner),
+      }
     : null;
+  const [payNow, setPayNow] = useState(typed.payNow ? true : !Object.keys(typed).length);
+  const [payMode, setPayMode] = useState<PaymentModeKey>((typed.payMode as PaymentModeKey) || p.paymentModes[0] || "CASH");
+  // the part due at admission is the usual first payment
+  const dueAtAdmission = summary ? summary.fees.parts.filter((x) => x.due === "ADMISSION").reduce((a, x) => a + x.amount, 0) : 0;
 
   const pickCourse = (id: number | "") => {
     setCourseId(id);
@@ -152,7 +164,7 @@ export function AdmissionForm(p: {
           </div>
         </Card>
 
-        <Card icon={BanknotesIcon} title="Fees" description="Frozen at admission. Instalment due dates, payments and receipts come with Fees.">
+        <Card icon={BanknotesIcon} title="Fees" description="Frozen at admission. The instalments and their due dates are made from the plan.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Fee plan" htmlFor="feePlanId" error={e?.feePlanId}>
               <Select id="feePlanId" name="feePlanId" value={planId} onChange={(ev) => setPlanId(ev.target.value ? Number(ev.target.value) : "")} disabled={!plans.length}>
@@ -169,11 +181,16 @@ export function AdmissionForm(p: {
                 ))}
               </Select>
             </Field>
-            <Field label="Discount (₹)" htmlFor="discount" error={e?.discount ?? (summary?.problem && discount && reason ? summary.problem : undefined)} help={p.isOwner ? undefined : `Your role can give up to ${p.maxDiscountPercent}%.`}>
+            <Field label="Discount (₹)" htmlFor="discount" error={e?.discount ?? (summary?.problem && discount && reason ? summary.problem : undefined)} help={p.isOwner ? undefined : `Your role can give up to ${p.maxDiscountPercent}%. More waits for a manager's approval.`}>
               <Input id="discount" name="discount" inputMode="decimal" value={discount} onChange={(ev) => setDiscount(ev.target.value.replace(/[^\d.]/g, ""))} />
             </Field>
             <Field label="Discount reason" htmlFor="discountReason" error={e?.discountReason}>
-              <Input id="discountReason" name="discountReason" value={reason} onChange={(ev) => setReason(ev.target.value)} placeholder="e.g. Festival offer, referral" />
+              <Input id="discountReason" name="discountReason" list="discount-reasons" value={reason} onChange={(ev) => setReason(ev.target.value)} placeholder="e.g. Festival offer, referral" />
+              <datalist id="discount-reasons">
+                {p.discountReasons.map((x) => (
+                  <option key={x} value={x} />
+                ))}
+              </datalist>
             </Field>
           </div>
         </Card>
@@ -302,9 +319,43 @@ export function AdmissionForm(p: {
                 </ul>
               )}
               {summary.problem && Number(discount) > 0 && <p className="text-xs text-red-600">{summary.problem}</p>}
+              {!summary.problem && summary.needsApproval && (
+                <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 ring-1 ring-amber-600/20">
+                  {discountPercent(Number(discount) || 0, summary.base)}% is above your {p.maxDiscountPercent}% limit. The admission is saved as a draft and waits for a manager&apos;s approval (no seat or payment until then).
+                </p>
+              )}
             </dl>
           ) : (
             <p className="text-sm text-gray-500">Choose a course to see the fee.</p>
+          )}
+        </Card>
+
+        <Card icon={BanknotesIcon} title="First payment">
+          {summary?.needsApproval ? (
+            <p className="text-sm text-gray-500">Take the first payment after the discount is approved.</p>
+          ) : (
+            <div className="space-y-4">
+              <Checkbox name="payNow" label="Take the first payment now" help="A numbered receipt is made. Untick to collect later (Fees → Collect fee, or a payment link)." checked={payNow} onChange={(ev) => setPayNow(ev.target.checked)} />
+              {payNow && (
+                <>
+                  <Field label="Amount" htmlFor="payAmount" required error={e?.payAmount}>
+                    <Input id="payAmount" name="payAmount" inputMode="decimal" required defaultValue={val("payAmount", dueAtAdmission || "")} key={`pay-${dueAtAdmission}`} />
+                  </Field>
+                  <Field label="Mode" htmlFor="payMode" error={e?.payMode}>
+                    <Select id="payMode" name="payMode" value={payMode} onChange={(ev) => setPayMode(ev.target.value as PaymentModeKey)}>
+                      {p.paymentModes.map((m) => (
+                        <option key={m} value={m}>{PAYMENT_MODES[m]}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                  {payMode !== "CASH" && (
+                    <Field label={payMode === "CHEQUE" ? "Cheque number" : "Reference"} htmlFor="payReference" required={needsReference(payMode)}>
+                      <Input id="payReference" name="payReference" required={needsReference(payMode)} maxLength={120} defaultValue={val("payReference")} autoComplete="off" />
+                    </Field>
+                  )}
+                </>
+              )}
+            </div>
           )}
         </Card>
 

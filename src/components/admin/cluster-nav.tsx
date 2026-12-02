@@ -169,6 +169,7 @@ export const SETTINGS_NAV: ClusterItem[] = [
   { label: "Branches", href: "/admin/settings/branches", icon: "store" },
   { label: "Admissions", href: "/admin/settings/admissions", icon: "inbox" },
   { label: "Fees", href: "/admin/settings/fees", icon: "rupee" },
+  { label: "Sign-in & QR", href: "/admin/settings/signin", icon: "qr" },
   { label: "Enquiries", href: "/admin/settings/enquiries", icon: "inbox", group: "Enquiries" },
   { label: "Pipeline & sources", href: "/admin/settings/enquiries/pipeline", icon: "squares", group: "Enquiries" },
 ];
@@ -182,15 +183,6 @@ export const BATCHES_NAV: ClusterItem[] = [
   { label: "Batches", href: "/admin/batches", icon: "calendar" },
   { label: "Classrooms", href: "/admin/batches/classrooms", icon: "room" },
   { label: "Holidays", href: "/admin/batches/holidays", icon: "sun" },
-];
-
-export const FEES_NAV: ClusterItem[] = [
-  { label: "Collect fee", href: "/admin/fees/collect", icon: "cash" },
-  { label: "Dues", href: "/admin/fees/dues", icon: "clock" },
-  { label: "Payments", href: "/admin/fees/payments", icon: "list" },
-  { label: "Cash book", href: "/admin/fees/cash-book", icon: "calculator" },
-  { label: "Refunds", href: "/admin/fees/refunds", icon: "refund" },
-  { label: "Discount approvals", href: "/admin/fees/approvals", icon: "approve" },
 ];
 
 export const TEAM_NAV: ClusterItem[] = [

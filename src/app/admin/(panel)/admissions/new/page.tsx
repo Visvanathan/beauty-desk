@@ -10,6 +10,7 @@ import { assignableStaff, leadWhere } from "@/modules/crm/service";
 import { formatPhone } from "@/modules/crm/rules";
 import { PlanPartSchema } from "@/modules/courses/fee-plans";
 import { documentChecklist } from "@/modules/students/rules";
+import { DESK_MODES, type PaymentModeKey } from "@/modules/fees/rules";
 import { Alert, PageHeader } from "@/components/ui";
 import { AdmissionForm, type AdmissionPrefill } from "../admission-form";
 
@@ -81,6 +82,8 @@ export default async function NewAdmissionPage({ searchParams }: PageProps<"/adm
         documents={documentChecklist(settings.admission_documents)}
         terms={settings.admission_terms}
         termsVersion={settings.admission_terms_version}
+        paymentModes={(settings.payment_modes.length ? settings.payment_modes : DESK_MODES).filter((m): m is PaymentModeKey => (DESK_MODES as string[]).includes(m))}
+        discountReasons={settings.discount_reasons.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)}
       />
     </>
   );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { formatDay, formatTime, isoDate, WEEKDAYS_SHORT, zonedIsoDate } from "@/lib/dates";
-import { formatINR } from "@/lib/money";
+import { formatINR, toNumber } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
 import { branchScope, requireStaff } from "@/modules/team/access";
 import { formatPhone } from "@/modules/crm/rules";
@@ -29,7 +29,7 @@ export default async function AdmissionSlipPage({ params, searchParams }: PagePr
         where: { id, ...(scope && { student: { branchId: { in: scope } } }) },
         include: {
           student: { include: { branch: true } },
-          enrolment: { include: { course: { select: { name: true } }, batch: { include: { slots: { orderBy: [{ weekday: "asc" }, { startTime: "asc" }] }, classroom: { select: { name: true } } } } } },
+          enrolment: { include: { feePlan: { include: { instalments: { orderBy: { sequence: "asc" } } } }, course: { select: { name: true } }, batch: { include: { slots: { orderBy: [{ weekday: "asc" }, { startTime: "asc" }] }, classroom: { select: { name: true } } } } } },
           counsellor: { select: { name: true } },
         },
       })
@@ -155,7 +155,28 @@ export default async function AdmissionSlipPage({ params, searchParams }: PagePr
                 </tr>
               </tbody>
             </table>
-            {f.parts.length > 0 && (
+            {e.feePlan && e.feePlan.instalments.length > 0 ? (
+              <table className="mt-3 w-full text-left">
+                <thead className="text-xs text-gray-500">
+                  <tr>
+                    <th className="py-1 font-medium">Instalment</th>
+                    <th className="py-1 font-medium">Due</th>
+                    <th className="py-1 text-right font-medium">Amount</th>
+                    <th className="py-1 text-right font-medium">Paid</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {e.feePlan.instalments.filter((i) => i.status !== "CANCELLED").map((i) => (
+                    <tr key={i.id}>
+                      <td className="py-1">{i.label}</td>
+                      <td className="py-1">{formatDay(isoDate(i.dueDate), { year: true })}</td>
+                      <td className="py-1 text-right">{formatINR(i.amount)}</td>
+                      <td className="py-1 text-right">{toNumber(i.paidAmount) > 0 ? formatINR(i.paidAmount) : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : f.parts.length > 0 && (
               <table className="mt-3 w-full text-left">
                 <thead className="text-xs text-gray-500">
                   <tr>

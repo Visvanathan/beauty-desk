@@ -41,7 +41,7 @@ describe("student status", () => {
   it("moves the enrolments with the student: hold pauses, drop releases, coming back resumes", () => {
     expect(enrolmentStatusChange("ON_HOLD")).toEqual({ from: ["ACTIVE"], to: "ON_HOLD" });
     expect(enrolmentStatusChange("ACTIVE")).toEqual({ from: ["ON_HOLD"], to: "ACTIVE" });
-    expect(enrolmentStatusChange("DROPPED")).toEqual({ from: ["ACTIVE", "ON_HOLD"], to: "DROPPED" });
+    expect(enrolmentStatusChange("DROPPED")).toEqual({ from: ["PENDING", "ACTIVE", "ON_HOLD"], to: "DROPPED" });
     expect(enrolmentStatusChange("COMPLETED")).toEqual({ from: ["ACTIVE"], to: "COMPLETED" });
     expect(enrolmentStatusChange("ALUMNI")).toBeNull();
   });
@@ -62,7 +62,7 @@ describe("batch transfer", () => {
     expect(transferProblem({ enrolment, target: { ...target, id: 10 } })).toMatch(/already/);
     expect(transferProblem({ enrolment, target: { ...target, status: "COMPLETED" } })).toMatch(/closed/);
     expect(transferProblem({ enrolment, target: { ...target, enrolled: 12 } })).toMatch(/full/);
-    expect(transferProblem({ enrolment: { ...enrolment, status: "DROPPED" }, target })).toMatch(/active or on-hold/);
+    expect(transferProblem({ enrolment: { ...enrolment, status: "DROPPED" }, target })).toMatch(/active, on-hold or waiting/);
     expect(transferProblem({ enrolment, target: null })).toMatch(/Choose/);
   });
 });

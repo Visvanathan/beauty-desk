@@ -187,6 +187,92 @@ export const SETTING_PAGES: SettingPage[] = [
       },
     ],
   },
+  // Sign-in & QR (docs/QR-LOGIN.md § 15)
+  {
+    id: "signin",
+    title: "Sign-in & QR",
+    href: "/admin/settings/signin",
+    sections: [
+      {
+        title: "QR sign-in",
+        description: "Sign in on a computer by scanning the code on its sign-in page with a phone that is already signed in, then tapping Approve. No passwords on shared computers.",
+        icon: "qr",
+        fields: [
+          { key: "qr_login_staff", label: "QR sign-in for the admin panel", type: "bool" },
+          { key: "qr_login_student", label: "QR sign-in for the student portal", type: "bool" },
+          { key: "qr_login_client", label: "QR sign-in for parlour clients", type: "bool" },
+          { key: "qr_number_match", label: "Number match for staff", type: "bool", help: "The computer shows a 2-digit number; staff pick the same number on the phone. Stops someone tricking staff into approving a sign-in they didn't start." },
+        ],
+      },
+      {
+        title: "Staff",
+        icon: "lock",
+        fields: [
+          { key: "staff_password_login", label: "Email + password sign-in for staff", type: "bool", help: "When off, staff sign in by QR only. Owners can always use their password." },
+          { key: "qr_staff_ips", label: "Staff QR sign-in only from these IP addresses", type: "textarea", placeholder: "e.g. 49.204.10.12 or 192.168.1.0/24", help: "One per line. Leave blank to allow anywhere. The computer's address is checked when the phone approves." },
+          { key: "staff_session_hours", label: "Staff session length (hours)", type: "number", half: true, help: "For QR sign-ins, 1 to 168." },
+        ],
+      },
+      {
+        title: "Students and clients",
+        icon: "user",
+        column: "aside",
+        fields: [{ key: "student_session_days", label: "Session length (days)", type: "number", help: "How long a phone or computer stays signed in, 1 to 90." }],
+      },
+    ],
+  },
+  // Attendance: class QR window, late marks, %, alerts, staff check-in (docs/modules/01-academy-management.md § 7)
+  {
+    id: "attendance",
+    title: "Attendance",
+    href: "/admin/settings/attendance",
+    sections: [
+      {
+        title: "Class QR and registers",
+        description: "The trainer starts attendance on the class screen; students scan the code that changes every 15 seconds. Closing the register marks everyone left as absent, or on leave when it was approved.",
+        icon: "qr",
+        fields: [
+          { key: "attendance_grace_minutes", label: "Late after (minutes from the start)", type: "number", half: true },
+          { key: "attendance_open_before_minutes", label: "Marks accepted from (minutes before the start)", type: "number", half: true },
+          { key: "attendance_auto_open", label: "Open each register by itself at the start time", type: "bool", help: "Otherwise the trainer taps Start attendance. Kiosk marks always work in the class time." },
+          { key: "attendance_auto_close_minutes", label: "Close open registers (minutes after the end)", type: "number", half: true, help: "Done by the schedule (README → Schedule)." },
+          { key: "attendance_location_check", label: "Students must be at the branch to scan", type: "bool", help: "Uses each branch's map pin and distance in Settings → Branches. The phone asks to share its location." },
+        ],
+      },
+      {
+        title: "Attendance %",
+        description: "(Present + late) ÷ classes held since the student joined. Cancelled classes and excused marks don't count.",
+        icon: "bell",
+        fields: [
+          { key: "attendance_leave_excused", label: "Leave out approved leave from the %", type: "bool", help: "When off, leave counts as absent." },
+          { key: "attendance_low_percent", label: "Low attendance below (%)", type: "number", half: true },
+          { key: "attendance_absent_streak", label: "Call task after this many absences in a row", type: "number", half: true, help: "For the student's counsellor. 0 = off." },
+        ],
+      },
+      {
+        title: "Messages to students",
+        description: "WhatsApp templates, off until switched on. Needs WhatsApp in .env and the schedule.",
+        icon: "chat",
+        column: "aside",
+        fields: [
+          { key: "attendance_absent_alert", label: "Absent message after the register closes", type: "bool" },
+          { key: "attendance_absent_template", label: "Absent template", type: "text", help: "Variables: {{1}} first name, {{2}} class, {{3}} date." },
+          { key: "attendance_low_alert", label: "Low attendance warning", type: "bool", help: "The counsellor always gets a bell notification." },
+          { key: "attendance_low_template", label: "Low attendance template", type: "text", help: "Variables: {{1}} first name, {{2}} course, {{3}} attendance %." },
+        ],
+      },
+      {
+        title: "Staff check-in",
+        description: "Staff scan the check-in QR on the reception kiosk when they arrive and leave.",
+        icon: "user",
+        column: "aside",
+        fields: [
+          { key: "staff_shift_start", label: "Shift starts (HH:MM)", type: "text", half: true },
+          { key: "staff_late_grace_minutes", label: "Grace (minutes)", type: "number", half: true },
+        ],
+      },
+    ],
+  },
   // Admissions: documents checklist, terms and ID cards (docs/modules/01-academy-management.md § 5–6)
   {
     id: "admissions",

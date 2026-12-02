@@ -21,6 +21,9 @@ import {
   TruckIcon,
   GlobeAsiaAustraliaIcon,
   ChatBubbleLeftRightIcon,
+  LockClosedIcon,
+  QrCodeIcon,
+  UserIcon,
 } from "@heroicons/react/24/outline";
 import { saveSettingsTab } from "@/modules/settings/actions";
 import type { SettingPage, SettingSection } from "@/modules/settings/fields";
@@ -47,6 +50,9 @@ const ICONS: Record<string, Icon> = {
   map: MapIcon,
   gift: GiftIcon,
   chat: ChatBubbleLeftRightIcon,
+  qr: QrCodeIcon,
+  lock: LockClosedIcon,
+  user: UserIcon,
 };
 
 type Props = {

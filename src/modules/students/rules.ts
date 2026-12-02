@@ -35,7 +35,7 @@ export function statusChangeProblem(input: { from: StudentStatusKey; to: Student
   return null;
 }
 
-type EnrolmentKey = "ACTIVE" | "ON_HOLD" | "COMPLETED" | "DROPPED" | "TRANSFERRED";
+type EnrolmentKey = "PENDING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "DROPPED" | "TRANSFERRED";
 
 /**
  * What happens to the student's enrolments when the overall status changes: which enrolment
@@ -48,7 +48,7 @@ export function enrolmentStatusChange(to: StudentStatusKey): { from: EnrolmentKe
     case "ACTIVE":
       return { from: ["ON_HOLD"], to: "ACTIVE" };
     case "DROPPED":
-      return { from: ["ACTIVE", "ON_HOLD"], to: "DROPPED" };
+      return { from: ["PENDING", "ACTIVE", "ON_HOLD"], to: "DROPPED" };
     case "COMPLETED":
       return { from: ["ACTIVE"], to: "COMPLETED" };
     default:
@@ -67,7 +67,7 @@ export function transferProblem(input: {
   target: { id: number; courseId: number; status: string; capacity: number; enrolled: number } | null;
 }): string | null {
   const { enrolment: e, target: t } = input;
-  if (e.status !== "ACTIVE" && e.status !== "ON_HOLD") return "Only an active or on-hold course can change batch.";
+  if (e.status !== "ACTIVE" && e.status !== "ON_HOLD" && e.status !== "PENDING") return "Only an active, on-hold or waiting course can change batch.";
   if (!t) return "Choose the new batch.";
   if (t.id === e.batchId) return "The student is already in this batch.";
   if (t.courseId !== e.courseId) return "A transfer is to another batch of the same course. Use a new admission for a different course.";
@@ -207,4 +207,13 @@ export const TIMELINE_ACTIONS: Record<string, string> = {
   "student.idcard.issued": "ID card issued",
   "student.password.reset": "Portal password set",
   "student.signin": "Signed in to the portal",
+  "student.upgrade": "Upgraded to a bigger course",
+  "admission.cancelled": "Admission cancelled",
+  "fee.payment": "Fee paid",
+  "fee.void": "Receipt voided",
+  "fee.refund": "Refund",
+  "fee.latefee": "Late fee added",
+  "fee.latefee.waived": "Late fee waived",
+  "fee.link": "Payment link made",
+  "fee.discount.decided": "Discount decided",
 };

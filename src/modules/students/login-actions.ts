@@ -35,7 +35,8 @@ export async function studentLogin(_state: StudentLoginState, formData: FormData
 
   await createSession("STUDENT", student.id, { method: "PASSWORD" });
   await audit({ studentId: student.id, action: "student.signin", entity: "student", entityId: student.id, changes: { method: "PASSWORD" } });
-  redirect("/portal");
+  const next = String(formData.get("next") ?? "");
+  redirect(/^\/q\/L[A-Za-z0-9_-]{22}$/.test(next) ? next : "/portal");
 }
 
 /** Sign out of the portal on this device. */

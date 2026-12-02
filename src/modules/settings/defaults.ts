@@ -128,6 +128,49 @@ export const SETTING_DEFAULTS = {
   /** language code of the templates in WhatsApp Manager, e.g. en, en_US, ta */
   wa_template_language: "en",
 
+  // ── Sign-in & QR (docs/QR-LOGIN.md § 15) ──
+  /** sign in on a computer by scanning a QR with a signed-in phone */
+  qr_login_staff: true,
+  qr_login_student: true,
+  qr_login_client: true,
+  /** staff pick the 2-digit number shown on the computer before approving */
+  qr_number_match: true,
+  /** staff QR sign-in only from these IP addresses or IPv4 ranges (blank = anywhere) */
+  qr_staff_ips: "",
+  /** email + password sign-in for staff; Owners always keep it so the academy can't lock itself out */
+  staff_password_login: true,
+  /** staff sessions started by QR (hours, up to 168) */
+  staff_session_hours: 12,
+  /** student and client sessions (days) */
+  student_session_days: 30,
+
+  // ── Attendance (docs/modules/01-academy-management.md § 7, docs/QR-LOGIN.md § 7–9) ──
+  /** a mark after this many minutes from the start is LATE */
+  attendance_grace_minutes: 10,
+  /** the class QR and kiosk accept marks from this many minutes before the start */
+  attendance_open_before_minutes: 15,
+  /** open each register by itself at the start time (otherwise the trainer taps Start attendance) */
+  attendance_auto_open: false,
+  /** the schedule closes open registers this many minutes after the class ends */
+  attendance_auto_close_minutes: 30,
+  /** class QR marks only within the branch's set distance (map pin and radius in Settings → Branches) */
+  attendance_location_check: false,
+  /** approved leave is left out of the % (otherwise it counts as absent) */
+  attendance_leave_excused: false,
+  /** warn the student and counsellor below this % */
+  attendance_low_percent: 75,
+  /** absences in a row that make a call task for the counsellor (0 = off) */
+  attendance_absent_streak: 3,
+  /** WhatsApp the student when the register closes without them */
+  attendance_absent_alert: false,
+  attendance_absent_template: "class_absent",
+  /** WhatsApp the student when their attendance drops below the % */
+  attendance_low_alert: false,
+  attendance_low_template: "attendance_low",
+  /** staff arriving after this time (plus the grace minutes) are late */
+  staff_shift_start: "09:30",
+  staff_late_grace_minutes: 10,
+
   // ── Features (switch whole areas on or off) ──
   feature_academy: true,
   feature_online_learning: true,

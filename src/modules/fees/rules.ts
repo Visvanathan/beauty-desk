@@ -201,7 +201,8 @@ export const discountPercent = (discount: number, base: number) => (base > 0 ? r
 
 /** Above the role's limit → the admission waits for an approval (Owners never wait). */
 export const discountNeedsApproval = (discount: number, base: number, maxPercent: number, isOwner: boolean) =>
-  !isOwner && discount > 0 && discountPercent(discount, base) > maxPercent + 1e-9;
+  // compared unrounded: ₹3,001 on ₹30,000 is over a 10% limit even though it shows as 10%
+  !isOwner && discount > 0 && (base > 0 ? (discount / base) * 100 : 100) > maxPercent + 1e-9;
 
 /** May this staff member decide an approval for this % (Owners, or a role whose own limit covers it)? */
 export const canApproveDiscount = (role: { isOwner: boolean; maxDiscountPercent: number }, percent: number) => role.isOwner || role.maxDiscountPercent + 1e-9 >= percent;

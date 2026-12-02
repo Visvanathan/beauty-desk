@@ -5,7 +5,7 @@ import { currentStaff } from "@/lib/auth/session";
 import { demoLogins } from "@/lib/demo";
 import { getSettings } from "@/modules/settings/service";
 import { Wordmark } from "@/components/wordmark";
-import { LoginForm } from "./login-form";
+import { StaffSignIn } from "./staff-signin";
 import { DemoAccounts } from "./demo-accounts";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
@@ -28,7 +28,12 @@ export default async function StaffLoginPage({ searchParams }: PageProps<"/admin
           </div>
           <h1 className="text-center text-2xl font-bold tracking-tight text-gray-950">Staff sign in</h1>
           <p className="mb-8 mt-1 text-center text-sm text-gray-500">For the owner and staff: trainers, counsellors, desk, stylists and others.</p>
-          <LoginForm next={nextPath} />
+          <StaffSignIn
+            next={nextPath}
+            qr={settings.qr_login_staff}
+            password={settings.staff_password_login ? "on" : "owners"}
+            showLink={process.env.QR_DEV_SHOW_LINK === "1" && process.env.NODE_ENV !== "production"}
+          />
           <p className="mt-6 text-center text-[13px]">
             <Link href="/" className="font-semibold text-primary-600 hover:underline">&larr; Back to website</Link>
           </p>

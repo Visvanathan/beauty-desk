@@ -10,15 +10,24 @@ import { qrSvg } from "@/modules/crm/poster-qr";
 import { studentLogout } from "@/modules/students/login-actions";
 import { currentIdCard } from "@/modules/students/service";
 import { isBlockedStatus } from "@/modules/students/rules";
+import { feeSummaries } from "@/modules/fees/service";
+import { formatINR } from "@/lib/money";
 import { BrandStyle } from "@/components/brand-style";
 import { Wordmark } from "@/components/wordmark";
+import { DevicesList } from "@/components/qr/devices-list";
+import { ClientHome } from "./client-home";
 
 export const metadata: Metadata = { title: "Student portal", robots: { index: false, follow: false } };
 
 /** The student's home: courses with batch and timetable, and the ID card on screen (docs/QR-LOGIN.md § 10). */
 export default async function StudentPortalPage({ searchParams }: PageProps<"/portal">) {
   const session = await readSession("STUDENT");
-  if (!session?.studentId) redirect("/login");
+  if (!session?.studentId) {
+    // a parlour client signed in on this device gets the client home
+    const client = await readSession("CLIENT");
+    if (client?.clientId) return <ClientHome clientId={client.clientId} sessionId={client.id} />;
+    redirect("/login");
+  }
   const [student, settings, card] = await Promise.all([
     db.student.findUnique({
       where: { id: session.studentId },
@@ -47,6 +56,7 @@ export default async function StudentPortalPage({ searchParams }: PageProps<"/po
   const welcome = (await searchParams).welcome === "1";
   const svg = card ? await qrSvg(card.url) : null;
   const first = student.name.split(" ")[0];
+  const fees = (await feeSummaries([session.studentId], settings.timezone)).get(session.studentId);
 
   return (
     <main className="min-h-screen bg-surface text-ink">
@@ -133,10 +143,20 @@ export default async function StudentPortalPage({ searchParams }: PageProps<"/po
                 <p className="mt-4 text-xs text-muted">Your ID card will appear here once the academy issues it.</p>
               )}
             </div>
+            <Link href="/portal/fees" className="mt-4 flex items-center justify-between border border-line bg-card p-5 text-sm font-semibold text-secondary hover:border-primary">
+              <span>
+                My fees
+                {fees && fees.balance > 0 && <span className={fees.overdue > 0 ? "mt-1 block text-xs font-normal text-red-700" : "mt-1 block text-xs font-normal text-muted"}>{formatINR(fees.balance)} to pay{fees.overdue > 0 ? ", some overdue" : ""}</span>}
+              </span>
+              <ArrowRightIcon className="h-4 w-4" />
+            </Link>
             <a href={settings.mobile ? `tel:${settings.mobile}` : "/enquiry"} className="mt-4 flex items-center justify-between border border-line bg-card p-5 text-sm font-semibold text-secondary hover:border-primary">
               Contact your academy <ArrowRightIcon className="h-4 w-4" />
             </a>
           </aside>
+        </div>
+        <div className="mt-10 max-w-3xl">
+          <DevicesList kind="STUDENT" userId={session.studentId} currentSessionId={session.id} timezone={settings.timezone} />
         </div>
       </section>
     </main>

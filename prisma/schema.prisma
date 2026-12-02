@@ -57,6 +57,7 @@ model Staff {
   leadActivities   LeadActivity[]
   leadTasks        LeadTask[]          @relation("LeadTaskAssignee")
   admissions       Admission[]         @relation("AdmissionCounsellor")
+  checkIns         StaffCheckIn[]
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
 
@@ -96,6 +97,8 @@ model Branch {
   receipts          Receipt[]
   refunds           Refund[]
   dayCloses         CashDayClose[]
+  kiosks            KioskDevice[]
+  staffCheckIns     StaffCheckIn[]
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
@@ -139,9 +142,9 @@ model Session {
   kind                SessionKind
   staffId             Int?
   staff               Staff?       @relation(fields: [staffId], references: [id], onDelete: Cascade)
-  /// students arrive in Phase 5 and parlour clients in Phase 13; the columns are ready
   studentId           Int?
   clientId            Int?
+  client              Client?      @relation(fields: [clientId], references: [id], onDelete: Cascade)
   method              SignInMethod @default(PASSWORD)
   /// may approve QR sign-ins (OTP, password, welcome and app sessions)
   trusted             Boolean      @default(false)
@@ -562,29 +565,35 @@ enum SessionStatus {
 /// One class. Made from the timetable; slotId + slotDate remember which weekly class it was,
 /// so a rescheduled class is never made again.
 model ClassSession {
-  id              Int            @id @default(autoincrement())
-  batchId         Int
-  batch           Batch          @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  slotId          Int?
-  slot            BatchSlot?     @relation(fields: [slotId], references: [id], onDelete: SetNull)
-  slotDate        DateTime?      @db.Date
-  date            DateTime       @db.Date
-  startAt         DateTime
-  endAt           DateTime
-  classroomId     Int?
-  classroom       Classroom?     @relation(fields: [classroomId], references: [id], onDelete: SetNull)
-  trainerId       Int?
-  trainer         Trainer?       @relation(fields: [trainerId], references: [id], onDelete: SetNull)
-  topicId         Int?
-  topic           SyllabusTopic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
-  topicCovered    String?        @db.VarChar(300)
-  status          SessionStatus  @default(SCHEDULED)
-  rescheduled     Boolean        @default(false)
-  originalStartAt DateTime?
-  cancelReason    String?        @db.VarChar(300)
-  isExtra         Boolean        @default(false)
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id                 Int            @id @default(autoincrement())
+  batchId            Int
+  batch              Batch          @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  slotId             Int?
+  slot               BatchSlot?     @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  slotDate           DateTime?      @db.Date
+  date               DateTime       @db.Date
+  startAt            DateTime
+  endAt              DateTime
+  classroomId        Int?
+  classroom          Classroom?     @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+  trainerId          Int?
+  trainer            Trainer?       @relation(fields: [trainerId], references: [id], onDelete: SetNull)
+  topicId            Int?
+  topic              SyllabusTopic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topicCovered       String?        @db.VarChar(300)
+  status             SessionStatus  @default(SCHEDULED)
+  rescheduled        Boolean        @default(false)
+  originalStartAt    DateTime?
+  cancelReason       String?        @db.VarChar(300)
+  isExtra            Boolean        @default(false)
+  /// the register: opened by the trainer (or automatically), closed by the trainer or the schedule
+  registerOpenedAt   DateTime?
+  registerOpenedById Int?
+  registerClosedAt   DateTime?
+  registerClosedById Int?
+  attendance         Attendance[]
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
   @@unique([batchId, slotId, slotDate])
   @@index([date])
@@ -940,6 +949,7 @@ model Student {
   refunds          Refund[]
   credits          StudentCredit[]
   paymentLinks     PaymentLink[]
+  leaveRequests    LeaveRequest[]
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
@@ -966,25 +976,27 @@ enum KitMode {
 
 /// One course a student takes. The fee terms are frozen in feeSnapshot at admission.
 model Enrolment {
-  id          Int             @id @default(autoincrement())
-  studentId   Int
-  student     Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  courseId    Int
-  course      Course          @relation(fields: [courseId], references: [id])
-  batchId     Int?
-  batch       Batch?          @relation(fields: [batchId], references: [id], onDelete: SetNull)
-  mode        CourseMode      @default(OFFLINE)
-  startDate   DateTime?       @db.Date
-  status      EnrolmentStatus @default(ACTIVE)
+  id               Int               @id @default(autoincrement())
+  studentId        Int
+  student          Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  courseId         Int
+  course           Course            @relation(fields: [courseId], references: [id])
+  batchId          Int?
+  batch            Batch?            @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  mode             CourseMode        @default(OFFLINE)
+  startDate        DateTime?         @db.Date
+  status           EnrolmentStatus   @default(ACTIVE)
   /// { plan, kind, courseFee, kitFee, registrationFee, discount, discountReason, gstRate, gstInclusive, total }
-  feeSnapshot Json
-  kitMode     KitMode         @default(INCLUDED)
-  admission   Admission?
-  feePlan     FeePlan?
-  changes     EnrolmentChange[]
-  refunds     Refund[]
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  feeSnapshot      Json
+  kitMode          KitMode           @default(INCLUDED)
+  admission        Admission?
+  feePlan          FeePlan?
+  changes          EnrolmentChange[]
+  refunds          Refund[]
+  attendance       Attendance[]
+  attendanceAlerts AttendanceAlert[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   @@index([studentId])
   @@index([courseId])
@@ -1000,29 +1012,29 @@ enum AdmissionStatus {
 
 /// The admission event: who admitted whom to which course, and which counsellor gets the credit.
 model Admission {
-  id               Int             @id @default(autoincrement())
+  id               Int               @id @default(autoincrement())
   studentId        Int
-  student          Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  enrolmentId      Int             @unique
-  enrolment        Enrolment       @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  student          Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  enrolmentId      Int               @unique
+  enrolment        Enrolment         @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
   leadId           Int?
-  lead             Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  lead             Lead?             @relation(fields: [leadId], references: [id], onDelete: SetNull)
   counsellorId     Int?
-  counsellor       Staff?          @relation("AdmissionCounsellor", fields: [counsellorId], references: [id], onDelete: SetNull)
-  status           AdmissionStatus @default(CONFIRMED)
+  counsellor       Staff?            @relation("AdmissionCounsellor", fields: [counsellorId], references: [id], onDelete: SetNull)
+  status           AdmissionStatus   @default(CONFIRMED)
   /// "How did you hear about us", from the lead's source
-  heardFrom        String?         @db.VarChar(120)
+  heardFrom        String?           @db.VarChar(120)
   /// the signature drawn on screen (private file), null when signed on paper
-  consentSignature String?         @db.VarChar(255)
+  consentSignature String?           @db.VarChar(255)
   /// "paper" when the printed form was signed instead
-  consentMethod    String?         @db.VarChar(10)
+  consentMethod    String?           @db.VarChar(10)
   /// version (date) of the terms the student agreed to
-  termsVersion     String?         @db.VarChar(40)
+  termsVersion     String?           @db.VarChar(40)
   consentAt        DateTime?
   discountApproval DiscountApproval?
   createdById      Int?
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   @@index([counsellorId, createdAt])
   @@index([createdAt])
@@ -1406,4 +1418,163 @@ model CashDayClose {
 
   @@unique([branchId, staffId, date])
   @@map("cash_day_closes")
+}
+
+// ───────────────────────── Parlour clients ─────────────────────────
+
+/// A parlour client: the third login (docs/ARCHITECTURE.md § Three logins). Signs in with a phone
+/// code or by QR from a signed-in phone. Phase 13 adds the beauty profile, visits and spend
+/// (docs/DATABASE.md → clients).
+model Client {
+  id         Int       @id @default(autoincrement())
+  name       String    @db.VarChar(120)
+  /// normalised +91…
+  phone      String    @unique @db.VarChar(16)
+  email      String?   @db.VarChar(191)
+  /// the same person as a student, matched by phone
+  studentId  Int?
+  /// can't sign in while set
+  blockedAt  DateTime?
+  lastSeenAt DateTime?
+  sessions   Session[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([studentId])
+  @@map("clients")
+}
+
+// ───────────────────────── Attendance (Phase 7) ─────────────────────────
+// docs/modules/01-academy-management.md § 7 and docs/QR-LOGIN.md § 7–9
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  /// approved leave
+  LEAVE
+  /// academy reason: not counted in the attendance %
+  EXCUSED
+}
+
+enum AttendanceMethod {
+  CLASS_QR
+  ID_CARD
+  KIOSK
+  MANUAL
+  ONLINE_LIVE
+  /// written when the register closed (absent, or leave when it was approved)
+  AUTO
+}
+
+/// One mark per student (enrolment) per class session.
+model Attendance {
+  id             Int              @id @default(autoincrement())
+  classSessionId Int
+  classSession   ClassSession     @relation(fields: [classSessionId], references: [id], onDelete: Cascade)
+  enrolmentId    Int
+  enrolment      Enrolment        @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  status         AttendanceStatus
+  method         AttendanceMethod
+  markedAt       DateTime         @default(now())
+  /// staff who marked it (null for the student's own scan, kiosk and automatic marks)
+  markedById     Int?
+  /// the bd_dev cookie of the phone that scanned the class QR: one phone, one student per class
+  deviceId       String?          @db.VarChar(40)
+  kioskId        Int?
+  lat            Decimal?         @db.Decimal(9, 6)
+  lng            Decimal?         @db.Decimal(9, 6)
+  /// set when a mark is changed after it was made (the old value is in the audit log)
+  changedReason  String?          @db.VarChar(300)
+  changedById    Int?
+  changedAt      DateTime?
+  /// the absent message went (once)
+  alertSentAt    DateTime?
+  createdAt      DateTime         @default(now())
+
+  @@unique([classSessionId, enrolmentId])
+  /// device ids are only set on class QR marks; Postgres lets the nulls repeat
+  @@unique([classSessionId, deviceId])
+  @@index([enrolmentId, status])
+  @@map("attendance")
+}
+
+/// A student asks for leave from the portal; the trainer or desk decides.
+model LeaveRequest {
+  id           Int            @id @default(autoincrement())
+  studentId    Int
+  student      Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  /// null = every course the student takes
+  enrolmentId  Int?
+  fromDate     DateTime       @db.Date
+  toDate       DateTime       @db.Date
+  reason       String         @db.VarChar(500)
+  /// private file: photo or PDF of a note
+  file         String?        @db.VarChar(255)
+  status       ApprovalStatus @default(PENDING)
+  decidedById  Int?
+  decidedAt    DateTime?
+  decisionNote String?        @db.VarChar(300)
+  /// asked at the desk for the student
+  createdById  Int?
+  createdAt    DateTime       @default(now())
+
+  @@index([studentId, status])
+  @@index([status, fromDate])
+  @@map("leave_requests")
+}
+
+/// Low attendance and absence-streak alerts, so each goes once.
+model AttendanceAlert {
+  id          Int       @id @default(autoincrement())
+  enrolmentId Int
+  enrolment   Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  /// LOW (below the threshold) or STREAK (absences in a row)
+  kind        String    @db.VarChar(20)
+  /// what makes it unique, e.g. "LOW:75" or "STREAK:<last session id>"
+  dedupeKey   String    @unique @db.VarChar(80)
+  createdAt   DateTime  @default(now())
+
+  @@index([enrolmentId])
+  @@map("attendance_alerts")
+}
+
+/// A shared computer at a branch: reception (attendance by ID card, staff check-in QR) or the lab.
+model KioskDevice {
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(80)
+  branchId    Int
+  branch      Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  /// SHA-256 of the bd_kiosk cookie
+  tokenHash   String    @unique @db.Char(64)
+  /// ATTENDANCE and / or STAFF
+  modes       String[]  @default([])
+  isActive    Boolean   @default(true)
+  lastSeenAt  DateTime?
+  createdById Int?
+  createdAt   DateTime  @default(now())
+
+  @@index([branchId])
+  @@map("kiosk_devices")
+}
+
+/// Staff arrival and leaving, from the rotating check-in QR on a kiosk or the branch poster.
+model StaffCheckIn {
+  id          Int       @id @default(autoincrement())
+  staffId     Int
+  staff       Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  branchId    Int
+  branch      Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  /// the academy's calendar date
+  date        DateTime  @db.Date
+  checkInAt   DateTime
+  checkOutAt  DateTime?
+  /// KIOSK (rotating code) or POSTER (printed code, location checked)
+  method      String    @db.VarChar(10)
+  lateMinutes Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@unique([staffId, date])
+  @@index([branchId, date])
+  @@map("staff_check_ins")
 }

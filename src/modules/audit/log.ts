@@ -10,6 +10,7 @@ export async function audit(entry: {
   action: string;
   staffId?: number | null;
   studentId?: number | null;
+  clientId?: number | null;
   entity?: string;
   entityId?: number | null;
   changes?: Record<string, unknown>;
@@ -17,9 +18,10 @@ export async function audit(entry: {
   try {
     await db.auditLog.create({
       data: {
-        actorKind: entry.staffId ? "STAFF" : entry.studentId ? "STUDENT" : "SYSTEM",
+        actorKind: entry.staffId ? "STAFF" : entry.studentId ? "STUDENT" : entry.clientId ? "CLIENT" : "SYSTEM",
         staffId: entry.staffId ?? null,
         studentId: entry.studentId ?? null,
+        clientId: entry.clientId ?? null,
         action: entry.action,
         entity: entry.entity ?? null,
         entityId: entry.entityId ?? null,
