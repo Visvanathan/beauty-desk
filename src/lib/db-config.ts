@@ -1,11 +1,12 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 
 /**
- * The PostgreSQL connection string. DATABASE_URL normally; on Vercel, a Prisma Postgres
- * database connected with the "DEMO" prefix provides DEMO_DATABASE_URL_POOLED instead.
+ * The PostgreSQL connection string. DATABASE_URL normally; on Vercel the Neon integration also sets
+ * POSTGRES_PRISMA_URL / POSTGRES_URL, and a Prisma Postgres database connected with the "DEMO" prefix
+ * provides DEMO_DATABASE_URL_POOLED instead.
  */
 export function databaseUrl(): string | undefined {
-  return process.env.DATABASE_URL || process.env.DEMO_DATABASE_URL_POOLED || undefined;
+  return process.env.DATABASE_URL || process.env.POSTGRES_PRISMA_URL || process.env.POSTGRES_URL || process.env.DEMO_DATABASE_URL_POOLED || undefined;
 }
 
 /** Builds the PostgreSQL driver config from DATABASE_URL (postgresql://user:pass@host:port/db?schema=public). */
