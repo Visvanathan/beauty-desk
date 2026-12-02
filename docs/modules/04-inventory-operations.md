@@ -23,7 +23,7 @@ Modules: `inventory`, `purchases`. Can be switched off as a whole for academies 
 | Field | Notes |
 |---|---|
 | Name, brand, shade / variant | "Foundation · Brand X · Shade 220" |
-| SKU, barcode | Barcode can be scanned with the same scanner as QR codes |
+| SKU, barcode | A USB barcode scanner types the code into the search box |
 | Type | **Kit item** (given to students), **Product for sale** (sold at the desk), **Consumable** (used up in class: cotton, wipes, disposable mascara wands, spatulas, sanitiser), **Tool / equipment** (ring lights, chairs, hair dryers, kept and tracked, not used up) |
 | Category | Face, eyes, lips, brushes, hair, nails, skin, hygiene, equipment… (editable) |
 | Unit | Piece, box, bottle, ml, g, pack (with pack size: 1 box = 100 pieces) |
@@ -71,7 +71,7 @@ Modules: `inventory`, `purchases`. Can be switched off as a whole for academies 
 ## 5. Distribution
 
 ### Kit issue to students
-1. The store keeper or desk scans the student's **ID card QR** ([QR-LOGIN.md § 10](../QR-LOGIN.md#10-student-id-card-qr)) or searches by name / admission number.
+1. The store keeper or desk searches for the student by name, phone or admission number.
 2. The student's kit opens with each line: promised, already issued, pending.
 3. Tick what is handed over now (pick shades for choice lines; lots chosen automatically by earliest expiry).
 4. Save → stock goes down at that branch, kit record updated, a **kit issue slip** (PDF / WhatsApp) lists what was given. Optional: the student confirms on their phone or signs on screen.
@@ -133,7 +133,7 @@ Modules: `inventory`, `purchases`. Can be switched off as a whole for academies 
 | Menu | Screens |
 |---|---|
 | **Inventory** | Items, item page (stock per branch, lots, movements), kits, stock on hand, transfers, stock counts, adjustments, expiring |
-| **Issue** | Kit issue (scan screen), consumables usage, desk sale |
+| **Issue** | Kit issue, consumables usage, desk sale |
 | **Purchases** | Suppliers, purchase orders, suggested PO, receive goods, supplier bills, supplier payments |
 | **Equipment** | List, assignment, check-out / in, service |
 

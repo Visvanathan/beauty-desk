@@ -1,13 +1,9 @@
 import { listSessions } from "@/lib/auth/session";
-import { signOutDevice } from "@/modules/qr/actions";
-import type { Audience } from "@/modules/qr/login-rules";
+import { signOutDevice, type DeviceKind } from "@/modules/account/devices";
 
 const METHOD: Record<string, string> = {
-  QR: "QR from your phone",
   OTP: "Phone code",
   PASSWORD: "Password",
-  WELCOME: "Welcome QR",
-  KIOSK_PIN: "Kiosk",
   APP: "Staff app",
 };
 
@@ -16,8 +12,8 @@ const TONES = {
   public: { card: "rounded-3xl border border-line bg-card p-6", title: "text-lg font-semibold text-secondary", muted: "text-muted", row: "border-line", link: "text-primary" },
 } as const;
 
-/** "My devices" (docs/QR-LOGIN.md § 13): every signed-in device, how it signed in, last seen; sign out one or all others. */
-export async function DevicesList({ kind, userId, currentSessionId, timezone, tone = "public" }: { kind: Audience; userId: number; currentSessionId: number; timezone: string; tone?: keyof typeof TONES }) {
+/** "My devices": every signed-in device, how it signed in, last seen; sign out one or all others. */
+export async function DevicesList({ kind, userId, currentSessionId, timezone, tone = "public" }: { kind: DeviceKind; userId: number; currentSessionId: number; timezone: string; tone?: keyof typeof TONES }) {
   const t = TONES[tone];
   const sessions = await listSessions(kind, userId);
   const when = (d: Date) => d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: timezone });

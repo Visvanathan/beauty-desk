@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { BuildingStorefrontIcon, MapPinIcon, PhoneIcon } from "@heroicons/react/24/outline";
+import { BuildingStorefrontIcon, PhoneIcon } from "@heroicons/react/24/outline";
 import { saveBranch } from "@/modules/branches/actions";
 import { Button, ButtonLink, Card, Checkbox, Field, Input, Textarea } from "@/components/ui";
 import { FormStatus } from "@/components/form-status";
@@ -15,9 +15,6 @@ export type BranchData = {
   whatsapp: string | null;
   email: string | null;
   gstin: string | null;
-  lat: string | null;
-  lng: string | null;
-  attendanceRadiusM: number | null;
   hasAcademy: boolean;
   hasParlour: boolean;
   isActive: boolean;
@@ -68,24 +65,7 @@ export function BranchForm({ branch }: { branch?: BranchData }) {
         </div>
       </Card>
 
-      <Card
-        icon={MapPinIcon}
-        title="Location for attendance"
-        description="Optional. When set, students must be within this distance of the branch to mark attendance by QR. Copy the latitude and longitude from Google Maps (right-click the building)."
-      >
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Latitude" htmlFor="lat" error={e?.lat}>
-            <Input id="lat" name="lat" inputMode="decimal" defaultValue={branch?.lat ?? ""} placeholder="13.0850" />
-          </Field>
-          <Field label="Longitude" htmlFor="lng" error={e?.lng}>
-            <Input id="lng" name="lng" inputMode="decimal" defaultValue={branch?.lng ?? ""} placeholder="80.2101" />
-          </Field>
-          <Field label="Allowed distance (metres)" htmlFor="attendanceRadiusM" error={e?.attendanceRadiusM} help="Blank = no location check">
-            <Input id="attendanceRadiusM" name="attendanceRadiusM" inputMode="numeric" defaultValue={branch?.attendanceRadiusM ?? ""} placeholder="150" />
-          </Field>
-        </div>
-        <input type="hidden" name="sortOrder" value={branch?.sortOrder ?? 0} />
-      </Card>
+      <input type="hidden" name="sortOrder" value={branch?.sortOrder ?? 0} />
 
       <div className="flex gap-3">
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : branch ? "Save changes" : "Add branch"}</Button>

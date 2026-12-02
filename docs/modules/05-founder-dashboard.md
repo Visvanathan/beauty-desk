@@ -67,7 +67,7 @@ Each tile and chart opens the matching report with the same filters.
 
 - **Collected** (money actually received) vs **billed** (fee plans and invoices raised in the period) vs **expected** (instalments falling due in the period)
 - Split: offline course fees, online course sales, kit fees, product sales, registration fees, late fees, **parlour services, parlour packages and memberships, gift vouchers**
-- **Parlour:** revenue by service and stylist, average bill, client retention, chair use %, package and wallet liability ([06-parlour-salon.md § Reports](06-parlour-salon.md#12-reports))
+- **Parlour:** revenue by service and stylist, average bill, client retention, chair use %, package and wallet liability ([06-parlour-salon.md § Reports](06-parlour-salon.md#11-reports))
 - By course, batch, branch, payment mode (cash / UPI / card / bank / Razorpay)
 - Refunds and voids in the period
 - GST collected (CGST, SGST, IGST) for the accountant
@@ -111,7 +111,7 @@ Sortable table plus a "best and worst 5" view.
 ### Expense entry
 - Date, branch, **category** (rent, salaries, trainer payouts, marketing / ads, kit and product purchases, consumables, utilities, internet and software, repairs, events, travel, professional fees, taxes, other — editable), amount, GST, paid by (cash / bank / UPI / card), paid to, bill number, bill photo or PDF, notes
 - **Recurring expenses:** rent, salaries, software, set once with a monthly date; the worker creates them as "to confirm"
-- **Automatic entries** (not typed twice): approved trainer payouts, supplier bills, refunds (shown separately), Meta / WhatsApp spend (from the copied spend sync, optional)
+- **Automatic entries** (not typed twice): approved trainer payouts, supplier bills, refunds (shown separately)
 - **Ad spend per source** per month: entered here or under marketing; used for cost per lead and cost per admission
 
 ### Profit
@@ -126,7 +126,6 @@ Sortable table plus a "best and worst 5" view.
 
 - Per trainer: sessions scheduled vs taken, late starts, student attendance %, average scores, assignment grading turnaround, rating, payout this month
 - Per counsellor: leads, response time, follow-up compliance, admissions, revenue, average discount
-- Staff attendance from QR check-in: present days, late arrivals
 
 ---
 
@@ -138,16 +137,16 @@ Every report: filters, sort, totals row, **CSV** and **PDF** export (exports log
 |---|---|
 | Admissions | Admissions register, by source, by counsellor, drop-outs, discounts |
 | Students | Student list, birthdays, documents missing, ID cards, alumni |
-| Attendance | Session registers, batch grid, low attendance, staff check-ins |
+| Attendance | Session registers, batch grid, low attendance |
 | Fees | Collections (day book), receipts, dues and ageing, refunds, voids, cash day close, GST summary |
 | Courses | Course performance, batch performance, fill rate |
 | Online | Sales, invoices, progress, completion, assignments pending |
 | Certificates | Issued, eligible not issued, revoked |
-| CRM | Leads, funnel, sources and posters, lost reasons, counsellor performance |
+| CRM | Leads, funnel, sources, lost reasons, counsellor performance |
 | Inventory | Stock on hand, movements, kits pending, consumables per batch, purchases, supplier balances, expiry |
-| Parlour | Every report in [06 § Reports](06-parlour-salon.md#12-reports) |
+| Parlour | Every report in [06 § Reports](06-parlour-salon.md#11-reports) |
 | Finance | Revenue by stream, expenses by category, profit by month and branch, trainer and stylist payouts |
-| Security | Sign-in log, QR events, audit log |
+| Security | Sign-in log, audit log |
 
 Scheduled reports: any saved report can be emailed weekly or monthly to chosen staff (worker).
 
@@ -169,7 +168,7 @@ Parlour 22 clients · ₹38,400 · rating 4.7
 Low stock: 4 items
 ```
 
-With a link to the dashboard (signs in by QR on the computer, or opens directly on the phone if signed in). Weekly version on Monday mornings with week-on-week change.
+With a link to the dashboard. Weekly version on Monday mornings with week-on-week change.
 
 ---
 

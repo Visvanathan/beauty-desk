@@ -2,7 +2,7 @@
 import { createHmac } from "node:crypto";
 
 /**
- * The code in a receipt's verify QR: "R" + 22 base64url characters of HMAC(AUTH_SECRET, nonce).
+ * The code in a receipt's verify link: "R" + 22 base64url characters of HMAC(AUTH_SECRET, nonce).
  * Only the nonce and the code's SHA-256 are stored (like ID cards), so a receipt can be printed
  * again while a database copy without the secret can't make working verify links.
  */

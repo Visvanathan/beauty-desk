@@ -1,11 +1,56 @@
 import type { Metadata } from "next";
-import { MapPinIcon, ClockIcon, PhoneIcon, EnvelopeIcon } from "@heroicons/react/24/outline";
-import { PublicSite, TextCard, ExternalLink } from "@/components/public-site";
+import Link from "next/link";
+import { ChatBubbleLeftRightIcon, ClockIcon, EnvelopeIcon, MapPinIcon, PhoneIcon } from "@heroicons/react/24/outline";
 import { getSettings } from "@/modules/settings/service";
+import { btn, ExternalLink, PublicSite } from "@/components/public-site";
 
-export const metadata: Metadata = { title: "Contact" };
+export const metadata: Metadata = { title: "Contact us" };
+
 export default async function ContactPage() {
   const s = await getSettings();
   const phone = s.mobile.replace(/[^\d+]/g, "");
-  return <PublicSite settings={s} eyebrow="WE’RE HERE TO HELP" title="Let’s talk about what’s next." intro="Ask about courses, batch dates, fees or visiting the academy. Our team will help you find the right person and next step."><div className="grid gap-5 md:grid-cols-2"><TextCard title="Visit us"><p className="flex gap-3"><MapPinIcon className="mt-1 h-5 w-5 shrink-0 text-primary" />{s.address}</p>{s.map_url && <p className="mt-4"><ExternalLink href={s.map_url}>Get directions</ExternalLink></p>}</TextCard><TextCard title="Call or write"><p className="flex gap-3"><PhoneIcon className="h-5 w-5 shrink-0 text-primary" />{s.mobile ? <a href={`tel:${phone}`} className="hover:text-primary">{s.mobile}</a> : "Call the academy"}</p><p className="mt-3 flex gap-3"><EnvelopeIcon className="h-5 w-5 shrink-0 text-primary" /><a href={`mailto:${s.email}`} className="hover:text-primary">{s.email}</a></p></TextCard><TextCard title="Opening hours"><p className="flex gap-3"><ClockIcon className="h-5 w-5 shrink-0 text-primary" />{s.hours}</p></TextCard><TextCard title="Course enquiries"><p>Not sure where to begin? Send us a few details and an admissions counsellor will get back to you.</p><p className="mt-4"><ExternalLink href="/enquiry">Go to the enquiry form</ExternalLink></p></TextCard></div>{s.map_embed && <div className="mt-8 overflow-hidden border border-line bg-card"><iframe title={`Map to ${s.academy_name}`} src={s.map_embed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-80 w-full border-0" /></div>}</PublicSite>;
+  const rows = [
+    { icon: MapPinIcon, label: "Studio address", value: s.address, extra: s.map_url ? <ExternalLink href={s.map_url}>Get directions</ExternalLink> : null },
+    { icon: PhoneIcon, label: "Call us", value: s.mobile ? <a href={`tel:${phone}`} className="hover:text-primary">{s.mobile}</a> : "Call the academy" },
+    { icon: ChatBubbleLeftRightIcon, label: "WhatsApp", value: s.whatsapp ? <a href={`https://wa.me/${s.whatsapp}`} target="_blank" rel="noreferrer" className="hover:text-primary">Message us on WhatsApp</a> : "Ask the desk" },
+    { icon: EnvelopeIcon, label: "Email", value: <a href={`mailto:${s.email}`} className="hover:text-primary">{s.email}</a> },
+    { icon: ClockIcon, label: "Opening hours", value: s.hours },
+  ];
+  return (
+    <PublicSite settings={s} eyebrow="Contact" title="We'd love to hear from you." intro="Questions about courses, fees, batch timings or a studio visit? Reach us whichever way suits you. We usually reply within one working day.">
+      <div className="grid gap-8 lg:grid-cols-[1fr_1.1fr]">
+        <div className="rounded-[2rem] border border-line bg-card p-8 sm:p-10">
+          <ul className="space-y-7">
+            {rows.map((r) => (
+              <li key={r.label} className="flex gap-5">
+                <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent text-primary"><r.icon className="size-6" /></span>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[.16em] text-muted">{r.label}</p>
+                  <div className="mt-1 text-[15px] leading-7 text-secondary">{r.value}</div>
+                  {r.extra && <div className="mt-2 text-sm">{r.extra}</div>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex flex-col gap-8">
+          <div className="rounded-[2rem] bg-secondary p-8 text-on-dark sm:p-10">
+            <h2 className="font-serif text-3xl font-semibold text-white">Ready to talk about a course?</h2>
+            <p className="mt-3 text-[15px] leading-7 text-on-dark-muted">Share a few details and a counsellor will call you with fees, batch dates and a time for your free demo class.</p>
+            <Link href="/enquiry" className={`${btn} mt-7`}>Send an enquiry</Link>
+          </div>
+          {s.map_embed ? (
+            <div className="flex-1 overflow-hidden rounded-[2rem] border border-line bg-card">
+              <iframe title={`Map to ${s.academy_name}`} src={s.map_embed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-full min-h-80 w-full border-0" />
+            </div>
+          ) : (
+            <div className="rounded-[2rem] border border-line bg-card p-8 sm:p-10">
+              <h2 className="font-serif text-2xl font-semibold text-secondary">Visiting the studio?</h2>
+              <p className="mt-3 text-[15px] leading-7 text-muted">Walk-ins are welcome during opening hours. To meet a trainer or watch a live class, call ahead and we&apos;ll set a time.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </PublicSite>
+  );
 }

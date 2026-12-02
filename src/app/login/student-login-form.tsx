@@ -2,41 +2,38 @@
 
 import { useActionState, useState } from "react";
 import { studentLogin, type StudentLoginState } from "@/modules/students/login-actions";
-import { sendLoginCode, verifyLoginCode, type CodeState } from "@/modules/students/welcome-actions";
-import { QrLoginPanel } from "@/components/qr/qr-login-panel";
+import { sendLoginCode, verifyLoginCode, type CodeState } from "@/modules/students/login-actions";
 
-const field = "w-full rounded-xl border border-line bg-white px-4 py-3 outline-none focus:border-primary";
-const button = "w-full rounded-full bg-primary px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60";
+const field = "w-full rounded-xl border border-line-strong/60 bg-white px-4 py-3.5 text-[15px] outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-4 focus:ring-primary/10";
+const button = "w-full rounded-full bg-primary px-5 py-4 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60";
 const label = "mb-2 block text-sm font-medium text-secondary";
 
-type Mode = "qr" | "phone" | "password";
-const LABELS: Record<Mode, string> = { qr: "Scan QR", phone: "Phone number", password: "Student ID" };
+type Mode = "phone" | "password";
+const LABELS: Record<Mode, string> = { phone: "Phone code", password: "Student ID & password" };
 
 /**
- * Student sign-in: scan the QR with a signed-in phone (on a computer), phone number + a code
- * (when codes are set up), or student ID + password. A phone that came from a scanned code
- * never gets the QR tab: it signs in itself, then approves the computer.
+ * Student sign-in: phone number + a code (when codes are set up), or student ID + password.
  */
-export function StudentLoginForm({ otp, qr, next, showLink }: { otp: boolean; qr: boolean; next?: string; showLink?: boolean }) {
-  const modes: Mode[] = [...(qr && !next ? (["qr"] as const) : []), ...(otp ? (["phone"] as const) : []), "password"];
+export function StudentLoginForm({ otp }: { otp: boolean }) {
+  const modes: Mode[] = otp ? ["phone", "password"] : ["password"];
   const [mode, setMode] = useState<Mode>(modes[0]);
   return (
     <div className="mt-7">
       {modes.length > 1 && (
-        <div className={`mb-6 grid rounded-full bg-accent p-1 text-sm font-semibold ${modes.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="tablist">
+        <div className="mb-6 flex gap-6 border-b border-line text-sm font-semibold" role="tablist">
           {modes.map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={mode === m ? "rounded-full bg-card py-2 text-secondary shadow-sm" : "py-2 text-muted"}>
+            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={mode === m ? "-mb-px border-b-2 border-primary pb-3 text-secondary" : "-mb-px border-b-2 border-transparent pb-3 text-muted hover:text-secondary"}>
               {LABELS[m]}
             </button>
           ))}
         </div>
       )}
-      {mode === "qr" ? <QrLoginPanel audience="STUDENT" place="student portal" showLink={showLink} /> : mode === "phone" ? <PhoneForm next={next} /> : <PasswordForm next={next} />}
+      {mode === "phone" ? <PhoneForm /> : <PasswordForm />}
     </div>
   );
 }
 
-function PhoneForm({ next }: { next?: string }) {
+function PhoneForm() {
   const [sent, send, sending] = useActionState<CodeState, FormData>(sendLoginCode, {});
   const [checked, check, checking] = useActionState<CodeState, FormData>(verifyLoginCode, {});
   const phone = checked.phone ?? sent.phone ?? "";
@@ -57,7 +54,6 @@ function PhoneForm({ next }: { next?: string }) {
     <div className="space-y-4">
       <form action={check} className="space-y-5">
         <input type="hidden" name="phone" value={phone} />
-        <input type="hidden" name="next" value={next ?? ""} />
         <p className="text-sm leading-6 text-muted">If {phone} belongs to a student, a code is on its way.</p>
         <div>
           <label className={label} htmlFor="otp">Code</label>
@@ -74,11 +70,10 @@ function PhoneForm({ next }: { next?: string }) {
   );
 }
 
-function PasswordForm({ next }: { next?: string }) {
+function PasswordForm() {
   const [state, action, pending] = useActionState<StudentLoginState, FormData>(studentLogin, {});
   return (
     <form action={action} className="space-y-5">
-      <input type="hidden" name="next" value={next ?? ""} />
       <div>
         <label className={label} htmlFor="admissionNo">Student ID</label>
         <input id="admissionNo" name="admissionNo" autoComplete="username" required defaultValue={state.admissionNo} className={field} placeholder="Your admission number" />

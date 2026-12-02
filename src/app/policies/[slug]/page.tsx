@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PublicSite, TextCard } from "@/components/public-site";
+import { PublicSite } from "@/components/public-site";
 import { getSettings } from "@/modules/settings/service";
 
 const policies = {
@@ -18,5 +18,17 @@ export default async function PolicyPage({ params }: PageProps<"/policies/[slug]
   if (!(slug in policies)) notFound();
   const s = await getSettings();
   const policy = policies[slug as Slug];
-  return <PublicSite settings={s} eyebrow={policy.eyebrow} title={policy.title} intro={policy.intro}><div className="max-w-3xl space-y-5">{policy.sections.map(([title, body]) => <TextCard key={title} title={title}>{body}</TextCard>)}<p className="text-sm text-muted">Questions? Write to <a className="font-semibold text-primary" href={`mailto:${s.email}`}>{s.email}</a>.</p></div></PublicSite>;
+  return (
+    <PublicSite settings={s} eyebrow={policy.eyebrow} title={policy.title} intro={policy.intro}>
+      <article className="max-w-3xl rounded-[2rem] border border-line bg-card p-8 sm:p-12">
+        {policy.sections.map(([title, body], i) => (
+          <section key={title} className={i ? "mt-10 border-t border-line pt-10" : ""}>
+            <h2 className="font-serif text-2xl font-semibold text-secondary">{title}</h2>
+            <p className="mt-3 text-[15px] leading-7 text-muted">{body}</p>
+          </section>
+        ))}
+        <p className="mt-10 border-t border-line pt-8 text-sm text-muted">Questions? Write to <a className="font-semibold text-primary" href={`mailto:${s.email}`}>{s.email}</a>.</p>
+      </article>
+    </PublicSite>
+  );
 }

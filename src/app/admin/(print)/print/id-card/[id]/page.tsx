@@ -5,15 +5,15 @@ import { db } from "@/lib/db";
 import { formatDay, isoDate } from "@/lib/dates";
 import { getSettings } from "@/modules/settings/service";
 import { branchScope, requireStaff } from "@/modules/team/access";
-import { qrSvg } from "@/modules/crm/poster-qr";
 import { currentIdCard } from "@/modules/students/service";
 import { Wordmark } from "@/components/wordmark";
 
 export const metadata: Metadata = { title: "ID card", robots: { index: false } };
 
 /**
- * Student ID card (docs/QR-LOGIN.md § 10): credit-card size (85.6 × 54 mm), front and back, ready to
- * print on card stock or PVC. Opens in its own tab; use the browser's Print → Save as PDF.
+ * Student ID card (docs/modules/01-academy-management.md § 6): credit-card size (85.6 × 54 mm),
+ * front and back, ready to print on card stock or PVC. Opens in its own tab; use the browser's
+ * Print → Save as PDF.
  */
 export default async function IdCardPage({ params }: PageProps<"/admin/print/id-card/[id]">) {
   const me = await requireStaff("students.view");
@@ -40,7 +40,6 @@ export default async function IdCardPage({ params }: PageProps<"/admin/print/id-
       </main>
     );
   }
-  const svg = await qrSvg(card.url);
   const course = s.enrolments[0];
   const phone = s.branch.phone ?? settings.mobile;
 
@@ -50,7 +49,6 @@ export default async function IdCardPage({ params }: PageProps<"/admin/print/id-
         @page { size: A4; margin: 15mm; }
         @media print { .no-print { display: none !important; } body { background: #fff !important; } }
         .card { width: 85.6mm; height: 54mm; border-radius: 3.2mm; overflow: hidden; box-shadow: 0 0 0 0.2mm #d1d5db; break-inside: avoid; }
-        .qr svg { width: 100%; height: 100%; display: block; }
       `}</style>
       <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-center gap-3 bg-gray-900 px-4 py-3 text-sm text-white">
         <span className="font-semibold">ID card · {s.name}</span>
@@ -90,8 +88,7 @@ export default async function IdCardPage({ params }: PageProps<"/admin/print/id-
         </div>
 
         {/* back */}
-        <div className="card flex items-center gap-[4mm] bg-white p-[4mm] text-gray-800">
-          <div className="qr size-[38mm] shrink-0" dangerouslySetInnerHTML={{ __html: svg }} />
+        <div className="card flex flex-col justify-center bg-white p-[4mm] text-gray-800">
           <div className="min-w-0 text-[6.5pt] leading-snug">
             <p className="text-[7.5pt] font-bold text-gray-950">{settings.academy_name}</p>
             <p className="mt-[1mm]">{s.branch.name}</p>

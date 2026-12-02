@@ -37,7 +37,7 @@ export default async function PipelineSettingsPage() {
             {!readOnly && <div className="border-t border-gray-200"><AddStage pipeline="PARLOUR" /></div>}
           </Card>
         )}
-        <Card icon={MegaphoneIcon} title="Sources" description="Where enquiries come from. The kind tells the system which source to use for website, poster and (later) WhatsApp and Instagram enquiries." bodyClassName="p-0">
+        <Card icon={MegaphoneIcon} title="Sources" description="Where enquiries come from. The kind tells the system which source to use for website form enquiries." bodyClassName="p-0">
           <ul className="divide-y divide-gray-950/5">
             {sources.map((s) => (
               <SourceRow key={s.id} readOnly={readOnly} source={{ id: s.id, name: s.name, kind: s.kind, isActive: s.isActive, sortOrder: s.sortOrder, leads: s._count.leads }} />

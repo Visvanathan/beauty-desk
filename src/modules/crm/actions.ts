@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
 import * as z from "zod";
 import { db } from "@/lib/db";
 import { isIsoDate, zonedToUtc } from "@/lib/dates";
@@ -10,12 +9,10 @@ import { getSetting } from "@/modules/settings/service";
 import { requireStaff, type StaffWithRole } from "@/modules/team/access";
 import type { FormState } from "@/modules/team/schemas";
 import { audit } from "@/modules/audit/log";
-import { slugify } from "@/modules/courses/slug";
 import { Prisma } from "@/generated/prisma/client";
 import { CALL_OUTCOMES, PIPELINES, SOURCE_KINDS, STAGE_TONES } from "./labels";
 import { QUICK_PICKS, followUpProblem, isOpenStage, normalisePhone, quickPickAt, stageChangeProblem, type QuickPick } from "./rules";
 import { assignableStaff, canAssign, captureLead, getStages, leadWhere, lostReasons, notify } from "./service";
-import { afterCallLogged } from "./automations";
 
 const leadType = (v: FormDataEntryValue | null) => (v === "PARLOUR" ? ("PARLOUR" as const) : ("ACADEMY" as const));
 const dateField = (v: FormDataEntryValue | null) => {
@@ -272,7 +269,6 @@ export async function logCall(leadId: number, _s: FormState, fd: FormData): Prom
       },
     }),
   ]);
-  if (outcome !== "CONNECTED") after(() => afterCallLogged(lead.id, me.name));
   refresh(lead.id);
   return { ok: `Call logged: ${CALL_OUTCOMES[outcome as keyof typeof CALL_OUTCOMES]}.` };
 }
@@ -409,46 +405,6 @@ export async function mergeLead(keepId: number, dropId: number): Promise<FormSta
   return { ok: "Leads merged." };
 }
 
-// ───────────── Posters ─────────────
-
-const PosterSchema = z.object({
-  name: z.string().trim().min(1, "Name the poster").max(120),
-  headline: blank(120),
-  sourceId: z.coerce.number().int().positive("Choose the source"),
-  subSource: blank(120),
-  courseId: optionalId,
-  branchId: optionalId,
-  slug: z.string().trim().max(60).optional(),
-});
-
-export async function savePoster(posterId: number | null, _s: FormState, fd: FormData): Promise<FormState> {
-  const me = await requireStaff("enquiries.edit");
-  if (!canAssign(me)) return { error: "Ask a manager to set up posters." };
-  const parsed = PosterSchema.safeParse(Object.fromEntries(fd));
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
-  const d = parsed.data;
-  const slug = slugify(d.slug || d.name).slice(0, 50) || "poster";
-  const clash = await db.enquiryPoster.findFirst({ where: { slug, ...(posterId && { id: { not: posterId } }) }, select: { id: true } });
-  if (clash) return { errors: { slug: ["Another poster uses this link. Change the link word."] } };
-  const data = { name: d.name, headline: d.headline, sourceId: d.sourceId, subSource: d.subSource ?? d.name, courseId: d.courseId, branchId: d.branchId, slug, isActive: fd.get("isActive") === "on" };
-  if (posterId) await db.enquiryPoster.update({ where: { id: posterId }, data });
-  else await db.enquiryPoster.create({ data });
-  await audit({ staffId: me.id, action: posterId ? "poster.updated" : "poster.created", entity: "poster", entityId: posterId, changes: { name: d.name, slug } });
-  refresh();
-  return { ok: posterId ? "Poster saved." : `Poster created. Its link is /e/${slug}.` };
-}
-
-export async function deletePoster(posterId: number): Promise<FormState> {
-  const me = await requireStaff("enquiries.delete");
-  const poster = await db.enquiryPoster.findUnique({ where: { id: posterId }, include: { _count: { select: { leads: true } } } });
-  if (!poster) return { error: "Poster not found." };
-  if (poster._count.leads) return { error: "Leads came from this poster, so it's kept for the report. Switch it off instead." };
-  await db.enquiryPoster.delete({ where: { id: posterId } });
-  await audit({ staffId: me.id, action: "poster.deleted", entity: "poster", entityId: posterId, changes: { name: poster.name } });
-  refresh();
-  return { ok: "Poster deleted." };
-}
-
 // ───────────── Settings: sources and stages ─────────────
 
 export async function saveSource(sourceId: number | null, _s: FormState, fd: FormData): Promise<FormState> {
@@ -472,9 +428,9 @@ export async function saveSource(sourceId: number | null, _s: FormState, fd: For
 
 export async function deleteSource(sourceId: number): Promise<FormState> {
   await requireStaff("settings.edit");
-  const used = await db.leadSource.findUnique({ where: { id: sourceId }, select: { _count: { select: { leads: true, posters: true } } } });
+  const used = await db.leadSource.findUnique({ where: { id: sourceId }, select: { _count: { select: { leads: true } } } });
   if (!used) return { error: "Source not found." };
-  if (used._count.leads || used._count.posters) return { error: "Leads or posters use this source. Switch it off instead." };
+  if (used._count.leads) return { error: "Leads use this source. Switch it off instead." };
   await db.leadSource.delete({ where: { id: sourceId } });
   revalidatePath("/admin/settings/enquiries/pipeline");
   return { ok: "Source deleted." };

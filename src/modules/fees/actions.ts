@@ -288,7 +288,6 @@ export async function cancelDraftAdmission(admissionId: number): Promise<FormSta
     if (!others) {
       dropped = true;
       await tx.student.update({ where: { id: a.studentId }, data: { status: "DROPPED", statusReason: "Admission cancelled", statusChangedAt: new Date() } });
-      await tx.welcomeCode.updateMany({ where: { studentId: a.studentId, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
     }
   });
   if (dropped) await destroyAllSessions("STUDENT", a.studentId);

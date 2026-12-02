@@ -1,13 +1,11 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { hashToken, newToken } from "@/lib/auth/tokens";
 import { formatDay, isoDate, zonedIsoDate, zonedTime } from "@/lib/dates";
-import { toNumber } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
 import type { Settings } from "@/modules/settings/defaults";
 import { audit } from "@/modules/audit/log";
 import { notify } from "@/modules/crm/service";
+import { deleteOldOtps } from "@/modules/otp/service";
 import { sendWhatsApp } from "@/modules/whatsapp/send";
 import {
   absentStreak,
@@ -120,13 +118,10 @@ export type NewMark = {
   status: MarkStatus;
   method: MarkMethod;
   markedById?: number | null;
-  deviceId?: string | null;
-  kioskId?: number | null;
-  location?: { lat: number; lng: number } | null;
 };
 
-/** Write a first mark. Returns "already" when this student, or (for class QR) this phone, already has one in this class. */
-export async function createMark(m: NewMark): Promise<{ ok: true; id: number } | { ok: false; reason: "already" | "device_used" }> {
+/** Write a first mark. Returns "already" when this student already has one in this class. */
+export async function createMark(m: NewMark): Promise<{ ok: true; id: number } | { ok: false; reason: "already" }> {
   try {
     const row = await db.attendance.create({
       data: {
@@ -135,18 +130,11 @@ export async function createMark(m: NewMark): Promise<{ ok: true; id: number } |
         status: m.status,
         method: m.method,
         markedById: m.markedById ?? null,
-        deviceId: m.deviceId ?? null,
-        kioskId: m.kioskId ?? null,
-        lat: m.location?.lat ?? null,
-        lng: m.location?.lng ?? null,
       },
     });
     return { ok: true, id: row.id };
   } catch (e) {
-    if ((e as { code?: string }).code === "P2002") {
-      const target = JSON.stringify((e as { meta?: unknown }).meta ?? "");
-      return { ok: false, reason: target.includes("deviceId") ? "device_used" : "already" };
-    }
+    if ((e as { code?: string }).code === "P2002") return { ok: false, reason: "already" };
     throw e;
   }
 }
@@ -165,40 +153,6 @@ export async function setMark(input: { sessionId: number; enrolmentId: number; s
   await db.attendance.update({ where: { id: existing.id }, data: { status: input.status, changedReason: input.reason, changedById: input.staffId, changedAt: new Date() } });
   await audit({ action: "attendance.changed", staffId: input.staffId, entity: "attendance", entityId: existing.id, changes: { status: [existing.status, input.status], reason: input.reason } });
   return "changed";
-}
-
-// ───────────── Cookies: the phone's device id and the kiosk ─────────────
-
-export const DEVICE_COOKIE = "bd_dev";
-export const KIOSK_COOKIE = "bd_kiosk";
-
-/** The phone's random device id (docs/QR-LOGIN.md § 8.3, no fingerprinting). Sets it on first use; Server Actions only. */
-export async function deviceId(): Promise<string> {
-  const jar = await cookies();
-  const have = jar.get(DEVICE_COOKIE)?.value;
-  if (have && /^[A-Za-z0-9_-]{22}$/.test(have)) return have;
-  const id = newToken(16);
-  jar.set(DEVICE_COOKIE, id, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 730 });
-  return id;
-}
-
-/** The active kiosk this browser was made into, or null. */
-export async function currentKiosk() {
-  const token = (await cookies()).get(KIOSK_COOKIE)?.value;
-  if (!token) return null;
-  const kiosk = await db.kioskDevice.findUnique({ where: { tokenHash: hashToken(token) }, include: { branch: { select: { id: true, name: true, isActive: true } } } });
-  if (!kiosk?.isActive || !kiosk.branch.isActive) return null;
-  if (!kiosk.lastSeenAt || Date.now() - kiosk.lastSeenAt.getTime() > 60_000) await db.kioskDevice.update({ where: { id: kiosk.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
-  return kiosk;
-}
-
-/** Make this browser a kiosk: a long-lived httpOnly cookie tied to a new KioskDevice row. */
-export async function makeKiosk(input: { name: string; branchId: number; modes: string[]; staffId: number }) {
-  const token = newToken();
-  const kiosk = await db.kioskDevice.create({ data: { name: input.name, branchId: input.branchId, modes: input.modes, tokenHash: hashToken(token), createdById: input.staffId } });
-  (await cookies()).set(KIOSK_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 * 3 });
-  await audit({ action: "kiosk.created", staffId: input.staffId, entity: "kiosk", entityId: kiosk.id, changes: { name: input.name, branchId: input.branchId, modes: input.modes } });
-  return kiosk;
 }
 
 // ───────────── Summaries ─────────────
@@ -308,7 +262,8 @@ export async function runAttendanceSchedule(now = new Date()) {
   const checked = await checkEnrolments([...touched], settings);
   out.lowAlerts += checked.low;
   out.streakTasks += checked.streaks;
-  return out;
+  const otps = await deleteOldOtps(now);
+  return { ...out, oldCodesDeleted: otps.count };
 }
 
 /** WhatsApp "you missed today's class" once per absent mark (when switched on). Marks are flagged either way. */
@@ -327,8 +282,6 @@ async function sendAbsentMessages(attendanceIds: number[], settings: Settings): 
         phone: s.phone,
         kind: "class_absent",
         template: { name: settings.attendance_absent_template, params: [firstName(s.name), r.enrolment.course.name, day] },
-        summary: `Absent message: ${r.enrolment.course.name}, ${day}`,
-        dedupeKey: `absent:${r.id}`,
       });
       if (res.status === "sent") sent++;
     }
@@ -358,7 +311,7 @@ async function checkEnrolments(enrolmentIds: number[], settings: Settings): Prom
         res.low++;
         await notify(await counsellorOf(s.id), { title: `Low attendance: ${s.name}`, body: `${e.course.name}: ${sum.percent}% (below ${threshold}%)`, url: `/admin/students/${s.id}?tab=attendance`, icon: "attendance" });
         if (settings.attendance_low_alert && s.whatsappConsent) {
-          await sendWhatsApp({ phone: s.phone, kind: "attendance_low", template: { name: settings.attendance_low_template, params: [firstName(s.name), e.course.name, `${sum.percent}%`] }, summary: `Low attendance warning: ${e.course.name} ${sum.percent}%`, dedupeKey: lowKey });
+          await sendWhatsApp({ phone: s.phone, kind: "attendance_low", template: { name: settings.attendance_low_template, params: [firstName(s.name), e.course.name, `${sum.percent}%`] } });
         }
       }
     } else if (sum && !isLow(sum.percent, threshold)) {
@@ -394,11 +347,5 @@ async function checkEnrolments(enrolmentIds: number[], settings: Settings): Prom
 
 /** "10:04" in the academy's zone. */
 export const clock = (d: Date, tz: string) => zonedTime(d, tz);
-
-/** Distance check input for a branch: null when the check is off or the branch has no pin / radius. */
-export function branchFence(settings: Settings, branch: { lat: unknown; lng: unknown; attendanceRadiusM: number | null }): { lat: number; lng: number; radius: number } | null {
-  if (!settings.attendance_location_check || branch.lat === null || branch.lng === null || !branch.attendanceRadiusM) return null;
-  return { lat: toNumber(branch.lat as never), lng: toNumber(branch.lng as never), radius: branch.attendanceRadiusM };
-}
 
 export { inClassWindow, arrivalStatus, registerState };

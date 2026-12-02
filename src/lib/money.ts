@@ -1,6 +1,6 @@
 /** Money helpers. Amounts are rupees (Prisma Decimal(10,2) in the database). */
 
-type DecimalLike = { toString(): string } | number | string | null | undefined;
+export type DecimalLike = { toString(): string } | number | string | null | undefined;
 
 /** Any Decimal / string / number → a JS number rounded to paise. */
 export function toNumber(v: DecimalLike): number {

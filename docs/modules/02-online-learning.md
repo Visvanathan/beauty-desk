@@ -5,7 +5,7 @@
 | Online Learning feature | Section |
 |---|---|
 | Recorded video lessons | [4. Recorded lessons and video](#4-recorded-lessons-and-video) |
-| Student login and dashboard | [5. Student portal and dashboard](#5-student-portal-and-dashboard) (sign-in: [QR-LOGIN.md](../QR-LOGIN.md)) |
+| Student login and dashboard | [5. Student portal and dashboard](#5-student-portal-and-dashboard) (sign-in by phone code or password) |
 | Online payments | [3. Buying a course online](#3-buying-a-course-online) |
 | Course progress tracking | [6. Progress tracking](#6-progress-tracking) |
 | Quizzes and assignments | [7. Quizzes](#7-quizzes), [8. Practical assignments](#8-practical-assignments) |
@@ -47,7 +47,7 @@ An offline student can also get an online course free as revision material (sett
 
 Built like the E-Commerce project's storefront (`(site)` route group, same SEO helpers).
 
-- **Home:** hero, featured courses, upcoming batches with seats left, why us, trainers, student work gallery, testimonials and video reviews, Instagram feed, enquiry form, contact
+- **Home:** hero, featured courses, upcoming batches with seats left, why us, trainers, student work gallery, testimonials and video reviews, enquiry form, contact
 - **Courses:** filter by category, mode (online / classroom / hybrid), level, price, language; sort by popular, newest, price
 - **Course page:**
   - Title, short pitch, price (MRP and offer price), GST note, rating
@@ -113,7 +113,7 @@ Interface: `createUpload()`, `getStatus()`, `playbackUrl(videoId, studentId)`, `
 - Playback URLs are made per student per request, expire in minutes, and are only given to signed-in students with access
 - **Moving watermark** over the player: student's name and last 4 digits of the phone, changing position
 - Right-click and download off in the player; no direct file links
-- Device limit and QR / OTP sign-in ([section 11](#11-access-rules-and-stopping-account-sharing))
+- Device limit ([section 11](#11-access-rules-and-stopping-account-sharing))
 - Screen recording can't be fully stopped on the web; the watermark is the deterrent. This is stated honestly in the admin help text.
 
 ### Player
@@ -125,7 +125,7 @@ Speed (0.75×–2×), quality, resume where you left off, next lesson, notes bes
 
 `/portal`, phone first, installable as a PWA ("Add to home screen"). Same portal for online, offline and hybrid students; menus show what applies to them.
 
-**Sign-in:** QR, welcome QR or phone OTP ([QR-LOGIN.md](../QR-LOGIN.md)).
+**Sign-in:** phone code, or a password if the student set one.
 
 | Page | What it shows |
 |---|---|
@@ -136,10 +136,10 @@ Speed (0.75×–2×), quality, resume where you left off, next lesson, notes bes
 | **Attendance** | Calendar, %, leave requests |
 | **Quizzes and assignments** | Pending, submitted, graded, with feedback |
 | **Fees** | Plan, paid, due, Pay now (Razorpay), receipts |
-| **Certificates** | Download, share link, verify QR |
+| **Certificates** | Download, share the verification link |
 | **My kit** | Items received and pending |
-| **ID card** | The card with QR (shown on the phone) |
-| **Profile** | Photo, details (some fields locked, change by request), PIN, language |
+| **ID card** | The card: photo, name, admission number, valid until |
+| **Profile** | Photo, details (some fields locked, change by request), password, language |
 | **My devices** | Signed-in devices, sign out |
 | **Help** | Contact academy on WhatsApp |
 
@@ -181,8 +181,8 @@ Beauty skills are practical, so assignments are the core of online assessment.
 ## 9. Online certificates
 
 - Rules per course (from [01 § Certificates](01-academy-management.md#9-certificates)): required lessons done, quizzes passed, assignments approved, fees paid
-- Issued **automatically** by the worker the moment the last rule is met, using the course's template, with number and verify QR
-- WhatsApp + email with the PDF; download and **Share on LinkedIn / Instagram** buttons in the portal
+- Issued **automatically** by the worker the moment the last rule is met, using the course's template, with number and verification link
+- WhatsApp + email with the PDF; download and **Share link** in the portal
 - Public verify page at `/verify/<code>` shows course mode ("Online") so verifiers know how it was earned
 
 ---
@@ -200,7 +200,7 @@ Beauty skills are practical, so assignments are the core of online assessment.
 
 - **Access period:** lifetime, or N days from purchase (per course). Extend access (admin, or paid extension).
 - **Drip:** lesson unlocks N days after enrolment, or on a date, or after the previous section
-- **Device limit:** 2 signed-in devices per student by default ([QR-LOGIN.md § 13](../QR-LOGIN.md#13-sessions-and-devices))
+- **Device limit:** 2 signed-in devices per student by default
 - **Concurrent playback limit:** only one video playing at a time per student; a second device starting playback pauses the first
 - **Unusual use alert:** many different IPs or cities in a day → flag on the student for the admin to check
 - Access paused automatically while an offline student's fees are overdue beyond X days (setting, off by default)

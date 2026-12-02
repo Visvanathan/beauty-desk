@@ -37,7 +37,6 @@ async function deliver(driver: OtpDriver, phone: string, code: string): Promise<
     const r = await sendWhatsApp({
       phone,
       kind: "otp",
-      summary: "One-time code",
       template: { name: otpTemplate(), params: [code], extra: [{ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: code }] }] },
     });
     return r.status === "sent" ? null : (r.error ?? "Couldn't send the code on WhatsApp.");

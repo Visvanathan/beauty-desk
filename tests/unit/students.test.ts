@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { partDueDate } from "@/modules/admissions/rules";
-import { qrCode } from "@/modules/students/codes";
 import {
   documentChecklist,
   enrolmentStatusChange,
@@ -8,17 +7,13 @@ import {
   idProofLast4,
   maskedIdProof,
   missingDocuments,
-  phoneEnding,
-  qrKindOf,
   signatureBytes,
   sortTimeline,
   statusChangeProblem,
   transferProblem,
-  welcomeCheck,
 } from "@/modules/students/rules";
 
 const TODAY = "2026-12-05";
-const NOW = new Date("2026-12-05T06:00:00Z");
 
 describe("student status", () => {
   it("puts a student on hold only with a future return date and a reason", () => {
@@ -108,46 +103,6 @@ describe("signature", () => {
     expect(signatureBytes(`data:image/png;base64,${png.subarray(0, 50).toString("base64")}`)).toBeNull();
     expect(signatureBytes(`data:image/png;base64,${png.toString("base64")}`, 100)).toBeNull();
     expect(signatureBytes("")).toBeNull();
-  });
-});
-
-describe("QR codes", () => {
-  it("makes the same code from the same nonce, different per kind and secret", () => {
-    const a = qrCode("W", "nonce-1", "secret");
-    expect(a).toMatch(/^W[A-Za-z0-9_-]{22}$/);
-    expect(qrCode("W", "nonce-1", "secret")).toBe(a);
-    expect(qrCode("I", "nonce-1", "secret").slice(1)).not.toBe(a.slice(1));
-    expect(qrCode("W", "nonce-1", "other")).not.toBe(a);
-    expect(qrCode("W", "nonce-2", "secret")).not.toBe(a);
-  });
-
-  it("needs the secret", () => {
-    expect(() => qrCode("W", "n", "")).toThrow(/AUTH_SECRET/);
-  });
-
-  it("tells the kind from the first letter", () => {
-    expect(qrKindOf(qrCode("W", "x", "s"))).toBe("W");
-    expect(qrKindOf(qrCode("I", "x", "s"))).toBe("I");
-    expect(qrKindOf("L" + "a".repeat(22))).toBeNull();
-    expect(qrKindOf("W" + "a".repeat(10))).toBeNull();
-    expect(qrKindOf("W" + "a".repeat(21) + "/")).toBeNull();
-  });
-});
-
-describe("welcome code", () => {
-  const ok = { usedAt: null, revokedAt: null, expiresAt: new Date("2026-12-10T00:00:00Z"), otpTries: 0 };
-  it("works once, until it expires, is replaced or has 5 wrong codes", () => {
-    expect(welcomeCheck(ok, NOW)).toBe("ok");
-    expect(welcomeCheck(null, NOW)).toBe("missing");
-    expect(welcomeCheck({ ...ok, revokedAt: NOW }, NOW)).toBe("revoked");
-    expect(welcomeCheck({ ...ok, usedAt: NOW }, NOW)).toBe("used");
-    expect(welcomeCheck({ ...ok, expiresAt: NOW }, NOW)).toBe("expired");
-    expect(welcomeCheck({ ...ok, otpTries: 5 }, NOW)).toBe("locked");
-    expect(welcomeCheck({ ...ok, otpTries: 4 }, NOW)).toBe("ok");
-  });
-
-  it("asks the student to confirm the last 4 digits of the phone", () => {
-    expect(phoneEnding("+919840012345")).toBe("2345");
   });
 });
 

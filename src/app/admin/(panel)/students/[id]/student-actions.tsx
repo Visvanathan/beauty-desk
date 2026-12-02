@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowPathIcon, ArrowsRightLeftIcon, ArrowUpTrayIcon, CheckBadgeIcon, IdentificationIcon, PowerIcon, QrCodeIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { ArrowPathIcon, ArrowsRightLeftIcon, ArrowUpTrayIcon, CheckBadgeIcon, IdentificationIcon, PowerIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { ActionModal } from "@/components/admin/action-modal";
 import { Field, Input, Select, Textarea } from "@/components/ui";
 import {
   changeStudentStatus,
   reissueIdCard,
-  reissueWelcome,
   setDocumentStatus,
   signOutStudentEverywhere,
   transferBatch,
@@ -153,26 +152,13 @@ export function IdentityAction({ studentId, idProofType }: { studentId: number; 
   );
 }
 
-export function ReissueWelcomeAction({ studentId, first }: { studentId: number; first: boolean }) {
-  return (
-    <ActionModal
-      label={first ? "Make welcome QR" : "New welcome QR"}
-      icon={<QrCodeIcon />}
-      title={first ? "Make a welcome QR?" : "Make a new welcome QR?"}
-      description="The student scans it and confirms a code sent to their phone. Any older welcome QR stops working. Fix the phone number first if it's wrong."
-      submitLabel="Make QR"
-      action={reissueWelcome.bind(null, studentId)}
-    />
-  );
-}
-
 export function ReissueIdCardAction({ studentId, first }: { studentId: number; first: boolean }) {
   return (
     <ActionModal
       label={first ? "Issue ID card" : "Reissue ID card"}
       icon={<IdentificationIcon />}
       title={first ? "Issue an ID card?" : "Reissue the ID card?"}
-      description={first ? undefined : "For a lost card. The old card's QR stops working at once."}
+      description={first ? undefined : "For a lost card. The old card stops working at once."}
       submitLabel={first ? "Issue" : "Reissue"}
       submitVariant={first ? "solid" : "danger"}
       action={reissueIdCard.bind(null, studentId)}

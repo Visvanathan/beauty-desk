@@ -1,3 +1,4 @@
+import { CheckIcon } from "@heroicons/react/24/outline";
 import { db } from "@/lib/db";
 import { getSettings } from "@/modules/settings/service";
 import { EVENT_TYPES, TIMINGS } from "@/modules/crm/labels";
@@ -8,16 +9,14 @@ import { EnquiryForm } from "./enquiry-form";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-/** Public enquiry page, shared by /enquiry and the poster pages /e/<slug>. */
+/** Public enquiry page, shared by /enquiry and /enquiry/bridal. */
 export async function EnquiryPage({
   searchParams,
   landing,
-  poster,
   bridal,
 }: {
   searchParams: SearchParams;
   landing: string;
-  poster?: { slug: string; headline: string | null; courseId: number | null; branchId: number | null };
   /** the bridal and events form */
   bridal?: boolean;
 }) {
@@ -32,24 +31,38 @@ export async function EnquiryPage({
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.slice(0, 120) : "");
   const utm = Object.fromEntries(["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"].map((k) => [k, one(searchParams[k])]).filter(([, v]) => v));
   const courseParam = Number(one(searchParams.course));
-  const courseId = poster?.courseId ?? (courses.some((c) => c.id === courseParam) ? courseParam : null);
+  const courseId = courses.some((c) => c.id === courseParam) ? courseParam : null;
+
+  const perks = bridal
+    ? ["Free consultation and quote", "Trial session before the day", "Hair, draping and touch-ups"]
+    : ["A free demo class at the studio", "Fees, instalments and batch dates", "Honest advice on where to start"];
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-10" style={{ fontFamily: "var(--font-store, inherit)" }}>
+    <main className="min-h-screen bg-surface text-ink" style={{ fontFamily: "var(--font-store, inherit)" }}>
       <BrandStyle settings={settings} />
-      <div className="-mx-4 -mt-10 mb-8 bg-white"><PublicHeader settings={settings} /></div>
-      <div className="mx-auto max-w-md">
-        <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-gray-950/5 sm:p-8">
-          <h1 className="text-2xl font-bold tracking-tight text-gray-950">{poster?.headline || (bridal ? "Bridal & event makeup" : settings.enquiry_form_title)}</h1>
-          <p className="mt-2 text-sm text-gray-600">{bridal ? "Tell us about your day. We'll call you with packages, a quote and a trial date." : settings.enquiry_form_intro}</p>
-          <div className="mt-6">
+      <PublicHeader settings={settings} />
+      <div className="mx-auto grid max-w-6xl gap-12 px-5 py-14 lg:grid-cols-[1fr_480px] lg:py-20">
+        <div className="lg:pt-6">
+          <p className="inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[.22em] text-primary"><span className="h-px w-8 bg-primary" />{bridal ? "Bridal & events" : "Free demo class"}</p>
+          <h1 className="mt-5 font-serif text-5xl font-semibold leading-[1.02] tracking-tight text-secondary sm:text-6xl">{bridal ? "Tell us about your big day." : settings.enquiry_form_title}</h1>
+          <p className="mt-6 max-w-lg text-lg leading-8 text-muted">{bridal ? "Share your date and what you have in mind. We'll call you with packages, a quote and a trial date." : settings.enquiry_form_intro}</p>
+          <p className="mt-10 text-sm font-semibold text-secondary">What you&apos;ll get</p>
+          <ul className="mt-4 space-y-3">
+            {perks.map((p) => (
+              <li key={p} className="flex items-center gap-3 text-[15px] text-secondary">
+                <span className="grid size-7 place-items-center rounded-full bg-accent text-primary"><CheckIcon className="size-4" /></span>{p}
+              </li>
+            ))}
+          </ul>
+          {settings.mobile && <p className="mt-10 text-sm text-muted">Prefer to talk? Call <a className="font-semibold text-primary" href={`tel:${settings.mobile.replace(/[^\d+]/g, "")}`}>{settings.mobile}</a></p>}
+        </div>
+        <div className="rounded-[2rem] border border-line bg-card p-6 shadow-soft sm:p-9">
+          <div>
             <EnquiryForm
               courses={courses}
               branches={branches}
               timings={settings.enquiry_ask_timing ? TIMINGS : null}
               defaultCourseId={courseId}
-              defaultBranchId={poster?.branchId}
-              poster={poster?.slug}
               utm={utm}
               landing={landing}
               thankYou={settings.enquiry_thank_you}
@@ -61,12 +74,8 @@ export async function EnquiryPage({
             />
           </div>
         </div>
-        <p className="mt-6 text-center text-xs text-gray-500">
-          {settings.academy_name}
-          {settings.mobile && ` · ${settings.mobile}`}
-        </p>
       </div>
-      <div className="-mx-4 mt-10"><PublicFooter settings={settings} /></div>
+      <PublicFooter settings={settings} />
     </main>
   );
 }

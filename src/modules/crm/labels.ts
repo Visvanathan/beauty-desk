@@ -35,14 +35,12 @@ export type CallOutcomeKey = keyof typeof CALL_OUTCOMES;
 
 export const SOURCE_KINDS = {
   WEBSITE: "Website form",
-  POSTER: "QR poster",
   PHONE: "Phone call",
   WALK_IN: "Walk-in",
   REFERRAL: "Referral",
   INSTAGRAM: "Instagram",
   FACEBOOK: "Facebook",
   WHATSAPP: "WhatsApp",
-  LEAD_ADS: "Facebook / Instagram lead ads",
   EVENT: "Event / college fest",
   ADS: "Google Ads / other ads",
   OTHER: "Other",
@@ -95,14 +93,12 @@ export const DEFAULT_BRIDAL_STAGES: typeof DEFAULT_STAGES = [
 
 export const EVENT_TYPES = ["Bridal", "Engagement", "Reception", "Mehendi / Haldi", "Party", "Photoshoot", "Other"] as const;
 
-/** Starting sources, one per kind the system captures. */
+/** Starting sources. The website form uses the WEBSITE one; the rest are picked by hand. */
 export const DEFAULT_SOURCES: { name: string; kind: SourceKind }[] = [
   { name: "Instagram", kind: "INSTAGRAM" },
   { name: "WhatsApp", kind: "WHATSAPP" },
   { name: "Website", kind: "WEBSITE" },
-  { name: "QR poster", kind: "POSTER" },
   { name: "Facebook", kind: "FACEBOOK" },
-  { name: "Lead ads", kind: "LEAD_ADS" },
   { name: "Phone call", kind: "PHONE" },
   { name: "Walk-in", kind: "WALK_IN" },
   { name: "Referral", kind: "REFERRAL" },

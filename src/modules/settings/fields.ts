@@ -102,9 +102,7 @@ export const SETTING_PAGES: SettingPage[] = [
           { key: "feature_online_learning", label: "Online learning", type: "bool" },
           { key: "feature_parlour", label: "Parlour", type: "bool" },
           { key: "feature_inventory", label: "Inventory & kits", type: "bool" },
-          { key: "feature_kiosks", label: "Kiosks", type: "bool" },
           { key: "feature_multi_branch", label: "More than one branch", type: "bool", help: "Shows branch pickers and branch filters." },
-          { key: "feature_instagram", label: "Instagram & Facebook", type: "bool" },
           { key: "feature_whatsapp", label: "WhatsApp", type: "bool" },
           { key: "feature_ai_assistant", label: "AI assistant", type: "bool" },
         ],
@@ -140,7 +138,7 @@ export const SETTING_PAGES: SettingPage[] = [
       },
       {
         title: "Enquiry form",
-        description: "The public form at /enquiry and on every QR poster.",
+        description: "The public form at /enquiry.",
         icon: "globe",
         fields: [
           { key: "enquiry_form_title", label: "Heading", type: "text" },
@@ -163,55 +161,21 @@ export const SETTING_PAGES: SettingPage[] = [
         column: "aside",
         fields: [
           { key: "crm_morning_digest", label: "Morning list to each counsellor", type: "bool", help: "A bell notification with their follow-ups and visits for the day." },
-          { key: "crm_digest_hour", label: "Send at (hour, 0–23)", type: "number", help: "Also the earliest hour for visit reminders to leads." },
-        ],
-      },
-      {
-        title: "WhatsApp automations",
-        description: "Each one is optional and stays off until you switch it on. They need WhatsApp connected in .env and the templates approved in WhatsApp Manager.",
-        icon: "chat",
-        slot: "whatsapp_status",
-        fields: [
-          { key: "wa_create_leads", label: "A message from an unknown number becomes a lead", type: "bool", help: "Numbers that are already a lead or a student are not added again; their message goes on the lead's timeline." },
-          { key: "wa_auto_reply", label: "Auto-reply to new WhatsApp enquiries with the course menu", type: "bool", help: "The person picks a course from a list and it is saved on the lead." },
-          { key: "wa_auto_reply_text", label: "Auto-reply text", type: "textarea", help: "Use {name} and {academy}." },
-          { key: "wa_form_thanks", label: "Thank-you message after the website or poster form", type: "bool" },
-          { key: "wa_form_thanks_template", label: "Template name", type: "text", half: true, help: "Variables: {{1}} first name, {{2}} course, {{3}} academy name." },
-          { key: "wa_visit_reminder", label: "Reminder to the lead the day before a visit, demo or bridal trial", type: "bool" },
-          { key: "wa_visit_reminder_template", label: "Template name", type: "text", half: true, help: "Variables: {{1}} first name, {{2}} day and time, {{3}} address." },
-          { key: "wa_missed_calls", label: "“We tried calling you” after missed calls", type: "bool" },
-          { key: "wa_missed_calls_after", label: "After this many missed calls in a row", type: "number", half: true },
-          { key: "wa_missed_calls_template", label: "Template name", type: "text", half: true, help: "Variables: {{1}} first name, {{2}} counsellor's first name, {{3}} academy name." },
-          { key: "wa_template_language", label: "Template language code", type: "text", half: true, help: "As in WhatsApp Manager, e.g. en, en_US, ta." },
+          { key: "crm_digest_hour", label: "Send at (hour, 0–23)", type: "number", help: "Academy time." },
         ],
       },
     ],
   },
-  // Sign-in & QR (docs/QR-LOGIN.md § 15)
+  // Sign-in
   {
     id: "signin",
-    title: "Sign-in & QR",
+    title: "Sign-in",
     href: "/admin/settings/signin",
     sections: [
       {
-        title: "QR sign-in",
-        description: "Sign in on a computer by scanning the code on its sign-in page with a phone that is already signed in, then tapping Approve. No passwords on shared computers.",
-        icon: "qr",
-        fields: [
-          { key: "qr_login_staff", label: "QR sign-in for the admin panel", type: "bool" },
-          { key: "qr_login_student", label: "QR sign-in for the student portal", type: "bool" },
-          { key: "qr_login_client", label: "QR sign-in for parlour clients", type: "bool" },
-          { key: "qr_number_match", label: "Number match for staff", type: "bool", help: "The computer shows a 2-digit number; staff pick the same number on the phone. Stops someone tricking staff into approving a sign-in they didn't start." },
-        ],
-      },
-      {
         title: "Staff",
         icon: "lock",
-        fields: [
-          { key: "staff_password_login", label: "Email + password sign-in for staff", type: "bool", help: "When off, staff sign in by QR only. Owners can always use their password." },
-          { key: "qr_staff_ips", label: "Staff QR sign-in only from these IP addresses", type: "textarea", placeholder: "e.g. 49.204.10.12 or 192.168.1.0/24", help: "One per line. Leave blank to allow anywhere. The computer's address is checked when the phone approves." },
-          { key: "staff_session_hours", label: "Staff session length (hours)", type: "number", half: true, help: "For QR sign-ins, 1 to 168." },
-        ],
+        fields: [{ key: "staff_session_hours", label: "Staff session length (hours)", type: "number", half: true, help: "How long an email + password sign-in on the web dashboard lasts, 1 to 168." }],
       },
       {
         title: "Students and clients",
@@ -221,22 +185,21 @@ export const SETTING_PAGES: SettingPage[] = [
       },
     ],
   },
-  // Attendance: class QR window, late marks, %, alerts, staff check-in (docs/modules/01-academy-management.md § 7)
+  // Attendance: register window, late marks, %, alerts (docs/modules/01-academy-management.md § 7)
   {
     id: "attendance",
     title: "Attendance",
     href: "/admin/settings/attendance",
     sections: [
       {
-        title: "Class QR and registers",
-        description: "The trainer starts attendance on the class screen; students scan the code that changes every 15 seconds. Closing the register marks everyone left as absent, or on leave when it was approved.",
-        icon: "qr",
+        title: "Registers",
+        description: "The trainer starts attendance on the class screen. Closing the register marks everyone left as absent, or on leave when it was approved.",
+        icon: "calendar",
         fields: [
           { key: "attendance_grace_minutes", label: "Late after (minutes from the start)", type: "number", half: true },
-          { key: "attendance_open_before_minutes", label: "Marks accepted from (minutes before the start)", type: "number", half: true },
-          { key: "attendance_auto_open", label: "Open each register by itself at the start time", type: "bool", help: "Otherwise the trainer taps Start attendance. Kiosk marks always work in the class time." },
+          { key: "attendance_open_before_minutes", label: "Registers may open from (minutes before the start)", type: "number", half: true },
+          { key: "attendance_auto_open", label: "Open each register by itself at the start time", type: "bool", help: "Otherwise the trainer taps Start attendance." },
           { key: "attendance_auto_close_minutes", label: "Close open registers (minutes after the end)", type: "number", half: true, help: "Done by the schedule (README → Schedule)." },
-          { key: "attendance_location_check", label: "Students must be at the branch to scan", type: "bool", help: "Uses each branch's map pin and distance in Settings → Branches. The phone asks to share its location." },
         ],
       },
       {
@@ -259,16 +222,6 @@ export const SETTING_PAGES: SettingPage[] = [
           { key: "attendance_absent_template", label: "Absent template", type: "text", help: "Variables: {{1}} first name, {{2}} class, {{3}} date." },
           { key: "attendance_low_alert", label: "Low attendance warning", type: "bool", help: "The counsellor always gets a bell notification." },
           { key: "attendance_low_template", label: "Low attendance template", type: "text", help: "Variables: {{1}} first name, {{2}} course, {{3}} attendance %." },
-        ],
-      },
-      {
-        title: "Staff check-in",
-        description: "Staff scan the check-in QR on the reception kiosk when they arrive and leave.",
-        icon: "user",
-        column: "aside",
-        fields: [
-          { key: "staff_shift_start", label: "Shift starts (HH:MM)", type: "text", half: true },
-          { key: "staff_late_grace_minutes", label: "Grace (minutes)", type: "number", half: true },
         ],
       },
     ],

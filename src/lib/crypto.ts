@@ -2,7 +2,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 /**
- * Encrypt secrets kept in the database (Instagram / Facebook / WhatsApp tokens) with a key
+ * Encrypt secrets kept in the database (API tokens) with a key
  * derived from AUTH_SECRET. Changing AUTH_SECRET makes stored tokens unreadable; they are
  * then copied again from .env on the next sync.
  */

@@ -22,7 +22,7 @@ export const SECTIONS = {
   },
   enquiries: {
     label: "Enquiries",
-    help: "Leads, pipeline, follow-ups and enquiry posters",
+    help: "Leads, pipeline and follow-ups",
     abilities: { view: "Own leads", edit: "Add & edit", delete: null },
   },
   admissions: {
@@ -47,7 +47,7 @@ export const SECTIONS = {
   },
   attendance: {
     label: "Attendance",
-    help: "Registers, class QR, leave requests and staff check-in",
+    help: "Registers and leave requests",
     abilities: { view: null, edit: "Mark & close registers" },
   },
   fees: {
@@ -85,19 +85,9 @@ export const SECTIONS = {
     help: "All reports and exports",
     abilities: { view: null },
   },
-  instagram: {
-    label: "Instagram & Facebook",
-    help: "Inbox, comments, contacts and automations",
-    abilities: { view: "See & reply", edit: "Automations", delete: "Hide / delete comments" },
-  },
-  whatsapp: {
-    label: "WhatsApp",
-    help: "Inbox, broadcasts, templates and contacts",
-    abilities: { view: "See & reply", edit: "Broadcasts & contacts", delete: null },
-  },
   settings: {
     label: "Settings",
-    help: "Academy details, branches, sign-in & QR, fees, notifications",
+    help: "Academy details, branches, sign-in, fees, notifications",
     abilities: { view: null, edit: "Change" },
   },
   ai: {
@@ -135,7 +125,7 @@ type RoleSeed = { permissions: Permission[]; maxDiscountPercent: number; allBran
 export const DEFAULT_ROLES: Record<string, RoleSeed> = {
   Manager: {
     permissions: [
-      ...all("dashboard", "enquiries", "admissions", "students", "courses", "batches", "attendance", "fees", "certificates", "learning", "parlour", "inventory", "expenses", "reports", "instagram", "whatsapp"),
+      ...all("dashboard", "enquiries", "admissions", "students", "courses", "batches", "attendance", "fees", "certificates", "learning", "parlour", "inventory", "expenses", "reports"),
       "settings.view",
       "team.view",
     ],
@@ -143,7 +133,7 @@ export const DEFAULT_ROLES: Record<string, RoleSeed> = {
     allBranches: true,
   },
   Counsellor: {
-    permissions: ["enquiries.view", "enquiries.edit", "admissions.view", "admissions.edit", "students.view", "courses.view", "batches.view", "fees.view", "fees.edit", "instagram.view", "whatsapp.view"],
+    permissions: ["enquiries.view", "enquiries.edit", "admissions.view", "admissions.edit", "students.view", "courses.view", "batches.view", "fees.view", "fees.edit"],
     maxDiscountPercent: 10,
     ownRecordsOnly: true,
   },
@@ -151,7 +141,7 @@ export const DEFAULT_ROLES: Record<string, RoleSeed> = {
     permissions: [
       "enquiries.view", "enquiries.edit", "admissions.view", "admissions.edit", "students.view", "students.edit",
       "courses.view", "batches.view", "attendance.view", "attendance.edit", "fees.view", "fees.edit",
-      "inventory.view", "inventory.edit", "whatsapp.view",
+      "inventory.view", "inventory.edit",
     ],
     maxDiscountPercent: 5,
   },
@@ -170,7 +160,7 @@ export const DEFAULT_ROLES: Record<string, RoleSeed> = {
     maxDiscountPercent: 0,
   },
   Receptionist: {
-    permissions: ["enquiries.view", "enquiries.edit", "parlour.view", "parlour.edit", "inventory.view", "whatsapp.view"],
+    permissions: ["enquiries.view", "enquiries.edit", "parlour.view", "parlour.edit", "inventory.view"],
     maxDiscountPercent: 5,
   },
   Stylist: {

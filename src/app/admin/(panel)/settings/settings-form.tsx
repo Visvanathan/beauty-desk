@@ -22,7 +22,6 @@ import {
   GlobeAsiaAustraliaIcon,
   ChatBubbleLeftRightIcon,
   LockClosedIcon,
-  QrCodeIcon,
   UserIcon,
 } from "@heroicons/react/24/outline";
 import { saveSettingsTab } from "@/modules/settings/actions";
@@ -50,7 +49,6 @@ const ICONS: Record<string, Icon> = {
   map: MapIcon,
   gift: GiftIcon,
   chat: ChatBubbleLeftRightIcon,
-  qr: QrCodeIcon,
   lock: LockClosedIcon,
   user: UserIcon,
 };
@@ -71,8 +69,11 @@ type Props = {
 export function SettingsForm({ page, values, readOnly, breadcrumbs, wrap = (c) => c, headerActions, slots = {} }: Props) {
   const [state, action, pending] = useActionState(saveSettingsTab.bind(null, page.id), undefined);
   const errors = state?.errors ?? {};
-  const main = page.sections.filter((s) => s.column !== "aside");
-  const aside = page.sections.filter((s) => s.column === "aside");
+  const sections = page.id === "enquiries"
+    ? page.sections.map((section) => ({ ...section, fields: section.fields.filter((field) => !field.key.startsWith("wa_")) }))
+    : page.sections;
+  const main = sections.filter((s) => s.column !== "aside");
+  const aside = sections.filter((s) => s.column === "aside");
 
   const renderSection = (section: SettingSection) => (
     <Card key={section.title} icon={ICONS[section.icon]} title={section.title} description={section.description}>

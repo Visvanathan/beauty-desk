@@ -6,7 +6,6 @@ import { formatINR, toNumber } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
 import { branchScope, requireStaff } from "@/modules/team/access";
 import { formatPhone } from "@/modules/crm/rules";
-import { qrSvg } from "@/modules/crm/poster-qr";
 import { receiptUrl } from "@/modules/fees/service";
 import { PAYMENT_MODES, round2, type PaymentModeKey } from "@/modules/fees/rules";
 import { Wordmark } from "@/components/wordmark";
@@ -15,7 +14,7 @@ export const metadata: Metadata = { title: "Receipt", robots: { index: false } }
 
 /**
  * A fee receipt (docs/modules/01-academy-management.md § 8 Receipts): number, student, what the
- * payment paid, GST break-up, balance left, next due date and a verify QR. A5 by default.
+ * payment paid, GST break-up, balance left, next due date and a verification link. A5 by default.
  * Opens in its own tab; use the browser's Print → Save as PDF.
  */
 export default async function ReceiptPrintPage({ params, searchParams }: PageProps<"/admin/print/receipt/[id]">) {
@@ -37,7 +36,6 @@ export default async function ReceiptPrintPage({ params, searchParams }: PagePro
   const settings = await getSettings();
   const tz = settings.timezone;
   const url = await receiptUrl(r.nonce);
-  const svg = await qrSvg(url);
   const p = r.payment;
   const allocated = round2(p.allocations.reduce((a, x) => a + toNumber(x.amount), 0));
   const credit = round2(toNumber(r.amount) - allocated);
@@ -52,7 +50,6 @@ export default async function ReceiptPrintPage({ params, searchParams }: PagePro
       <style>{`
         @page { size: ${size.toUpperCase()}; margin: 0; }
         @media print { .no-print { display: none !important; } body { background: #fff !important; } .sheet { box-shadow: none !important; margin: 0 !important; } }
-        .qr svg { width: 100%; height: 100%; display: block; }
       `}</style>
       <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-center gap-3 bg-gray-900 px-4 py-3 text-sm text-white">
         <span className="font-semibold">Receipt {r.number}</span>
@@ -135,8 +132,8 @@ export default async function ReceiptPrintPage({ params, searchParams }: PagePro
               {r.nextDueDate && <div className="flex justify-between"><dt className="text-gray-500">Next due</dt><dd>{formatDay(isoDate(r.nextDueDate), { year: true, weekday: false })}</dd></div>}
             </dl>
             <div className="text-center">
-              <div className="qr mx-auto size-[26mm]" dangerouslySetInnerHTML={{ __html: svg }} />
-              <p className="mt-1 text-[8pt] text-gray-500">Scan to check this receipt</p>
+              <p className="text-[8pt] text-gray-500">Check this receipt at</p>
+              <p className="mt-1 break-all text-[8pt] text-gray-600">{url}</p>
             </div>
           </section>
 

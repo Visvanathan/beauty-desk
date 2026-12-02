@@ -37,8 +37,6 @@ Versions match the E-Commerce project's `package.json`.
 | Database | PostgreSQL 17, `prisma`, `@prisma/client`, `@prisma/adapter-pg`, `pg` | Prisma 7.10.x |
 | Validation | `zod` | 4 |
 | Passwords and PINs | `bcryptjs` | 3 |
-| QR make | `qrcode` | 1.5 |
-| QR scan (new) | `@zxing/browser` | latest |
 | PDFs | `@react-pdf/renderer` | 4 |
 | Email | `nodemailer` | 10 |
 | Jobs | `bullmq`, `ioredis` | 6 |
@@ -48,7 +46,7 @@ Versions match the E-Commerce project's `package.json`.
 | Tests | `vitest`, `@playwright/test` | 4, 1.65 |
 | Node.js | | 22 LTS |
 
-New compared with the E-Commerce project: `@zxing/browser` (camera scanning), `recharts` if not already installed, and a video provider client (plain `fetch` to the Bunny Stream API, no SDK).
+New compared with the E-Commerce project: `recharts` if not already installed, and a video provider client (plain `fetch` to the Bunny Stream API, no SDK).
 
 > **Next.js 16 note.** As in the E-Commerce project's `AGENTS.md`, this Next.js version differs from older docs. Read the guides in `node_modules/next/dist/docs/` before writing code, and heed deprecation notices. `next dev` writes that `AGENTS.md` block itself.
 
@@ -59,9 +57,9 @@ New compared with the E-Commerce project: `@zxing/browser` (camera scanning), `r
 1. **One installation per academy.** Own folder, `.env`, database, domain. No multi-tenant code.
 2. **Modular monolith.** One Next.js app. Each business area is a folder in `src/modules` with its own actions, queries and rules. Modules call each other through exported functions, never by reaching into each other's tables directly from pages.
 3. **Server first.** Server Components for pages, Server Actions for forms, Route Handlers only for webhooks, polling, the mobile API, file downloads and MCP.
-4. **Plain business rules in plain functions**, separate from database calls, so Vitest can test them without a database (fee schedules, attendance %, certificate eligibility, QR states, stock levels).
+4. **Plain business rules in plain functions**, separate from database calls, so Vitest can test them without a database (fee schedules, attendance %, certificate eligibility, stock levels).
 5. **Generic, not one academy.** Names, branding, courses, fees, rules and messages live in Settings and tables. Demo data is dummy data.
-6. **Every staff action has a name on it.** Shared logins are what QR login exists to stop.
+6. **Every staff action has a name on it.** Named staff accounts are what shared logins are replaced by.
 7. **Simple English everywhere** in the UI and docs, as in the E-Commerce project.
 
 ---
@@ -72,22 +70,18 @@ New compared with the E-Commerce project: `@zxing/browser` (camera scanning), `r
 src/
 ├── app/
 │   ├── (site)/                 public website (catalogue, course pages, checkout, enquiry, gallery, contact, policies)
-│   ├── e/[slug]/               enquiry poster landing
 │   ├── verify/                 certificate and receipt verification
-│   ├── q/[code]/               QR landing route (see QR-LOGIN.md)
 │   ├── login/                  student sign-in
 │   ├── portal/                 student portal (PWA)
-│   ├── kiosk/                  kiosk screens
 │   ├── admin/
 │   │   ├── (auth)/             staff sign-in, forgot password
 │   │   └── (panel)/            dashboard, enquiries, admissions, students, courses, batches, timetable,
 │   │                           attendance, fees, certificates, learning, parlour, inventory, purchases, expenses,
-│   │                           reports, instagram, whatsapp, settings, team
+│   │                           reports, settings, team
 │   ├── api/
-│   │   ├── qr/                 QR sign-in status and hand-over
 │   │   ├── app/                mobile app API (bearer tokens)
 │   │   ├── video/              signed playback URLs, progress beacons
-│   │   └── webhooks/           razorpay, meta/{instagram,facebook,whatsapp,leadgen}, video
+│   │   └── webhooks/           razorpay, video
 │   ├── uploads/                public file route (as the E-Commerce project)
 │   ├── files/                  private file route (permission checked)
 │   ├── mcp/                    AI assistant
@@ -97,8 +91,7 @@ src/
 ├── components/
 │   ├── ui.tsx                  shared component set (copied)
 │   ├── admin/                  admin shell, tables, filters, board view
-│   ├── portal/                 student portal shell
-│   └── qr/                     QR display and scanner
+│   └── portal/                 student portal shell
 ├── lib/                        db, auth, storage, mail, crypto, rate-limit, search, money, dates, i18n
 ├── worker/                     BullMQ worker, schedules and tasks
 └── proxy.ts                    request proxy (Next.js 16 replacement for middleware), as the E-Commerce project
@@ -109,17 +102,16 @@ src/
 | Module | Owns |
 |---|---|
 | `auth` | Staff and student sign-in, OTP, sessions, devices (on top of `lib/auth`) |
-| `qr` | Every QR flow ([QR-LOGIN.md](QR-LOGIN.md)) |
 | `team` | Staff, roles, permissions |
 | `settings` | Key-value settings, feature switches, branding |
 | `branches` | Branches, classrooms, holidays |
 | `courses` | Categories, courses, syllabus, fee templates, certificate rules |
 | `trainers` | Trainer profiles, skills, pay rules, payouts |
 | `batches` | Batches, timetable, class sessions, rescheduling |
-| `crm` | Leads, sources, pipeline, follow-ups, call logs, assignment, posters |
+| `crm` | Leads, sources, pipeline, follow-ups, call logs, assignment |
 | `admissions` | Admission form, documents, consent, conversion from leads |
 | `students` | Profiles, enrolments, status, transfers, timeline, ID cards |
-| `attendance` | Marks, leave, staff check-in, percentages, alerts |
+| `attendance` | Marks, leave, percentages, alerts |
 | `fees` | Fee plans, instalments, discounts, payments, receipts, refunds, late fees |
 | `payments` | Razorpay (copied), payment links, webhook |
 | `assessments` | Marks, grades, work photos |
@@ -129,8 +121,7 @@ src/
 | `quizzes`, `assignments` | Quizzes and practical assignments |
 | `storefront` | Public site, catalogue, online checkout |
 | `coupons` | Coupons (copied, adapted to courses) |
-| `social` | Instagram and Facebook (copied) |
-| `whatsapp` | Broadcasts (copied) + new two-way inbox |
+| `whatsapp` | Outgoing template messages: phone codes, reminders, receipts, alerts. No inbox, nothing comes in. |
 | `inventory` | Items, kits, stock, movements, counts, issue |
 | `purchases` | Suppliers, purchase orders, receiving, bills, supplier payments |
 | `parlour` | Services menu, stations, appointments, free-slot finder, online booking, POS bills, bridal bookings, student clinic ([06-parlour-salon.md](modules/06-parlour-salon.md)) |
@@ -155,7 +146,7 @@ Copy the file, then rename `Admin` → `Staff` and `Customer` → `Student` wher
 | `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.mts`, `playwright.config.ts`, `prisma.config.ts` | Copy | None, or names only |
 | `src/lib/db.ts`, `db-config.ts` | Copy | — |
 | `src/lib/auth/tokens.ts` | Copy | — |
-| `src/lib/auth/session.ts` | Adapt | Kinds `STAFF` / `STUDENT`; `method`, `trusted`, `kioskId`, `lastSeenAt`; cookies `bd_staff`, `bd_student` |
+| `src/lib/auth/session.ts` | Adapt | Kinds `STAFF` / `STUDENT` / `CLIENT`; `method`, `lastSeenAt`; cookies `bd_staff`, `bd_student` |
 | `src/lib/crypto.ts`, `rate-limit.ts`, `search.ts`, `storage.ts`, `mail.ts` | Copy | — |
 | `src/components/ui.tsx`, `form-status.tsx`, `delete-button.tsx`, `image-input.tsx`, `brand-style.tsx`, `wordmark.tsx` | Copy | — |
 | `src/app/admin/(panel)/admin-shell.tsx`, `nav.ts`, layout | Adapt | New navigation |
@@ -165,17 +156,16 @@ Copy the file, then rename `Admin` → `Staff` and `Customer` → `Student` wher
 | `src/modules/coupons` | Adapt | Apply to courses, not products |
 | `src/modules/invoices` | Adapt | Becomes fee receipts and tax invoices |
 | `src/modules/notifications` | Adapt | New templates; WhatsApp as a channel |
-| `src/modules/social` | Copy | Hook new conversations into `crm` |
-| `src/modules/whatsapp` | Copy + extend | Add two-way inbox and lead creation |
+| `src/modules/whatsapp` | Copy, sending only | Templates only; no inbox, no webhook |
 | `src/modules/newsletter` | Optional | Leads and students replace most of it |
 | `src/modules/mobile` | Adapt | Staff app endpoints for the academy |
 | `src/modules/ai` | Adapt | Academy tools |
 | `src/modules/insights` | Rewrite | Academy numbers |
 | `src/worker/*` | Adapt | New schedules |
-| `OtpCode`, `ApiToken`, `MobilePairingCode`, `DeviceToken`, `AdminNotification`, `Setting`, `Role`, social and WhatsApp tables | Copy into the schema | Rename relations to `Staff` |
+| `OtpCode`, `ApiToken`, `MobilePairingCode`, `DeviceToken`, `AdminNotification`, `Setting`, `Role` | Copy into the schema | Rename relations to `Staff` |
 | `ecosystem.config.cjs`, `docs/DEPLOYMENT.md`, `.github/workflows/test.yml` | Adapt | `ACADEMY` instead of `SHOP` |
 
-Not used: cart, checkout for physical goods, shipping and courier, orders, quotes, product catalog (replaced by courses and inventory), proof approval.
+Not used: cart, checkout for physical goods, shipping and courier, orders, quotes, product catalog (replaced by courses and inventory), proof approval, the Instagram / Facebook `social` module and the WhatsApp inbox.
 
 ---
 
@@ -185,18 +175,16 @@ Not used: cart, checkout for physical goods, shipping and courier, orders, quote
 
 | Kind | Table | Where | Main sign-in | Fallback |
 |---|---|---|---|---|
-| **Staff** (Owner, managers, counsellors, desk, accountants, trainers, store keepers) | `Staff` | `/admin`, staff app | QR (with number match) | Email + password; phone OTP if switched on |
-| **Student** (offline, online and hybrid) | `Student` | `/portal`, kiosk | QR, welcome QR | Phone OTP; ID card + PIN on kiosks |
-| **Client** (parlour customers) | `Client` | `/portal` (client menus), `/book` | Phone OTP | QR from a signed-in phone |
+| **Staff** (Owner, managers, counsellors, desk, accountants, trainers, store keepers) | `Staff` | `/admin`, staff app | Email + password | Phone OTP if switched on; the staff app is paired from the dashboard |
+| **Student** (offline, online and hybrid) | `Student` | `/portal` | Phone OTP | Password |
+| **Client** (parlour customers) | `Client` | `/portal` (client menus), `/book` | Phone OTP | — |
 
 - A **trainer** is a `Staff` member with a `Trainer` profile linked (pay rules, skills, timetable). They use the admin panel with the Trainer role, which only shows their own classes.
 - A **lead** is not a user. When a lead is admitted or buys online, a `Student` is created and linked back to the lead.
 - **Online buyers** become students at checkout (phone OTP confirms the number). Same table, `type = ONLINE`.
 - **Guardians** are stored on the student and get WhatsApp alerts. They don't sign in (decided).
 - A person who is both a student and a parlour client has two records linked by phone number. The portal signs them in as whichever they choose and offers a switch.
-- **Not separate logins:** the staff mobile app (same staff account, paired by QR), kiosks (a registered device; students still sign in as themselves) and the AI assistant (the Owner's staff login).
-
-Full sign-in details: [QR-LOGIN.md](QR-LOGIN.md).
+- **Not separate logins:** the staff mobile app (same staff account, paired from the dashboard) and the AI assistant (the Owner's staff login).
 
 Page protection follows the E-Commerce project: `currentStaff()` / `currentStudent()` cached per request; `requirePermission("fees.edit")` calls `forbidden()` when the role lacks it; `unauthorized()` sends the person to sign in.
 
@@ -226,8 +214,6 @@ Same model as the E-Commerce project: `Role.isOwner` passes every check; other r
 | `clients` | `clients.export` |
 | `expenses` | |
 | `reports` | |
-| `instagram` | |
-| `whatsapp` | `whatsapp.broadcast` |
 | `settings` | |
 | `team` | |
 | `ai` | |
@@ -255,7 +241,7 @@ Same model as the E-Commerce project: `Role.isOwner` passes every check; other r
 ## 7. Branches
 
 - Every academy has at least one branch (seeded).
-- Belongs to a branch: batches, classrooms, kiosks, stock, receipt series, expenses, staff (many-to-many), leads (optional, the branch they asked about).
+- Belongs to a branch: batches, classrooms, stock, receipt series, expenses, staff (many-to-many), leads (optional, the branch they asked about).
 - Courses are shared across branches; a course can be switched off for a branch.
 - Reports filter by branch or show all.
 - One branch: the branch picker is hidden everywhere.
@@ -299,10 +285,10 @@ Channels: **WhatsApp** (Cloud API templates), **email** (SMTP), **push** (FCM to
 
 | Event | Student / guardian | Staff |
 |---|---|---|
-| New enquiry | Auto-reply (WhatsApp / Instagram) | Push + bell to assigned counsellor |
+| New enquiry | — | Push + bell to assigned counsellor |
 | Follow-up due / overdue | — | Push + bell, morning list |
-| Visit / demo booked | WhatsApp reminder the day before | Bell |
-| Admission done | WhatsApp welcome + welcome QR link, email | Bell to Owner |
+| Visit / demo booked | — | Bell, on the morning list |
+| Admission done | WhatsApp welcome, email | Bell to Owner |
 | Fee due in 3 days / today / overdue | WhatsApp, email | Daily list to Accountant |
 | Payment received | WhatsApp + receipt PDF | Bell |
 | Class tomorrow / class rescheduled / cancelled | WhatsApp | Trainer push |
@@ -312,14 +298,13 @@ Channels: **WhatsApp** (Cloud API templates), **email** (SMTP), **push** (FCM to
 | Certificate ready | WhatsApp + PDF, email | — |
 | Online purchase | WhatsApp, email with invoice | Bell |
 | Low stock / expiry soon | — | Store keeper push, daily |
-| QR "This wasn't me" | — | Owner push |
 | Appointment booked / day before / 2 hours before | Client: WhatsApp with confirm / reschedule | Stylist push |
 | Bill closed | Client: WhatsApp invoice, feedback request 2 hours later | — |
 | Low rating (1–3) | — | Manager push |
 | Rebook due, birthday, win-back, package expiring | Client: WhatsApp offer | — |
 | Daily summary | — | Owner WhatsApp at 9 pm |
 
-WhatsApp templates (utility category) are listed in Settings with their Meta approval status, as in the E-Commerce project's template sync.
+WhatsApp messages are approved templates (utility category). Their names are typed in Settings; they are created and approved in WhatsApp Manager.
 
 ---
 
@@ -329,7 +314,7 @@ WhatsApp templates (utility category) are listed in Settings with their Meta app
 
 | Job | When |
 |---|---|
-| Expire QR requests, welcome codes, OTPs, pairing codes | every 15 min (delete after 1 day) |
+| Expire OTPs and pairing codes | every 15 min (delete after 1 day) |
 | Close open attendance registers and mark absentees | every 10 min |
 | Class reminders for tomorrow | daily 6 pm |
 | Absent alerts | after each register closes |
@@ -345,8 +330,6 @@ WhatsApp templates (utility category) are listed in Settings with their Meta app
 | Rebooking, birthday, anniversary, win-back and package expiry messages | daily 11 am |
 | Package, membership, wallet, voucher and points expiry | daily 1 am |
 | Founder daily summary | daily 9 pm |
-| Instagram / Facebook post sync, Meta token refresh | hourly / daily (copied) |
-| WhatsApp campaign tick, template and spend sync | every minute / daily (copied) |
 | Video processing status poll (if webhook missed) | every 5 min while any video is processing |
 | Emails, WhatsApp messages, push, PDFs, CSV imports | queued |
 
@@ -357,14 +340,12 @@ WhatsApp templates (utility category) are listed in Settings with their Meta app
 | Service | Used for | Interface |
 |---|---|---|
 | **Razorpay** | Online course checkout, fee payment links, webhook | `modules/payments/razorpay.ts` (copied) |
-| **WhatsApp Cloud API** | OTP (authentication template), reminders, receipts, certificates, broadcasts, two-way inbox | `modules/whatsapp` |
-| **Instagram / Facebook (Meta Graph)** | DM and comment enquiries, automations; Facebook lead ads | `modules/social` + new `leadgen` webhook |
+| **WhatsApp Cloud API** | Outgoing templates: OTP (authentication template), reminders, receipts, certificates | `modules/whatsapp` |
 | **SMS (MSG91)** | OTP fallback | `OtpSender` interface: `whatsapp`, `msg91`, `console` |
 | **Bunny Stream** | Recorded lessons (HLS, signed URLs, webhook on encode) | `VideoProvider` interface: `bunny`, `local` |
 | **SMTP** | Emails | `lib/mail.ts` |
 | **FCM** | Staff app push | copied |
 | **Zoom / Google Meet** | Live class links (stored links only, no API in v1) | — |
-| **IP → city** (optional) | Place shown on the QR approve screen | `GEOIP_DB_PATH` to a local MaxMind GeoLite2 file; blank = no city shown |
 
 Every external call goes through a small interface with a `demo` / `console` driver so the demo seed works without real accounts, as the E-Commerce project does with `demo-token`.
 
@@ -376,18 +357,18 @@ Settings are rows in the `settings` key-value table (copied). Groups in Admin �
 
 - **General:** academy name, tagline, logo, colours, contact numbers, WhatsApp, email, address and map, GSTIN, social links, second language
 - **Branches and classrooms**
-- **Sign-in & QR** and **Attendance** ([QR-LOGIN.md § Settings](QR-LOGIN.md#15-settings))
+- **Sign-in** and **Attendance**
 - **Admissions:** form fields on/off and required, documents list, consent text, admission number format
 - **Fees:** payment modes, receipt formats, late fee rule, reminder schedule, discount reasons
 - **Certificates:** templates, number format
 - **Online learning:** device limit, default access days, watermark, video provider
-- **Enquiries:** sources, stages, lost reasons, auto-assign rule, auto-reply text
+- **Enquiries:** sources, stages, lost reasons, auto-assign rule, form text, morning list
 - **Inventory:** units, item categories, expiry warning days
 - **Parlour:** booking rules, deposits, cancellation window, reminders, invoice format, thermal printer, loyalty, rebooking and win-back offers
 - **Notifications:** event × channel grid
-- **Mobile app**, **Kiosks**, **AI assistant**
+- **Mobile app**, **AI assistant**
 
-**Feature switches** (hide whole areas): Academy (courses, admissions, attendance, fees), Online learning, Parlour, Inventory, Instagram & Facebook, WhatsApp, AI assistant, Multiple branches, Second language, Kiosks, Assessments.
+**Feature switches** (hide whole areas): Academy (courses, admissions, attendance, fees), Online learning, Parlour, Inventory, WhatsApp, AI assistant, Multiple branches, Second language, Assessments.
 
 ---
 
@@ -395,7 +376,7 @@ Settings are rows in the `settings` key-value table (copied). Groups in Admin �
 
 `AuditLog` table: who (staff or student), what action, which record, before/after values for changed fields, IP, time.
 
-Always logged: fee plan changes, discounts, payments, voids, refunds, attendance changes after closing, certificate issue and revoke, stock adjustments, student status changes, role and permission changes, staff activation, settings changes, every QR and sign-in security event, data exports.
+Always logged: fee plan changes, discounts, payments, voids, refunds, attendance changes after closing, certificate issue and revoke, stock adjustments, student status changes, role and permission changes, staff activation, settings changes, every sign-in security event, data exports.
 
 Shown in Team → Audit log with filters, and on each record's timeline.
 
@@ -431,12 +412,6 @@ MSG91_AUTH_KEY=
 MSG91_TEMPLATE_ID=
 MSG91_SENDER_ID=
 
-# QR
-# Show the /q/... link under each QR (development only)
-QR_DEV_SHOW_LINK=
-# Optional MaxMind GeoLite2-City.mmdb for the city on the approve screen
-GEOIP_DB_PATH=
-
 # Razorpay
 RAZORPAY_KEY_ID=
 RAZORPAY_KEY_SECRET=
@@ -450,25 +425,15 @@ BUNNY_STREAM_CDN_HOST=
 BUNNY_STREAM_TOKEN_KEY=
 BUNNY_WEBHOOK_SECRET=
 
-# Instagram / Facebook (copied from the E-Commerce project)
-INSTAGRAM_ACCOUNT_ID=
-INSTAGRAM_ACCESS_TOKEN=
-INSTAGRAM_APP_SECRET=
-META_WEBHOOK_VERIFY_TOKEN=
-FACEBOOK_PAGE_ID=
-FACEBOOK_PAGE_ACCESS_TOKEN=
-FACEBOOK_APP_SECRET=
-
-# WhatsApp Cloud API (copied from the E-Commerce project)
-WHATSAPP_WABA_ID=
+# WhatsApp Cloud API, outgoing templates only (copied from the E-Commerce project)
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_ACCESS_TOKEN=
-WHATSAPP_APP_SECRET=
+WHATSAPP_OTP_TEMPLATE=otp
 
 # Push notifications (Firebase service account JSON path)
 FCM_CREDENTIALS_PATH=
 
-# Staff app deep-link scheme for QR pairing: <scheme>://pair?code=...
+# Staff app deep-link scheme for pairing: <scheme>://pair?code=...
 ACADEMY_APP_SCHEME=beautydesk
 
 # AI assistant: extra allowed OAuth redirect origins, comma separated
@@ -484,7 +449,7 @@ AI_ASSISTANT_REDIRECT_ORIGINS=
 Same as the E-Commerce project ([../E-Commerce/docs/DEPLOYMENT.md](../../E-Commerce/docs/DEPLOYMENT.md)):
 - Ubuntu 24.04 VPS, Node 22, PostgreSQL 17, Redis, nginx, Let's Encrypt
 - PM2 with `ecosystem.config.cjs`: `<academy>-web` and `<academy>-worker`
-- HTTPS is **required**: phone cameras and the in-browser scanner need it, and session cookies are `Secure`
+- HTTPS is **required**: session cookies are `Secure`
 - nginx: `client_max_body_size 50m` for assignment videos and documents
 - Daily `pg_dump` and a copy of `storage/private`
 - Vercel only for a public demo (no worker, files lost on deploy)

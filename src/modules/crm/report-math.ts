@@ -92,7 +92,7 @@ export function funnel(stages: FunnelStage[], steps: number[]): { id: number; na
 export type BreakdownRow = { key: string; label: string; leads: number; won: number; lost: number; rate: number };
 
 /**
- * Leads grouped by one key (source, counsellor, course, poster…) with won, lost and conversion
+ * Leads grouped by one key (source, counsellor, course…) with won, lost and conversion
  * rate, biggest first. A lead with several keys (several courses) counts once under each.
  */
 export function breakdown<T>(items: T[], keysOf: (item: T) => { key: string; label: string }[], outcome: (item: T) => "won" | "lost" | "open"): BreakdownRow[] {

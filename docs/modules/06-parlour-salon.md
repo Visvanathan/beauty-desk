@@ -1,10 +1,10 @@
 # 6. Parlour (salon)
 
-Many beauty academies also run a parlour. This area runs the parlour side: services, clients, appointments, billing, packages and memberships, stylist commissions, bridal bookings and client marketing. It shares staff, branches, stock, payments, WhatsApp, QR and the founder dashboard with the academy.
+Many beauty academies also run a parlour. This area runs the parlour side: services, clients, appointments, billing, packages and memberships, stylist commissions, bridal bookings and client marketing. It shares staff, branches, stock, payments, WhatsApp messages and the founder dashboard with the academy.
 
 It is a **feature switch**: an academy without a parlour hides it, and a parlour without an academy can switch off the academy areas and use BeautyDesk as parlour software only.
 
-Modules: `parlour` (services, appointments, billing), `clients`, `packages`, `commissions`, plus shared `inventory`, `payments`, `crm`, `whatsapp`, `qr`.
+Modules: `parlour` (services, appointments, billing), `clients`, `packages`, `commissions`, plus shared `inventory`, `payments`, `crm`, `whatsapp`.
 
 **Contents**
 1. [How it connects to the academy](#1-how-it-connects-to-the-academy)
@@ -16,11 +16,10 @@ Modules: `parlour` (services, appointments, billing), `clients`, `packages`, `co
 7. [Stylists and commissions](#7-stylists-and-commissions)
 8. [Bridal and event bookings](#8-bridal-and-event-bookings)
 9. [Student clinic](#9-student-clinic)
-10. [QR in the parlour](#10-qr-in-the-parlour)
-11. [Client marketing and feedback](#11-client-marketing-and-feedback)
-12. [Reports](#12-reports)
-13. [Admin screens](#13-admin-screens)
-14. [Business rules to unit test](#14-business-rules-to-unit-test)
+10. [Client marketing and feedback](#10-client-marketing-and-feedback)
+11. [Reports](#11-reports)
+12. [Admin screens](#12-admin-screens)
+13. [Business rules to unit test](#13-business-rules-to-unit-test)
 
 ---
 
@@ -33,8 +32,6 @@ Modules: `parlour` (services, appointments, billing), `clients`, `packages`, `co
 | **Inventory** | Products sold at the parlour and consumables used in services come from the same stock ([04](04-inventory-operations.md)). Each service can use up stock automatically. |
 | **Payments** | Razorpay, UPI, cash and card, the same cash book and day close ([01 § Fees](01-academy-management.md#8-fees)) |
 | **CRM** | Parlour enquiries (especially bridal) are leads with type **Parlour**, in their own pipeline ([03](03-enquiries-crm.md)) |
-| **WhatsApp and Instagram** | Same inbox. The auto-reply menu offers "Book an appointment" next to "Courses". |
-| **QR** | Client check-in, UPI pay QR on bills, feedback QR ([section 10](#10-qr-in-the-parlour)) |
 | **Students** | Students can practise on real clients in a **student clinic** ([section 9](#9-student-clinic)). Alumni can be hired as stylists. |
 | **Founder dashboard** | Parlour revenue is its own stream next to course fees and online sales ([05](05-founder-dashboard.md)) |
 
@@ -71,7 +68,7 @@ A **client** and a **student** are separate records. When they share a phone num
 - **Before / after photos** per visit, private, used for marketing only with the client's consent
 - **History:** visits, services, stylists, products bought, amount spent, packages, wallet, feedback, no-shows
 - **Numbers:** first visit, last visit, visits, lifetime spend, average bill, days since last visit
-- **Client portal** (the third login, after staff and students; same PWA as students with client menus, signed in by phone OTP or QR): book, upcoming appointments, packages and wallet balance, bills, loyalty points
+- **Client portal** (the third login, after staff and students; same PWA as students with client menus, signed in by phone OTP): book, upcoming appointments, packages and wallet balance, bills, loyalty points
 
 ---
 
@@ -88,8 +85,6 @@ A **client** and a **student** are separate records. When they share a phone num
 |---|---|
 | **Desk / phone** | Receptionist books from the calendar: client (search or quick add), services, stylist (or "any"), time. The first free slot is suggested. |
 | **Online booking page** | `/book`: choose services, stylist or any, date and time from free slots, phone OTP, optional deposit by Razorpay |
-| **WhatsApp** | The auto-reply menu offers "Book an appointment" with a link to `/book`, prefilled with the phone number |
-| **Instagram** | "Book" button in the chat menu (copied social module) |
 | **Walk-in queue** | Walk-ins join a queue with an estimated wait; the screen at reception shows the queue |
 
 ### Rules and reminders
@@ -110,7 +105,7 @@ A fast bill screen, built for a tablet or the reception computer:
 3. Change stylist per line (decides commission)
 4. Discounts: per line or on the bill, % or amount, reason, role limit (as fees); coupon; membership discount applied automatically
 5. Redeem: package sessions, wallet balance, gift voucher, loyalty points
-6. **Pay:** cash, UPI (dynamic UPI QR with the amount on the customer screen), card, Razorpay link, wallet, or split across several; tip (to a stylist)
+6. **Pay:** cash, UPI (a `upi://pay` link with the exact amount and bill number; the desk confirms when it arrives), card, Razorpay link, wallet, or split across several; tip (to a stylist)
 7. **GST invoice** (series per branch), on WhatsApp and printed on a thermal printer (80 mm layout) or A4
 8. Closing the bill: stock out for products and service consumables, commissions recorded, points earned, appointment marked done, feedback request scheduled
 
@@ -127,7 +122,7 @@ A fast bill screen, built for a tablet or the reception computer:
 | **Package** | A prepaid set of services, for example "6 facials for ₹9,000" or "Bridal package: trial + engagement + wedding" | Validity days; which services count; transferable or not; sessions left shown on every visit |
 | **Membership** | A paid plan, for example ₹2,000 a year for 15% off all services | Discount % by category; validity; auto-renew reminder |
 | **Wallet (prepaid)** | Client pays ₹10,000 and gets ₹11,000 to spend | Bonus rules; validity; balance on every bill |
-| **Gift voucher** | Fixed amount or a service, with a code and QR | Validity; one use or until the balance is used up; can be sold online |
+| **Gift voucher** | Fixed amount or a service, with a code | Validity; one use or until the balance is used up; can be sold online |
 | **Loyalty points** | Points for every ₹100 spent | Earn and burn rates; expiry; not on discounted lines (setting) |
 
 Unused package sessions and wallet balances are money owed to clients. The dashboard shows this as **package and wallet liability**.
@@ -149,7 +144,7 @@ Unused package sessions and wallet balances are money owed to clients. The dashb
 
 High-value bookings that need a quote, an advance and several dates.
 
-1. **Enquiry** (Instagram, WhatsApp, website) → lead of type Parlour in the **Bridal pipeline**: New → Quote sent → Trial booked → Advance paid → Confirmed → Done, or Lost
+1. **Enquiry** (website bridal form, phone, walk-in) → lead of type Parlour in the **Bridal pipeline**: New → Quote sent → Trial booked → Advance paid → Confirmed → Done, or Lost
 2. **Quote:** events (engagement, mehendi, wedding, reception), people (bride, family members), services per person, artist, place (at the parlour or on location with a travel charge), date and time. Quote PDF on WhatsApp.
 3. **Trial session** booked as an appointment
 4. **Advance** by Razorpay link; balance due date
@@ -174,35 +169,18 @@ This links the academy and the parlour.
 
 ---
 
-## 10. QR in the parlour
-
-Built on the shared QR system ([QR-LOGIN.md](../QR-LOGIN.md)):
-
-| QR | Where | Does |
-|---|---|---|
-| **Client check-in** | Reception kiosk shows a QR; or the client shows the QR from their booking message | Marks the appointment checked in and alerts the stylist |
-| **UPI pay QR** | Customer screen or the printed bill | `upi://pay` QR with the exact amount and bill number; the desk confirms when it arrives |
-| **Feedback QR** | Mirror stickers, the bill | Opens the feedback page for that visit or branch |
-| **Loyalty card / client QR** | Client portal, WhatsApp | The desk scans it to open the client, their packages, wallet and points |
-| **Gift voucher QR** | Voucher PDF | The desk scans it to redeem |
-| **Booking poster QR** | Shop window, flyers | Opens `/book`, with the source tagged for marketing reports |
-| **Staff check-in** | Same as the academy | Stylist attendance and shift lateness |
-
----
-
-## 11. Client marketing and feedback
+## 10. Client marketing and feedback
 
 - **Rebooking reminders:** WhatsApp when a service's "rebook after" days have passed ("Time for your colour retouch? Book here")
 - **Birthday and anniversary offers:** automatic message with a voucher code
 - **Win-back:** clients not seen for 60 / 90 days get a "We miss you" offer (days and offer set in Settings)
 - **Package expiry and low balance** reminders
 - **Feedback:** WhatsApp after the bill: rate 1–5 and a comment. 4 or 5 stars → link to the Google review page. 1 to 3 → alert to the manager to call back.
-- **Broadcasts** to client segments (copied module): last visit, spend, service category, membership, tags
 - Consent and STOP handling as for leads and students
 
 ---
 
-## 12. Reports
+## 11. Reports
 
 - Parlour revenue by day, branch, category, service, stylist; services vs products vs packages
 - **Stylist performance:** services, revenue, average bill, rebooking rate, product sales, rating, commission
@@ -216,7 +194,7 @@ Built on the shared QR system ([QR-LOGIN.md](../QR-LOGIN.md)):
 
 ---
 
-## 13. Admin screens
+## 12. Admin screens
 
 | Menu | Screens |
 |---|---|
@@ -235,7 +213,7 @@ Public: `/book` (online booking), `/book/[appointmentId]` (manage booking), `/fe
 
 ---
 
-## 14. Business rules to unit test
+## 13. Business rules to unit test
 
 - Free slot finder: shifts, breaks, leave, processing time, station type, several services in a row
 - Price by stylist level and by length; combo prices

@@ -11,6 +11,8 @@
   --font-head: var(--font-mukta), ui-sans-serif, system-ui, sans-serif;
   --font-store: var(--font-mukta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* public site display headings */
+  --font-serif: var(--font-cormorant), Georgia, serif;
 
   /* Stone, exactly as Filament Color::Stone */
   --color-gray-50: #fafaf9;
@@ -32,6 +34,12 @@
   }
   [x-cloak] {
     display: none !important;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
   }
 }
 
@@ -69,7 +77,7 @@
 .logo-lg {
   gap: 14px;
 }
-.logo-lg .logo-lg .logo-text b {
+.logo-lg .logo-text b {
   font-size: 36px;
 }
 .logo-lg .logo-text small {

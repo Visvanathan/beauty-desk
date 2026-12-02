@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { runCrmSchedule } from "@/modules/crm/automations";
+import { runCrmSchedule } from "@/modules/crm/schedule";
 
 /**
- * The enquiry schedule: visit reminders, the counsellors' morning list and old-code clean-up.
+ * The enquiry schedule: the counsellors' morning list and old-code clean-up.
  * Call it every 15 minutes with the CRON_SECRET from .env (README → Schedule):
  *   curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-site/api/cron/crm
  * The background worker (BullMQ) replaces this in a later phase; until then any cron works.

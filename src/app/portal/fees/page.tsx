@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeftIcon } from "@heroicons/react/24/outline";
+import { CheckCircleIcon, DocumentTextIcon } from "@heroicons/react/24/outline";
 import { db } from "@/lib/db";
 import { formatDay, isoDate, zonedIsoDate } from "@/lib/dates";
 import { readSession } from "@/lib/auth/session";
 import { formatINR, toNumber } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
 import { isBlockedStatus } from "@/modules/students/rules";
+import { studentLogout } from "@/modules/students/login-actions";
 import { studentFees } from "@/modules/fees/service";
 import { receiptCode } from "@/modules/fees/codes";
 import { instalmentBalance, PAYMENT_MODES, type PaymentModeKey } from "@/modules/fees/rules";
 import { razorpayConfigured } from "@/modules/payments/razorpay";
-import { BrandStyle } from "@/components/brand-style";
-import { Wordmark } from "@/components/wordmark";
+import { PORTAL_NAV, PortalShell } from "../portal-shell";
 import { PayButton } from "./pay-button";
 
 export const metadata: Metadata = { title: "My fees", robots: { index: false, follow: false } };
@@ -29,89 +29,105 @@ export default async function PortalFeesPage({ searchParams }: PageProps<"/porta
   const { plans, payments, summary, credit, today } = await studentFees(student.id, tz);
   const online = razorpayConfigured();
   const notice = (await searchParams).payment;
+  const receipts = payments.filter((x) => x.receipt && !x.voidedAt);
+  const paidPct = summary.total > 0 ? Math.round((summary.paid / summary.total) * 100) : 0;
 
   return (
-    <main className="min-h-screen bg-surface text-ink">
-      <BrandStyle settings={settings} />
-      <header className="border-b border-line bg-card">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-5">
-          <Link href="/portal"><Wordmark name={settings.academy_name} logo={settings.logo} caption="Student portal" /></Link>
-          <Link href="/portal" className="inline-flex items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><ArrowLeftIcon className="h-4 w-4" /> Home</Link>
-        </div>
-      </header>
-      <section className="mx-auto max-w-4xl px-5 py-10">
-        <p className="text-[10px] font-bold tracking-[.2em] text-primary">YOUR FEES</p>
-        <h1 className="mt-3 font-[family-name:var(--font-cormorant)] text-5xl text-secondary">Fees</h1>
-        {notice === "failed" && <p className="mt-6 border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800">The payment didn&apos;t go through. Nothing was charged; you can try again.</p>}
-        {notice === "processing" && <p className="mt-6 border border-line bg-accent px-5 py-4 text-sm text-secondary">Payment received by Razorpay. Your receipt will appear here in a minute.</p>}
+    <PortalShell settings={settings} caption="Student portal" logout={studentLogout} nav={PORTAL_NAV} active="/portal/fees">
+      <h1 className="font-serif text-5xl font-semibold text-secondary">Fees & receipts</h1>
+      <p className="mt-2 text-[15px] text-muted">Your instalments, what&apos;s due and every payment you&apos;ve made.</p>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
-          {[
-            ["Total", formatINR(summary.total)],
-            ["Paid", formatINR(summary.paid)],
-            ["Balance", formatINR(summary.balance)],
-          ].map(([k, v]) => (
-            <div key={k} className="border border-line bg-card p-5">
-              <p className="text-xs text-muted">{k}</p>
-              <p className="mt-1 text-2xl font-semibold text-secondary">{v}</p>
+      {notice === "failed" && <p className="mt-6 rounded-2xl border border-danger/20 bg-danger-50 px-5 py-4 text-sm text-danger">The payment didn&apos;t go through and nothing was charged. Please try again.</p>}
+      {notice === "processing" && <p className="mt-6 rounded-2xl border border-line bg-accent px-5 py-4 text-sm text-secondary">Payment received. Your receipt will appear here within a minute.</p>}
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1.2fr_.8fr]">
+        <div className="rounded-3xl border border-line bg-card p-7">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-sm text-muted">Remaining balance</p>
+              <p className="mt-1 font-serif text-5xl font-semibold text-secondary">{formatINR(summary.balance)}</p>
             </div>
-          ))}
+            <p className="text-sm text-muted">{formatINR(summary.paid)} paid of {formatINR(summary.total)}</p>
+          </div>
+          <div className="mt-6 h-2.5 overflow-hidden rounded-full bg-accent">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${paidPct}%` }} />
+          </div>
+          <p className="mt-2 text-xs text-muted">{paidPct}% paid</p>
+          {credit > 0 && <p className="mt-4 text-sm text-muted">You have {formatINR(credit)} in credit. It will be used for your next instalment.</p>}
         </div>
-        {summary.dueNow > 0 && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border border-primary/30 bg-accent p-5">
-            <p className="text-sm text-secondary"><span className="font-semibold">{formatINR(summary.dueNow)}</span> is due now{summary.overdue > 0 ? ", some of it overdue" : ""}.</p>
-            {online ? <PayButton instalment="due" label={`Pay ${formatINR(summary.dueNow)} now`} primary /> : <p className="text-sm text-muted">Please pay at the academy desk.</p>}
+
+        {summary.dueNow > 0 ? (
+          <div className={`flex flex-col justify-between gap-5 rounded-3xl p-7 ${summary.overdue > 0 ? "bg-danger-50 ring-1 ring-danger/20" : "bg-secondary text-on-dark"}`}>
+            <div>
+              <p className={`text-sm ${summary.overdue > 0 ? "text-danger" : "text-on-dark-muted"}`}>{summary.overdue > 0 ? "Overdue now" : "Due now"}</p>
+              <p className={`mt-1 font-serif text-4xl font-semibold ${summary.overdue > 0 ? "text-danger" : "text-white"}`}>{formatINR(summary.dueNow)}</p>
+            </div>
+            {online ? <PayButton instalment="due" label={`Pay ${formatINR(summary.dueNow)}`} primary /> : <p className="text-sm opacity-80">Please pay at the academy front desk.</p>}
+          </div>
+        ) : (
+          <div className="flex items-center gap-4 rounded-3xl border border-line bg-card p-7">
+            <CheckCircleIcon className="size-10 shrink-0 text-success" />
+            <div>
+              <p className="font-semibold text-secondary">Nothing due right now</p>
+              <p className="text-sm text-muted">{summary.balance > 0 ? "Your next instalment is listed below." : "Your fees are fully paid."}</p>
+            </div>
           </div>
         )}
-        {credit > 0 && <p className="mt-4 text-sm text-muted">You have {formatINR(credit)} in credit. It is used for your next fees.</p>}
+      </div>
 
-        {plans.filter((p) => p.status !== "CLOSED").map((p) => (
-          <article key={p.id} className="mt-8 border border-line bg-card">
-            <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-4">
-              <h2 className="text-lg font-semibold text-secondary">{p.enrolment.course.name}</h2>
-              <p className="text-sm text-muted">{p.templateName} · {formatINR(p.total)}</p>
-            </header>
+      {plans.filter((p) => p.status !== "CLOSED").map((p) => (
+        <section key={p.id} className="mt-10">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold text-secondary">{p.enrolment.course.name}</h2>
+            <p className="text-sm text-muted">{p.templateName} · {formatINR(p.total)}</p>
+          </div>
+          <div className="mt-4 overflow-hidden rounded-3xl border border-line bg-card">
             {p.status === "PENDING_APPROVAL" ? (
-              <p className="px-5 py-4 text-sm text-muted">Your fee is being confirmed by the academy.</p>
+              <p className="px-6 py-5 text-sm text-muted">Your fee plan is being confirmed by the academy.</p>
             ) : (
               <ul className="divide-y divide-line">
                 {p.instalments.filter((i) => i.status !== "CANCELLED").map((i) => {
                   const balance = instalmentBalance({ amount: toNumber(i.amount), paidAmount: toNumber(i.paidAmount), lateFee: toNumber(i.lateFee), lateFeeWaived: i.lateFeeWaived });
                   const due = isoDate(i.dueDate);
                   const overdue = balance > 0 && due < today;
+                  const tag = balance <= 0 ? ["Paid", "bg-success-50 text-success"] : overdue ? ["Overdue", "bg-danger-50 text-danger"] : ["Upcoming", "bg-accent text-primary"];
                   return (
-                    <li key={i.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                    <li key={i.id} className="flex flex-wrap items-center gap-4 px-6 py-4">
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-secondary">{i.label}</p>
-                        <p className={overdue ? "text-sm font-semibold text-red-700" : "text-sm text-muted"}>
-                          {balance > 0 ? `${overdue ? "Was due" : "Due"} ${formatDay(due, { year: true })}` : "Paid"}
-                          {toNumber(i.lateFee) > 0 && !i.lateFeeWaived && ` · includes late fee ${formatINR(i.lateFee)}`}
+                        <p className="text-sm text-muted">
+                          {balance > 0 ? `${overdue ? "Was due" : "Due"} ${formatDay(due, { year: true })}` : `Due ${formatDay(due, { year: true })}`}
+                          {toNumber(i.lateFee) > 0 && !i.lateFeeWaived && ` · includes ${formatINR(i.lateFee)} late fee`}
                         </p>
                       </div>
-                      <p className="font-semibold text-secondary">{formatINR(balance > 0 ? balance : i.amount)}</p>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${tag[1]}`}>{tag[0]}</span>
+                      <p className="w-24 text-right font-semibold text-secondary">{formatINR(balance > 0 ? balance : i.amount)}</p>
                       {balance > 0 && online && <PayButton instalment={String(i.id)} label="Pay" />}
                     </li>
                   );
                 })}
               </ul>
             )}
-          </article>
-        ))}
+          </div>
+        </section>
+      ))}
 
-        <h2 className="mt-12 text-lg font-semibold text-secondary">Receipts</h2>
-        <ul className="mt-3 divide-y divide-line border border-line bg-card">
-          {payments.filter((x) => x.receipt && !x.voidedAt).map((x) => (
-            <li key={x.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
-              <span>
+      <section className="mt-10">
+        <h2 className="text-lg font-semibold text-secondary">Receipts</h2>
+        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
+          {receipts.map((x) => (
+            <li key={x.id} className="flex items-center gap-4 px-6 py-4 text-sm">
+              <DocumentTextIcon className="size-5 shrink-0 text-muted" />
+              <span className="flex-1">
                 <span className="font-medium text-secondary">{formatINR(x.amount)}</span>
                 <span className="text-muted"> · {formatDay(zonedIsoDate(x.receivedAt, tz), { year: true })} · {PAYMENT_MODES[x.mode as PaymentModeKey]}</span>
               </span>
-              <Link href={`/verify/receipt/${receiptCode(x.receipt!.nonce)}`} className="font-semibold text-primary">{x.receipt!.number}</Link>
+              <Link href={`/verify/receipt/${receiptCode(x.receipt!.nonce)}`} className="font-semibold text-primary hover:underline">{x.receipt!.number}</Link>
             </li>
           ))}
-          {!payments.some((x) => x.receipt && !x.voidedAt) && <li className="px-5 py-4 text-sm text-muted">No payments yet.</li>}
+          {receipts.length === 0 && <li className="px-6 py-5 text-sm text-muted">No payments yet. Receipts appear here after each payment.</li>}
         </ul>
       </section>
-    </main>
+    </PortalShell>
   );
 }

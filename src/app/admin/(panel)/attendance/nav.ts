@@ -6,7 +6,6 @@ const ATTENDANCE_NAV: ClusterItem[] = [
   { label: "Registers", href: "/admin/attendance", icon: "calendar", match: ["/admin/attendance/session"] },
   { label: "Leave requests", href: "/admin/attendance/leave", icon: "approve" },
   { label: "Low attendance", href: "/admin/attendance/low", icon: "chart" },
-  { label: "Staff check-ins", href: "/admin/attendance/staff", icon: "clock" },
 ];
 
 /** The Attendance sub-navigation, with the number of leave requests waiting. */

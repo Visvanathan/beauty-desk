@@ -25,15 +25,6 @@ const nextConfig: NextConfig = {
           ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }] : []),
         ],
       },
-      // QR landing pages: codes must not leak into search engines or other sites (docs/QR-LOGIN.md § 3)
-      {
-        source: "/q/:code*",
-        headers: [
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "Cache-Control", value: "no-store" },
-        ],
-      },
     ];
   },
   turbopack: {

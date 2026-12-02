@@ -9,7 +9,7 @@ This is where the **Direct Course (offline training)** model lives: students att
 | Student admissions | [5. Admissions](#5-admissions), [6. Students](#6-students) |
 | Course and batch management | [2. Courses](#2-courses), [4. Batches and timetable](#4-batches-and-timetable) |
 | Trainer allocation | [3. Trainers](#3-trainers), [4. Batches and timetable](#4-batches-and-timetable) (lead and assistant trainers per batch, per session changes, clash check) |
-| Attendance tracking | [7. Attendance](#7-attendance) (QR flows: [QR-LOGIN.md § Flow E](../QR-LOGIN.md#8-flow-e-class-attendance-by-qr)) |
+| Attendance tracking | [7. Attendance](#7-attendance) |
 | Practical training assessments | [10. Assessments](#10-assessments) |
 | Fee and instalment management | [8. Fees](#8-fees) |
 | Course completion certificates | [9. Certificates](#9-certificates) |
@@ -34,7 +34,7 @@ Modules: `branches`, `courses`, `trainers`, `batches`, `admissions`, `students`,
 
 ## 1. Branches and classrooms
 
-**Branch:** name, short code (used in numbers, for example `CHN`), address, map pin (latitude, longitude, used for the attendance location check), phone, WhatsApp, email, GSTIN (if different), working hours, active switch.
+**Branch:** name, short code (used in numbers, for example `CHN`), address, phone, WhatsApp, email, GSTIN (if different), working hours, active switch.
 
 **Classroom:** branch, name ("Studio 1", "Hair Lab"), seats, equipment notes, active switch. Used to avoid double booking.
 
@@ -80,7 +80,6 @@ A trainer is a staff member with a trainer profile.
 - **Pay rule:** monthly salary, per session, per hour, per batch, or a % of batch fees. More than one rule per course is allowed (for example ₹1,500 per session for Bridal, salary for everything else).
 - **Their view:** today's classes, timetable, their batches and students, attendance, assessments, assignments to grade, their own payout statements
 - **Payout report:** per month: sessions taken (from attendance registers actually run), rate, total, adjustments, approved by Owner or Manager → creates an expense entry with category "Trainer payout"
-- **Trainer attendance** from staff check-in ([QR-LOGIN.md](../QR-LOGIN.md#9-flow-f-staff-check-in))
 - **Performance:** classes taken vs scheduled, student attendance %, average assessment score, student feedback rating
 
 ---
@@ -138,7 +137,7 @@ A trainer is a staff member with a trainer profile.
 - Admission number (series per branch)
 - Student and enrolment created, lead marked **Admitted**
 - **Receipt** for the first payment
-- **Welcome QR** ([QR-LOGIN.md § Flow B](../QR-LOGIN.md#5-flow-b-welcome-qr-for-new-students)) on screen and on the printed **admission slip** (one A4 or A5 page: student, course, batch, timetable, fee plan with due dates, kit, welcome QR)
+- The printed **admission slip** (one A4 or A5 page: student, course, batch, timetable, fee plan with due dates, kit)
 - **ID card** PDF ready to print
 - WhatsApp welcome message with the portal link, timetable and first class reminder
 
@@ -163,9 +162,8 @@ Header: photo, name, admission number, phone (tap to call or WhatsApp), status, 
 | **Online** | Online course access, progress, quiz scores, assignments |
 | **Certificates** | Issued, eligible, missing rules |
 | **Documents** | Uploaded files, missing list, consent record |
-| **Messages** | WhatsApp and Instagram conversation (linked from CRM) |
 | **Timeline** | Everything in order: enquiry, admission, payments, attendance changes, notes, status changes, sign-ins |
-| **Devices** | Signed-in devices, ID card (reissue), welcome QR (reissue), reset PIN |
+| **Devices** | Signed-in devices, ID card (reissue) |
 
 ### Status
 `ACTIVE` → `ON_HOLD` (break, with a return date) → `ACTIVE`; `COMPLETED` (all enrolments completed); `DROPPED` (with a reason; seat released; fee rule from refund policy); `ALUMNI` (completed and certificate issued). Status per enrolment and overall.
@@ -177,9 +175,7 @@ Filters: branch, course, batch, status, fee status (paid, due, overdue), attenda
 
 ## 7. Attendance
 
-How marks are made is in [QR-LOGIN.md § Flow E](../QR-LOGIN.md#8-flow-e-class-attendance-by-qr). This section is the rules.
-
-- **Marks:** `PRESENT`, `LATE`, `ABSENT`, `LEAVE` (approved), `EXCUSED` (academy reason). Each with method, who marked it, time, and device for QR marks.
+- **Marks:** `PRESENT`, `LATE`, `ABSENT`, `LEAVE` (approved), `EXCUSED` (academy reason). Each with method and the staff member who marked it, and the time.
 - **Register:** opened by the trainer (or automatically at start time if set), closed by the trainer or automatically 30 minutes after the end. Closing marks everyone left as absent (or leave). Changes after closing need `attendance.override` and a reason.
 - **Leave requests:** the student asks from the portal (dates, reason, optional photo of a note). The trainer or desk approves or declines. Approved leave turns absent into leave.
 - **Attendance %** per enrolment = (present + late) ÷ (sessions held since the student joined − excused). Leave counts as absent for % by default (setting: count leave as excused). Cancelled sessions don't count.
@@ -223,7 +219,7 @@ Total                   ₹53,000
 - **Cash book:** cash payments per staff member per day, with a **day close**: the desk counts cash and the accountant confirms. Differences are logged.
 
 ### Receipts
-- Numbered per branch and financial year; PDF with logo, student, course, the payment, balance left, next due date, GST break-up if applicable, and a verify QR
+- Numbered per branch and financial year; PDF with logo, student, course, the payment, balance left, next due date, GST break-up if applicable, and a verification link
 - Sent on WhatsApp and email automatically; reprint any time
 - **Void** instead of edit (needs `fees.void`, reason, logged); the number is kept and marked VOID
 
@@ -238,7 +234,7 @@ Rule in Settings: none, fixed amount once after N days, or per day capped at a m
 WhatsApp (and email): 3 days before, on the due date, and 3, 7 and 15 days after, each with the Razorpay link. Schedule and text in Settings. Stops as soon as the instalment is paid. Students on hold are skipped.
 
 ### Fee screens
-- **Collect fee** (quick screen for the desk: scan ID card or search, see dues, take payment, print receipt)
+- **Collect fee** (quick screen for the desk: search the student, see dues, take payment, print receipt)
 - **Dues list:** due today, this week, overdue, with ageing, filters and bulk reminder
 - **Payments list** and **cash book / day close**
 - **Refunds** and **discount approvals**
@@ -248,7 +244,7 @@ WhatsApp (and email): 3 days before, on the due date, and 3, 7 and 15 days after
 ## 9. Certificates
 
 ### Templates
-- **Designer:** upload a background image (A4 landscape or portrait), then place fields by dragging: student name, course, duration, dates, grade, certificate number, issue date, trainer name and signature image, founder signature image, student photo, verify QR. Font, size, colour and alignment per field. Preview with sample data.
+- **Designer:** upload a background image (A4 landscape or portrait), then place fields by dragging: student name, course, duration, dates, grade, certificate number, issue date, trainer name and signature image, founder signature image, student photo, verification code. Font, size, colour and alignment per field. Preview with sample data.
 - One template per course or a shared one. Second-language version optional.
 
 ### Rules (per course)
@@ -266,7 +262,7 @@ The student's **Certificates** tab shows each rule with a tick or what is missin
 - **One student** or **bulk for a batch** (only eligible students are included; the rest listed with reasons). Owner or Manager can issue despite a missing rule with a reason (logged).
 - Number from the series; PDF made by the worker; sent on WhatsApp and email; downloadable from the portal.
 - **Revoke** (with reason) → the verify page shows **Revoked**. Reissue makes a new number and links the old one.
-- **Public verify page** `/verify/<code>` ([QR-LOGIN.md § 11](../QR-LOGIN.md#11-other-qr-uses)).
+- **Public verify page** `/verify/<code>`.
 - Optional **printed certificate tracking:** printed, handed over (date, to whom).
 
 ---
@@ -291,7 +287,7 @@ The student's **Certificates** tab shows each rule with a tick or what is missin
 | **Courses** | List, editor (details, syllabus, fees and plans, certificate rules, online content link), categories |
 | **Batches** | List, batch page (students, timetable, sessions, attendance grid, assessments, kit status, fees summary), new batch |
 | **Timetable** | Calendar by branch / room / trainer, reschedule, holidays |
-| **Attendance** | Today's registers, leave requests, low attendance, staff check-ins |
+| **Attendance** | Today's registers, leave requests, low attendance |
 | **Fees** | Collect fee, dues, payments, cash book, refunds, discount approvals |
 | **Certificates** | Eligible, issued, templates |
 | **Trainers** | List, profile, payouts |

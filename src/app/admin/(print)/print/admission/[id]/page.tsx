@@ -6,17 +6,15 @@ import { formatINR, toNumber } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
 import { branchScope, requireStaff } from "@/modules/team/access";
 import { formatPhone } from "@/modules/crm/rules";
-import { qrSvg } from "@/modules/crm/poster-qr";
 import { KIT_MODES, partDueDate, type FeeSnapshot } from "@/modules/admissions/rules";
-import { currentWelcome } from "@/modules/students/service";
-import { maskedIdProof, phoneEnding } from "@/modules/students/rules";
+import { maskedIdProof } from "@/modules/students/rules";
 import { Wordmark } from "@/components/wordmark";
 
 export const metadata: Metadata = { title: "Admission slip", robots: { index: false } };
 
 /**
  * The admission slip (docs/modules/01-academy-management.md § 5 At the end): one A4 page with the
- * student, course, batch, timetable, fee plan with due dates, kit and the welcome QR.
+ * student, course, batch, timetable, fee plan with due dates and kit.
  * Opens in its own tab; use the browser's Print → Save as PDF.
  */
 export default async function AdmissionSlipPage({ params, searchParams }: PageProps<"/admin/print/admission/[id]">) {
@@ -42,8 +40,6 @@ export default async function AdmissionSlipPage({ params, searchParams }: PagePr
   const f = e.feeSnapshot as unknown as FeeSnapshot;
   const admitted = zonedIsoDate(a.createdAt, tz);
   const start = e.startDate ? isoDate(e.startDate) : null;
-  const welcome = await currentWelcome(s.id);
-  const svg = welcome?.url ? await qrSvg(welcome.url) : null;
   const branch = s.branch;
   const w = size === "a4" ? "210mm" : "148mm";
   const h = size === "a4" ? "297mm" : "210mm";
@@ -61,7 +57,6 @@ export default async function AdmissionSlipPage({ params, searchParams }: PagePr
       <style>{`
         @page { size: ${size.toUpperCase()}; margin: 0; }
         @media print { .no-print { display: none !important; } body { background: #fff !important; } .sheet { box-shadow: none !important; margin: 0 !important; } }
-        .qr svg { width: 100%; height: 100%; display: block; }
       `}</style>
       <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-center gap-3 bg-gray-900 px-4 py-3 text-sm text-white">
         <span className="font-semibold">Admission slip · {s.name}</span>
@@ -97,17 +92,9 @@ export default async function AdmissionSlipPage({ params, searchParams }: PagePr
               </dl>
             </section>
             <section className="w-[42mm] text-center">
-              {svg ? (
-                <>
-                  <div className="qr mx-auto size-[38mm] rounded-lg p-1 ring-2 ring-primary-600" dangerouslySetInnerHTML={{ __html: svg }} />
-                  <p className="mt-2 font-semibold text-gray-950">Scan to open your student account</p>
-                  <p className="mt-1 text-xs text-gray-500">Confirm the code sent to your phone ending {phoneEnding(s.phone)}. Valid until {welcome?.row.expiresAt ? formatDay(zonedIsoDate(welcome.row.expiresAt, tz)) : "—"}.</p>
-                </>
-              ) : (
-                <p className="rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
-                  {welcome?.state === "used" ? "Student account already open. Sign in at the portal with your phone number." : "Sign in to the student portal with your phone number. Ask the desk for a welcome QR."}
-                </p>
-              )}
+              <p className="rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
+                Sign in to the student portal with your phone number and a one-time code, or with your student ID and password.
+              </p>
             </section>
           </div>
 

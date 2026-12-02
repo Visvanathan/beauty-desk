@@ -14,7 +14,7 @@ import { Wordmark } from "@/components/wordmark";
 export const metadata: Metadata = { title: "Receipt", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 /**
- * Public receipt check (the receipt's QR, and the link sent after a payment). Shows that the receipt
+ * Public receipt check (the link printed on a receipt and sent after a payment). Shows that the receipt
  * is genuine: number, date, amount and the student's first name only. Void receipts say so.
  */
 export default async function VerifyReceiptPage({ params, searchParams }: PageProps<"/verify/receipt/[code]">) {

@@ -14,7 +14,7 @@ import { leadWhere, getStages, notify } from "@/modules/crm/service";
 import { normalisePhone, stageChangeProblem } from "@/modules/crm/rules";
 import { IMAGE_TYPES, isFile, PRIVATE_DOCUMENT_TYPES, saveBytes, saveUpload } from "@/lib/storage";
 import { documentChecklist, ID_PROOF_TYPES, idProofLast4, signatureBytes } from "@/modules/students/rules";
-import { issueIdCard, issueWelcomeCode, privateFolder } from "@/modules/students/service";
+import { issueIdCard, privateFolder } from "@/modules/students/service";
 import { createFeePlan, FeeError, recordPayment, sendReceipt } from "@/modules/fees/service";
 import { discountNeedsApproval, discountPercent, paymentProblem, PAYMENT_MODES, type PaymentModeKey } from "@/modules/fees/rules";
 import type { PaymentMode } from "@/generated/prisma/enums";
@@ -245,9 +245,7 @@ export async function admitStudent(_s: FormState, fd: FormData): Promise<FormSta
     for (const kind of checklist) {
       await tx.studentDocument.upsert({ where: { studentId_kind: { studentId: student.id, kind } }, create: { studentId: student.id, kind }, update: {} });
     }
-    // welcome QR for a new account, and an ID card when there's none in use
-    const opened = await tx.welcomeCode.count({ where: { studentId: student.id, usedAt: { not: null } } });
-    if (!opened && !student.passwordHash) await issueWelcomeCode(tx, student.id, me.id);
+    // an ID card when there's none in use
     if (!(await tx.idCard.count({ where: { studentId: student.id, revokedAt: null } }))) await issueIdCard(tx, student.id, me.id);
     if (lead) {
       const now = new Date();

@@ -1,10 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { destroySession, readSession } from "@/lib/auth/session";
+import { readSession } from "@/lib/auth/session";
 import { dateOnly, todayIso } from "@/lib/dates";
 import { isFile, PRIVATE_DOCUMENT_TYPES, saveUpload, UploadError } from "@/lib/storage";
 import { getSettings } from "@/modules/settings/service";
@@ -14,9 +13,8 @@ import { audit } from "@/modules/audit/log";
 import { batchWhere } from "@/modules/batches/service";
 import { privateFolder } from "@/modules/students/service";
 import { isBlockedStatus } from "@/modules/students/rules";
-import { arrivalStatus, changeProblem, inClassWindow, isMarkStatus, leaveProblem, parseLocation, registerState } from "./rules";
-import { checkInByCode, markByCardAtKiosk, markByCardForSession, markByClassCode, type CardResult, type CheckInResult, type ScanResult } from "./flows";
-import { closeRegister, createMark, currentKiosk, decideLeave, graceMinutes, KIOSK_COOKIE, makeKiosk, openRegister, registerConfig, setMark } from "./service";
+import { arrivalStatus, changeProblem, inClassWindow, isMarkStatus, leaveProblem, registerState } from "./rules";
+import { closeRegister, createMark, decideLeave, graceMinutes, openRegister, registerConfig, setMark } from "./service";
 
 const text = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max) || null;
 
@@ -31,16 +29,6 @@ const refreshSession = (id: number) => {
   revalidatePath("/admin/attendance");
 };
 
-// ───────────── Phones (public pages under /q) ─────────────
-
-export async function scanClassCode(code: string, lat?: number | null, lng?: number | null): Promise<ScanResult> {
-  return markByClassCode(String(code).slice(0, 80), parseLocation(lat, lng));
-}
-
-export async function scanStaffCode(code: string, lat?: number | null, lng?: number | null): Promise<CheckInResult> {
-  return checkInByCode(String(code).slice(0, 80), parseLocation(lat, lng));
-}
-
 // ───────────── Register screen ─────────────
 
 export async function startAttendance(sessionId: number): Promise<FormState> {
@@ -51,7 +39,7 @@ export async function startAttendance(sessionId: number): Promise<FormState> {
   if (s.registerClosedAt) return { error: "This register is already closed." };
   await openRegister(s.id, me.id);
   refreshSession(s.id);
-  return { ok: "Attendance started. Put the class QR on the screen." };
+  return { ok: "Attendance started. Mark the register below." };
 }
 
 export async function closeAttendance(sessionId: number): Promise<FormState> {
@@ -63,16 +51,6 @@ export async function closeAttendance(sessionId: number): Promise<FormState> {
   refreshSession(s.id);
   if (!r.closed) return { error: "This register is already closed." };
   return { ok: r.absentIds.length ? `Register closed. ${r.absentIds.length} marked absent.` : "Register closed. Everyone was marked." };
-}
-
-/** Trainer or desk scans an ID card (camera or a USB scanner typing into the box). */
-export async function scanCardForSession(sessionId: number, value: string): Promise<CardResult> {
-  const me = await requireStaff("attendance.edit");
-  const s = await findSession(me, sessionId);
-  if (!s) return { ok: false, message: "Class not found." };
-  const r = await markByCardForSession(String(value).slice(0, 200), s.id, me.id);
-  if (r.ok) refreshSession(s.id);
-  return r;
 }
 
 /** One row of the register: set present / late / absent / leave / excused. Closed registers need the override and a reason. */
@@ -143,60 +121,11 @@ export async function addLeaveForStudent(studentId: number, _prev: FormState, fd
   return { ok: "Leave recorded." };
 }
 
-// ───────────── Kiosks (Settings → Kiosks) ─────────────
-
-export async function createKiosk(_prev: FormState, fd: FormData): Promise<FormState> {
-  const me = await requireStaff("settings.edit");
-  const name = text(fd, "name", 80);
-  const branchId = Number(fd.get("branchId"));
-  const modes = fd.getAll("modes").map(String).filter((m) => m === "ATTENDANCE" || m === "STAFF");
-  if (!name) return { error: "Name this kiosk, e.g. Reception." };
-  if (!modes.length) return { error: "Choose at least one mode." };
-  const scope = branchScope(me);
-  const branch = await db.branch.findFirst({ where: { id: branchId, isActive: true, ...(scope && { id: { in: scope } }) } });
-  if (!branch) return { error: "Choose a branch." };
-  await makeKiosk({ name, branchId, modes, staffId: me.id });
-  // this browser is now a kiosk, not a signed-in staff device: leaving the admin session open
-  // would hand the whole panel to anyone who walks up to it
-  await destroySession("STAFF");
-  redirect("/kiosk");
-}
-
-export async function setKioskActive(id: number, active: boolean): Promise<FormState> {
-  const me = await requireStaff("settings.edit");
-  const r = await db.kioskDevice.updateMany({ where: { id }, data: { isActive: active } });
-  if (!r.count) return { error: "Kiosk not found." };
-  await audit({ action: active ? "kiosk.on" : "kiosk.off", staffId: me.id, entity: "kiosk", entityId: id });
-  revalidatePath("/admin/settings/kiosks");
-  return { ok: active ? "Kiosk switched on." : "Kiosk switched off. It stops working at once." };
-}
-
-export async function deleteKiosk(id: number): Promise<FormState> {
-  const me = await requireStaff("settings.edit");
-  const r = await db.kioskDevice.deleteMany({ where: { id } });
-  if (!r.count) return { error: "Kiosk not found." };
-  await audit({ action: "kiosk.deleted", staffId: me.id, entity: "kiosk", entityId: id });
-  revalidatePath("/admin/settings/kiosks");
-  return { ok: "Kiosk removed." };
-}
-
-/** Stop this browser being a kiosk (clears its cookie; the row stays until removed in Settings). */
-export async function leaveKioskMode(): Promise<void> {
-  (await cookies()).delete(KIOSK_COOKIE);
-  redirect("/admin/settings/kiosks");
-}
-
-export async function kioskScanCard(value: string): Promise<CardResult> {
-  const kiosk = await currentKiosk();
-  if (!kiosk || !kiosk.modes.includes("ATTENDANCE")) return { ok: false, message: "This kiosk is switched off. Please see the desk." };
-  return markByCardAtKiosk(String(value).slice(0, 200), kiosk);
-}
-
 // ───────────── Student portal ─────────────
 
 async function portalStudent() {
   const session = await readSession("STUDENT");
-  if (!session?.studentId || session.kioskId) return null;
+  if (!session?.studentId) return null;
   const s = await db.student.findUnique({ where: { id: session.studentId }, select: { id: true, status: true, archivedAt: true } });
   return s && !s.archivedAt && !isBlockedStatus(s.status) ? s : null;
 }

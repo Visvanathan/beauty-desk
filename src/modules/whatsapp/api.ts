@@ -83,14 +83,4 @@ export const waApi = {
     const components = [...(params.length ? [{ type: "body", parameters: params.map((text) => ({ type: "text", text: text.slice(0, 1000) })) }] : []), ...extra];
     return post(phoneNumberId, token, { to: to(phone), type: "template", template: { name, language: { code: language }, ...(components.length && { components }) } });
   },
-
-  /** free text: only inside the 24 hours after the person last wrote to us */
-  sendText(phoneNumberId: string, token: string, phone: string, text: string) {
-    return post(phoneNumberId, token, { to: to(phone), type: "text", text: { body: text.slice(0, 4096), preview_url: false } });
-  },
-
-  /** a list or button message: also only inside the 24-hour window */
-  sendInteractive(phoneNumberId: string, token: string, phone: string, interactive: Json) {
-    return post(phoneNumberId, token, { to: to(phone), type: "interactive", interactive });
-  },
 };

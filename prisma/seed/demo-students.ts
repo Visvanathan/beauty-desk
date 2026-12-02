@@ -1,13 +1,11 @@
 /**
  * Students (Phase 5): every demo enquiry in the Admitted stage becomes a student with a course,
- * a batch, the fee terms, the documents checklist, an ID card and a welcome QR. A few are on hold
- * or dropped so every status shows. Skipped when students already exist.
+ * a batch, the fee terms, the documents checklist and an ID card. A few are on hold or dropped so
+ * every status shows. Skipped when students already exist.
  */
 import type { PrismaClient } from "../../src/generated/prisma/client";
-import { hashToken, newToken } from "../../src/lib/auth/tokens";
 import { addDays, isoDate, todayIso } from "../../src/lib/dates";
 import { admissionCounterKey, admissionNumber, feeSnapshot, financialYear } from "../../src/modules/admissions/rules";
-import { qrCode } from "../../src/modules/students/codes";
 import { documentChecklist, idCardValidUntil } from "../../src/modules/students/rules";
 import { SETTING_DEFAULTS } from "../../src/modules/settings/defaults";
 
@@ -87,16 +85,11 @@ export async function seedDemoStudents(db: PrismaClient) {
     await db.studentDocument.createMany({ data: checklist.map((kind) => ({ studentId: student.id, kind })) });
 
     if (status !== "DROPPED") {
-      const cardNonce = newToken(16);
       const until = idCardValidUntil(today, SETTING_DEFAULTS.id_card_months, [batch?.endDate ? isoDate(batch.endDate) : null]);
-      await db.idCard.create({ data: { studentId: student.id, nonce: cardNonce, codeHash: hashToken(qrCode("I", cardNonce)), validUntil: new Date(`${until}T00:00:00Z`) } });
-      const welcomeNonce = newToken(16);
-      await db.welcomeCode.create({
-        data: { studentId: student.id, nonce: welcomeNonce, codeHash: hashToken(qrCode("W", welcomeNonce)), expiresAt: new Date(Date.now() + 7 * 86_400_000), ...(i % 2 === 0 && { usedAt: new Date() }) },
-      });
+      await db.idCard.create({ data: { studentId: student.id, validUntil: new Date(`${until}T00:00:00Z`) } });
     }
     made++;
   }
   await db.counter.upsert({ where: { key: admissionCounterKey(branch.id, fy) }, create: { key: admissionCounterKey(branch.id, fy), value: seq }, update: { value: seq } });
-  console.log(`• ${made} demo students created from the admitted enquiries (documents to collect, ID cards and welcome QRs).`);
+  console.log(`• ${made} demo students created from the admitted enquiries (documents to collect, ID cards).`);
 }

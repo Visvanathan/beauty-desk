@@ -21,11 +21,11 @@ export async function GET(req: NextRequest) {
     where: { AND: [leadWhere(me), { type: pipeline, createdAt: { gte: range.from, lt: range.to } }] },
     orderBy: { createdAt: "asc" },
     take: 50_000,
-    include: { stage: { select: { name: true } }, source: { select: { name: true } }, owner: { select: { name: true } }, poster: { select: { name: true } }, courses: { include: { course: { select: { name: true } } } } },
+    include: { stage: { select: { name: true } }, source: { select: { name: true } }, owner: { select: { name: true } }, courses: { include: { course: { select: { name: true } } } } },
   });
   const at = (d: Date | null) => (d ? `${zonedIsoDate(d, tz)} ${zonedTime(d, tz)}` : "");
   const rows: unknown[][] = [
-    ["Enquired", "Name", "Phone", "Email", "City", pipeline === "PARLOUR" ? "Occasion" : "Courses", pipeline === "PARLOUR" ? "Event date" : "Timing", "Source", "Campaign / poster", "Stage", "Lost reason", "Counsellor", "First contact", "Next follow-up", "Tags"],
+    ["Enquired", "Name", "Phone", "Email", "City", pipeline === "PARLOUR" ? "Occasion" : "Courses", pipeline === "PARLOUR" ? "Event date" : "Timing", "Source", "Campaign", "Stage", "Lost reason", "Counsellor", "First contact", "Next follow-up", "Tags"],
     ...leads.map((l) => [
       at(l.createdAt),
       l.name,
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
       pipeline === "PARLOUR" ? l.eventType : l.courses.map((c) => c.course.name).join("; "),
       pipeline === "PARLOUR" ? (l.eventDate ? l.eventDate.toISOString().slice(0, 10) : "") : l.preferredTiming,
       l.source.name,
-      l.poster?.name ?? l.subSource,
+      l.subSource,
       l.stage.name,
       l.lostReason,
       l.owner?.name,

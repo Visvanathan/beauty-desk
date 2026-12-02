@@ -34,7 +34,6 @@ import {
   ChevronUpIcon,
   PaperAirplaneIcon,
   RectangleGroupIcon,
-  QrCodeIcon,
   ChartBarIcon,
   ArrowUpTrayIcon,
   BanknotesIcon,
@@ -77,7 +76,6 @@ const ICONS: Record<string, Icon> = {
   clock: ClockIcon,
   room: HomeModernIcon,
   sun: SunIcon,
-  qr: QrCodeIcon,
   chart: ChartBarIcon,
   upload: ArrowUpTrayIcon,
   cash: BanknotesIcon,
@@ -94,7 +92,7 @@ export type ClusterItem = {
   label: string;
   href: string;
   icon: keyof typeof ICONS;
-  /** a collapsible group heading this item sits under (e.g. "Automation") */
+  /** a collapsible group heading this item sits under (e.g. "Reports") */
   group?: string;
   /** active when the path starts with any of these (defaults to href) */
   match?: string[];
@@ -170,8 +168,7 @@ export const SETTINGS_NAV: ClusterItem[] = [
   { label: "Admissions", href: "/admin/settings/admissions", icon: "inbox" },
   { label: "Fees", href: "/admin/settings/fees", icon: "rupee" },
   { label: "Attendance", href: "/admin/settings/attendance", icon: "calendar" },
-  { label: "Kiosks", href: "/admin/settings/kiosks", icon: "qr" },
-  { label: "Sign-in & QR", href: "/admin/settings/signin", icon: "qr" },
+  { label: "Sign-in", href: "/admin/settings/signin", icon: "contacts" },
   { label: "Enquiries", href: "/admin/settings/enquiries", icon: "inbox", group: "Enquiries" },
   { label: "Pipeline & sources", href: "/admin/settings/enquiries/pipeline", icon: "squares", group: "Enquiries" },
 ];

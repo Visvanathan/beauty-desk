@@ -1,10 +1,8 @@
 import {
-  AcademicCapIcon,
   BanknotesIcon,
   BookOpenIcon,
   CalendarDaysIcon,
   ChartBarIcon,
-  ChatBubbleLeftRightIcon,
   ClipboardDocumentCheckIcon,
   ClockIcon,
   Cog6ToothIcon,
@@ -13,7 +11,6 @@ import {
   FunnelIcon,
   HomeIcon,
   IdentificationIcon,
-  MegaphoneIcon,
   PlayCircleIcon,
   PresentationChartLineIcon,
   ReceiptPercentIcon,
@@ -53,7 +50,6 @@ export const ADMIN_NAV: NavGroup[] = [
     label: "Enquiries",
     items: [
       { key: "enquiries", label: "Enquiries", href: "/admin/enquiries", match: "/admin/enquiries", icon: FunnelIcon, permission: "enquiries.view" },
-      { key: "inbox", label: "Inbox", href: "/admin/inbox", icon: ChatBubbleLeftRightIcon, permission: "whatsapp.view", soon: true },
     ],
   },
   {
@@ -81,7 +77,6 @@ export const ADMIN_NAV: NavGroup[] = [
       { key: "inventory", label: "Inventory", href: "/admin/inventory", icon: CubeIcon, permission: "inventory.view", feature: "feature_inventory", soon: true },
       { key: "expenses", label: "Expenses", href: "/admin/expenses", icon: ReceiptPercentIcon, permission: "expenses.view", soon: true },
       { key: "reports", label: "Reports", href: "/admin/reports", icon: ChartBarIcon, permission: "reports.view", soon: true },
-      { key: "whatsapp", label: "WhatsApp broadcasts", href: "/admin/whatsapp", icon: MegaphoneIcon, permission: "whatsapp.view", feature: "feature_whatsapp", soon: true },
     ],
   },
   {
@@ -89,7 +84,6 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { key: "settings", label: "Settings", href: "/admin/settings/general", match: "/admin/settings", icon: Cog6ToothIcon, permission: "settings.view" },
       { key: "team", label: "Team", href: "/admin/team/users", match: "/admin/team", icon: UserGroupIcon, permission: "team.view" },
-      { key: "website", label: "View website", href: "/", icon: AcademicCapIcon, external: true },
     ],
   },
 ];

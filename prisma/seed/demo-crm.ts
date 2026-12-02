@@ -1,6 +1,6 @@
 /**
  * Enquiry pipeline (Phase 4): default stages and sources for every academy, and for the demo
- * 120 leads across every source and stage, with calls, notes, tasks and three QR posters.
+ * 120 leads across every source and stage, with calls, notes and tasks.
  * Dummy data for a general beauty academy. Leads are skipped when some already exist.
  */
 import type { PrismaClient } from "../../src/generated/prisma/client";
@@ -54,7 +54,7 @@ const MESSAGES = ["What is the fee for the bridal course?", "Do you have weekend
 
 // how many leads land in each stage, by stage name
 const STAGE_MIX: Record<string, number> = { New: 14, Contacted: 20, Interested: 20, "Visit / demo booked": 10, Visited: 10, Negotiating: 8, Admitted: 16, Lost: 22 };
-const SOURCE_MIX: [string, number][] = [["Instagram", 28], ["WhatsApp", 20], ["Website", 18], ["QR poster", 12], ["Phone call", 10], ["Walk-in", 10], ["Referral", 8], ["Facebook", 6], ["Event / college fest", 4], ["Google Ads", 4]];
+const SOURCE_MIX: [string, number][] = [["Instagram", 28], ["WhatsApp", 20], ["Website", 22], ["Phone call", 14], ["Walk-in", 14], ["Referral", 8], ["Facebook", 6], ["Event / college fest", 4], ["Google Ads", 4]];
 
 export async function seedDemoCrm(db: PrismaClient) {
   await seedCrmBasics(db);
@@ -86,14 +86,6 @@ export async function seedDemoCrm(db: PrismaClient) {
   const at = (dayOffset: number, time: string) => zonedToUtc(addDays(today, dayOffset), time, TZ);
   const now = new Date();
 
-  const posterSource = source("QR poster");
-  const eventSource = source("Event / college fest");
-  const posters = await Promise.all([
-    db.enquiryPoster.create({ data: { name: "Reception standee", slug: "reception", headline: "Ask about our makeup courses", sourceId: posterSource.id, subSource: "Reception standee", scans: 64 } }),
-    db.enquiryPoster.create({ data: { name: "College fest Jan 2027", slug: "college-fest", headline: "Turn your passion into a career", sourceId: eventSource.id, subSource: "College fest Jan 2027", courseId: courses[0]?.id, scans: 41 } }),
-    db.enquiryPoster.create({ data: { name: "Bridal expo stall", slug: "bridal-expo", headline: "Learn bridal makeup from the pros", sourceId: posterSource.id, subSource: "Bridal expo", courseId: courses[0]?.id, scans: 23, isActive: false } }),
-  ]);
-
   const sourceBag = SOURCE_MIX.flatMap(([name, n]) => Array<string>(n).fill(name));
   let n = 0;
   for (const stage of stages) {
@@ -105,7 +97,6 @@ export async function seedDemoCrm(db: PrismaClient) {
       const phone = `+9198${String(40000000 + n * 7919).slice(0, 8)}`;
       const srcName = sourceBag[(n * 37) % sourceBag.length];
       const src = source(srcName);
-      const poster = srcName === "QR poster" ? pick([posters[0], posters[2]]) : srcName === "Event / college fest" ? posters[1] : null;
       // new leads are recent; the further along, the older
       const ageDays = stage.name === "New" ? Math.floor(rand() * 2) : Math.floor(3 + rand() * (10 + stageIndex * 7));
       const createdAt = at(-ageDays, `${String(9 + Math.floor(rand() * 10)).padStart(2, "0")}:${pick(["05", "20", "35", "50"])}`);
@@ -125,8 +116,7 @@ export async function seedDemoCrm(db: PrismaClient) {
           email: chance(0.4) ? `${name.split(" ")[0].toLowerCase()}${n}@example.com` : null,
           city: pick(CITIES),
           sourceId: src.id,
-          subSource: poster?.subSource ?? (srcName === "Google Ads" ? "Bridal course search" : srcName === "Instagram" && chance(0.4) ? "Reel: bridal transformation" : null),
-          posterId: poster?.id ?? null,
+          subSource: srcName === "Event / college fest" ? "College fest Jan 2027" : (srcName === "Google Ads" ? "Bridal course search" : srcName === "Instagram" && chance(0.4) ? "Reel: bridal transformation" : null),
           utm: srcName === "Google Ads" ? { utm_source: "google", utm_medium: "cpc", utm_campaign: "bridal-course" } : undefined,
           referrerName: srcName === "Referral" ? `${pick(FIRST)} (past student)` : null,
           branchId: branch.id,
@@ -138,7 +128,7 @@ export async function seedDemoCrm(db: PrismaClient) {
           preferredMode: chance(0.5) ? pick(["OFFLINE", "OFFLINE", "HYBRID", "ONLINE"] as const) : null,
           budget: chance(0.25) ? pick([15000, 25000, 40000, 60000]) : null,
           startWhen: chance(0.3) ? pick(["This month", "Next month", "After exams", "January"]) : null,
-          message: ["Website", "QR poster", "Event / college fest", "Google Ads"].includes(srcName) && chance(0.6) ? pick(MESSAGES) : null,
+          message: ["Website", "Event / college fest", "Google Ads"].includes(srcName) && chance(0.6) ? pick(MESSAGES) : null,
           visitAt: stage.asksVisit ? at(pick([0, 1, 2, 3]), pick(["11:00", "15:00", "17:00"])) : stageIndex > 3 && !stage.isLost ? at(-Math.floor(1 + rand() * 5), "11:00") : null,
           lostReason: stage.isLost ? pick(reasons) : null,
           firstContactedAt,
@@ -151,7 +141,7 @@ export async function seedDemoCrm(db: PrismaClient) {
 
       // timeline: the enquiry, calls, stage moves and a note or two
       const acts: { kind: "SYSTEM" | "CALL" | "STAGE" | "NOTE" | "VISIT"; outcome?: "CONNECTED" | "NO_ANSWER" | "BUSY" | "SWITCHED_OFF"; body?: string | null; meta?: object; staffId?: number | null; createdAt: Date }[] = [
-        { kind: "SYSTEM", body: `New enquiry via ${poster ? `QR poster “${poster.name}”` : src.name}.`, createdAt },
+        { kind: "SYSTEM", body: `New enquiry via ${src.name}.`, createdAt },
       ];
       if (contacted && firstContactedAt) {
         let t = firstContactedAt.getTime();
@@ -181,7 +171,7 @@ export async function seedDemoCrm(db: PrismaClient) {
   // the next round-robin lead goes to whoever didn't get the last one
   await db.counter.upsert({ where: { key: "crm:round_robin" }, update: { value: counsellorIds[0] ?? 0 }, create: { key: "crm:round_robin", value: counsellorIds[0] ?? 0 } });
   await seedDemoBridal(db, counsellorIds, source);
-  console.log(`• ${n} demo leads, 3 QR posters and a second counsellor (ritu.counsellor@example.com, password “${DEMO_PASSWORD}”).`);
+  console.log(`• ${n} demo leads and a second counsellor (ritu.counsellor@example.com, password “${DEMO_PASSWORD}”).`);
 }
 
 /** A small bridal pipeline for the demo parlour: one or two leads in each stage. */

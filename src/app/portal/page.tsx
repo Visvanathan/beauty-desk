@@ -1,26 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRightIcon, ArrowRightStartOnRectangleIcon, BookOpenIcon, CalendarDaysIcon, SparklesIcon } from "@heroicons/react/24/outline";
+import { ArrowRightIcon, BookOpenIcon, CalendarDaysIcon, ChatBubbleLeftRightIcon, ClockIcon, CreditCardIcon, IdentificationIcon, SparklesIcon } from "@heroicons/react/24/outline";
 import { db } from "@/lib/db";
 import { formatDay, formatTime, isoDate, WEEKDAYS_SHORT } from "@/lib/dates";
 import { readSession } from "@/lib/auth/session";
 import { getSettings } from "@/modules/settings/service";
-import { qrSvg } from "@/modules/crm/poster-qr";
 import { studentLogout } from "@/modules/students/login-actions";
 import { currentIdCard } from "@/modules/students/service";
 import { isBlockedStatus } from "@/modules/students/rules";
 import { feeSummaries } from "@/modules/fees/service";
 import { formatINR } from "@/lib/money";
-import { BrandStyle } from "@/components/brand-style";
-import { Wordmark } from "@/components/wordmark";
-import { DevicesList } from "@/components/qr/devices-list";
+import { DevicesList } from "@/components/account/devices-list";
 import { ClientHome } from "./client-home";
+import { PORTAL_NAV, PortalShell } from "./portal-shell";
 
 export const metadata: Metadata = { title: "Student portal", robots: { index: false, follow: false } };
 
-/** The student's home: courses with batch and timetable, and the ID card on screen (docs/QR-LOGIN.md § 10). */
-export default async function StudentPortalPage({ searchParams }: PageProps<"/portal">) {
+function greeting(timeZone: string) {
+  const h = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone }));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+/** The student's home: courses with batch and timetable, fees and their ID card (docs/modules/01-academy-management.md § 6). */
+export default async function StudentPortalPage() {
   const session = await readSession("STUDENT");
   if (!session?.studentId) {
     // a parlour client signed in on this device gets the client home
@@ -53,112 +56,131 @@ export default async function StudentPortalPage({ searchParams }: PageProps<"/po
     currentIdCard(session.studentId),
   ]);
   if (!student || isBlockedStatus(student.status)) redirect("/login");
-  const welcome = (await searchParams).welcome === "1";
-  const svg = card ? await qrSvg(card.url) : null;
   const first = student.name.split(" ")[0];
   const fees = (await feeSummaries([session.studentId], settings.timezone)).get(session.studentId);
+  const classesPerWeek = student.enrolments.reduce((n, e) => n + (e.batch?.slots.length ?? 0), 0);
+  const tiles = [
+    { icon: BookOpenIcon, label: "Active courses", value: String(student.enrolments.length) },
+    { icon: ClockIcon, label: "Classes per week", value: String(classesPerWeek) },
+    { icon: CreditCardIcon, label: "Fees to pay", value: fees ? formatINR(fees.balance) : formatINR(0), alert: Boolean(fees && fees.overdue > 0) },
+  ];
 
   return (
-    <main className="min-h-screen bg-surface text-ink">
-      <BrandStyle settings={settings} />
-      <header className="border-b border-line bg-card">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5">
-          <Link href="/">
-            <Wordmark name={settings.academy_name} logo={settings.logo} caption="Student portal" />
-          </Link>
-          <form action={studentLogout}>
-            <button className="inline-flex items-center gap-2 text-sm font-semibold text-muted hover:text-primary">
-              <ArrowRightStartOnRectangleIcon className="h-5 w-5" /> Sign out
-            </button>
-          </form>
+    <PortalShell settings={settings} caption="Student portal" logout={studentLogout} nav={PORTAL_NAV} active="/portal">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-muted">{greeting(settings.timezone)},</p>
+          <h1 className="mt-1 font-serif text-5xl font-semibold text-secondary">{first}</h1>
         </div>
-      </header>
-      <section className="mx-auto max-w-6xl px-5 py-10">
-        {welcome && (
-          <p className="mb-8 border border-line bg-accent px-5 py-4 text-sm text-secondary">
-            Your account is open. Tip: use your browser&apos;s <strong>Add to home screen</strong> so the portal opens like an app.
-          </p>
-        )}
-        <p className="text-[10px] font-bold tracking-[.2em] text-primary">YOUR STUDENT HOME</p>
-        <h1 className="mt-3 font-[family-name:var(--font-cormorant)] text-5xl text-secondary">Hello, {first}.</h1>
+        <p className="rounded-full border border-line bg-card px-4 py-2 font-mono text-sm text-muted">ID {student.admissionNo}</p>
+      </div>
 
-        <div className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="grid content-start gap-5 md:grid-cols-2">
+      {fees && fees.overdue > 0 && (
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-danger/20 bg-danger-50 px-6 py-4">
+          <p className="text-sm text-danger"><b>{formatINR(fees.overdue)}</b> of your fees is overdue. Please pay soon to keep your class access.</p>
+          <Link href="/portal/fees" className="rounded-full bg-danger px-5 py-2.5 text-sm font-semibold text-white">Pay now</Link>
+        </div>
+      )}
+
+      <dl className="mt-8 grid gap-4 sm:grid-cols-3">
+        {tiles.map((t) => (
+          <div key={t.label} className="flex items-center gap-4 rounded-3xl border border-line bg-card p-6">
+            <span className={`grid size-12 place-items-center rounded-2xl ${t.alert ? "bg-danger-50 text-danger" : "bg-accent text-primary"}`}><t.icon className="size-6" /></span>
+            <div>
+              <dt className="text-sm text-muted">{t.label}</dt>
+              <dd className="text-2xl font-semibold text-secondary">{t.value}</dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section>
+          <h2 className="text-lg font-semibold text-secondary">My courses</h2>
+          <div className="mt-4 grid gap-5">
             {student.enrolments.map((e) => (
-              <article key={e.id} className="overflow-hidden border border-line bg-card">
-                <div className="h-36 bg-[#ead4c5] bg-cover bg-center" style={e.course.image ? { backgroundImage: `url("${e.course.image}")` } : undefined} />
+              <article key={e.id} className="grid overflow-hidden rounded-3xl border border-line bg-card sm:grid-cols-[200px_1fr]">
+                <div className="h-40 bg-accent bg-cover bg-center sm:h-auto" style={e.course.image ? { backgroundImage: `url("${e.course.image}")` } : undefined} />
                 <div className="p-6">
-                  <p className="text-[10px] font-bold tracking-[.16em] text-primary">{e.mode === "OFFLINE" ? "CLASSROOM" : e.mode} COURSE</p>
-                  <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-3xl text-secondary">{e.course.name}</h2>
+                  <p className="text-xs font-bold uppercase tracking-[.16em] text-primary">{e.mode === "OFFLINE" ? "Classroom" : e.mode.toLowerCase()} course</p>
+                  <h3 className="mt-2 font-serif text-3xl font-semibold leading-tight text-secondary">{e.course.name}</h3>
                   <p className="mt-2 text-sm text-muted">
                     {e.course.durationValue} {e.course.durationUnit.toLowerCase()}
-                    {e.startDate ? ` · Starts ${formatDay(isoDate(e.startDate), { year: true })}` : " · Your start date will be confirmed"}
+                    {e.startDate ? ` · started ${formatDay(isoDate(e.startDate), { year: true })}` : " · start date to be confirmed"}
                   </p>
                   {e.batch && (
-                    <div className="mt-4 border-t border-line pt-4 text-sm">
+                    <div className="mt-5 rounded-2xl bg-surface p-4 text-sm">
                       <p className="font-semibold text-secondary">{e.batch.name}</p>
                       {e.batch.slots.length > 0 && (
-                        <p className="mt-1 flex items-start gap-2 text-muted">
-                          <CalendarDaysIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                          {e.batch.slots.map((x) => `${WEEKDAYS_SHORT[x.weekday]} ${formatTime(x.startTime)}–${formatTime(x.endTime)}`).join(" · ")}
-                        </p>
+                        <ul className="mt-2 flex flex-wrap gap-2">
+                          {e.batch.slots.map((x) => (
+                            <li key={`${x.weekday}-${x.startTime}`} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1 text-xs text-muted">
+                              <CalendarDaysIcon className="size-3.5 text-primary" />{WEEKDAYS_SHORT[x.weekday]} {formatTime(x.startTime)}–{formatTime(x.endTime)}
+                            </li>
+                          ))}
+                        </ul>
                       )}
                     </div>
                   )}
-                  <Link href={`/courses/${e.course.slug}`} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">
-                    Course details <ArrowRightIcon className="h-4 w-4" />
+                  <Link href={`/courses/${e.course.slug}`} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                    Course outline <ArrowRightIcon className="size-4" />
                   </Link>
                 </div>
               </article>
             ))}
             {student.enrolments.length === 0 && (
-              <div className="border border-line bg-card p-8 md:col-span-2">
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-accent text-primary"><SparklesIcon className="h-6 w-6" /></span>
-                <h2 className="mt-5 text-xl font-semibold text-secondary">Your learning starts here</h2>
-                <p className="mt-2 max-w-lg text-sm leading-6 text-muted">There are no active courses on your account yet. Browse the catalogue or contact admissions for help.</p>
-                <Link href="/courses" className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">
-                  Explore courses <BookOpenIcon className="h-4 w-4" />
-                </Link>
+              <div className="rounded-3xl border border-dashed border-line-strong bg-card p-10 text-center">
+                <span className="mx-auto grid size-14 place-items-center rounded-full bg-accent text-primary"><SparklesIcon className="size-7" /></span>
+                <h3 className="mt-5 text-xl font-semibold text-secondary">No active courses yet</h3>
+                <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">Once you enrol, your course, batch and timetable will appear here.</p>
+                <Link href="/courses" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Browse courses <ArrowRightIcon className="size-4" /></Link>
               </div>
             )}
           </div>
+        </section>
 
-          <aside>
-            <div className="border border-line bg-card p-6 text-center">
-              <p className="text-[10px] font-bold tracking-[.2em] text-primary">STUDENT ID CARD</p>
-              {student.photo && (
+        <aside className="space-y-5">
+          <h2 className="text-lg font-semibold text-secondary">My ID card</h2>
+          <div className="overflow-hidden rounded-3xl border border-line bg-card">
+            <div className="flex items-center gap-2 bg-secondary px-6 py-3 text-xs font-bold uppercase tracking-[.18em] text-on-dark"><IdentificationIcon className="size-4" />{settings.academy_name}</div>
+            <div className="flex items-center gap-5 p-6">
+              {student.photo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src="/portal/photo" alt="" className="mx-auto mt-4 h-24 w-20 rounded object-cover" />
-              )}
-              <p className="mt-3 text-lg font-semibold text-secondary">{student.name}</p>
-              <p className="font-mono text-sm text-muted">{student.admissionNo}</p>
-              {svg ? (
-                <>
-                  <div className="mx-auto mt-4 size-44 bg-white p-2 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} />
-                  <p className="mt-2 text-xs text-muted">
-                    Show this at the desk or in class.{card?.row.validUntil ? ` Valid until ${formatDay(isoDate(card.row.validUntil), { year: true })}.` : ""}
-                  </p>
-                </>
+                <img src="/portal/photo" alt="" className="h-24 w-20 rounded-xl object-cover" />
               ) : (
-                <p className="mt-4 text-xs text-muted">Your ID card will appear here once the academy issues it.</p>
+                <span className="grid h-24 w-20 place-items-center rounded-xl bg-accent font-serif text-3xl font-semibold text-primary">{first[0]}</span>
               )}
+              <div className="min-w-0">
+                <p className="text-lg font-semibold text-secondary">{student.name}</p>
+                <p className="font-mono text-sm text-muted">{student.admissionNo}</p>
+                <p className="mt-2 text-xs text-muted">{card ? `Valid${card.row.validUntil ? ` until ${formatDay(isoDate(card.row.validUntil), { year: true })}` : ""}` : "Not issued yet"}</p>
+              </div>
             </div>
-            <Link href="/portal/fees" className="mt-4 flex items-center justify-between border border-line bg-card p-5 text-sm font-semibold text-secondary hover:border-primary">
-              <span>
-                My fees
-                {fees && fees.balance > 0 && <span className={fees.overdue > 0 ? "mt-1 block text-xs font-normal text-red-700" : "mt-1 block text-xs font-normal text-muted"}>{formatINR(fees.balance)} to pay{fees.overdue > 0 ? ", some overdue" : ""}</span>}
-              </span>
-              <ArrowRightIcon className="h-4 w-4" />
-            </Link>
-            <a href={settings.mobile ? `tel:${settings.mobile}` : "/enquiry"} className="mt-4 flex items-center justify-between border border-line bg-card p-5 text-sm font-semibold text-secondary hover:border-primary">
-              Contact your academy <ArrowRightIcon className="h-4 w-4" />
-            </a>
-          </aside>
-        </div>
-        <div className="mt-10 max-w-3xl">
-          <DevicesList kind="STUDENT" userId={session.studentId} currentSessionId={session.id} timezone={settings.timezone} />
-        </div>
-      </section>
-    </main>
+            <p className="border-t border-line px-6 py-3 text-xs text-muted">{card ? "Need a printed copy? Ask at the front desk." : "Your card appears here once the academy issues it."}</p>
+          </div>
+
+          <Link href="/portal/fees" className="group flex items-center gap-4 rounded-3xl border border-line bg-card p-5 transition hover:border-primary">
+            <span className="grid size-11 place-items-center rounded-2xl bg-accent text-primary"><CreditCardIcon className="size-5" /></span>
+            <span className="flex-1">
+              <span className="block font-semibold text-secondary">Fees & receipts</span>
+              <span className="block text-sm text-muted">{fees && fees.balance > 0 ? `${formatINR(fees.balance)} remaining` : "All paid up"}</span>
+            </span>
+            <ArrowRightIcon className="size-4 text-muted transition group-hover:translate-x-1 group-hover:text-primary" />
+          </Link>
+          <a href={settings.whatsapp ? `https://wa.me/${settings.whatsapp}` : settings.mobile ? `tel:${settings.mobile}` : "/contact"} className="group flex items-center gap-4 rounded-3xl border border-line bg-card p-5 transition hover:border-primary">
+            <span className="grid size-11 place-items-center rounded-2xl bg-accent text-primary"><ChatBubbleLeftRightIcon className="size-5" /></span>
+            <span className="flex-1">
+              <span className="block font-semibold text-secondary">Need help?</span>
+              <span className="block text-sm text-muted">Message the front desk</span>
+            </span>
+            <ArrowRightIcon className="size-4 text-muted transition group-hover:translate-x-1 group-hover:text-primary" />
+          </a>
+        </aside>
+      </div>
+
+      <div className="mt-12 max-w-3xl">
+        <DevicesList kind="STUDENT" userId={session.studentId} currentSessionId={session.id} timezone={settings.timezone} />
+      </div>
+    </PortalShell>
   );
 }

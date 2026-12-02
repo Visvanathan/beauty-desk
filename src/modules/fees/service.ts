@@ -5,7 +5,7 @@ import { dateOnly, isoDate, todayIso, zonedIsoDate } from "@/lib/dates";
 import { esc, sendMail } from "@/lib/mail";
 import { formatINR, toNumber } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
-import { siteUrl } from "@/modules/crm/poster-qr";
+import { siteUrl } from "@/lib/site-url";
 import { sendWhatsApp } from "@/modules/whatsapp/send";
 import { createPaymentLink, razorpayConfigured, RazorpayError } from "@/modules/payments/razorpay";
 import type { FeeSnapshot } from "@/modules/admissions/rules";
@@ -345,8 +345,6 @@ export async function sendReceipt(receiptId: number) {
         phone: r.student.phone,
         kind: "fee_receipt",
         template: { name: settings.fee_receipt_template, params: [first, formatINR(r.amount), r.number, url] },
-        summary: `Receipt ${r.number} for ${formatINR(r.amount)}`,
-        dedupeKey: `receipt:${r.id}`,
       });
       sent = sent || res.status === "sent";
     }

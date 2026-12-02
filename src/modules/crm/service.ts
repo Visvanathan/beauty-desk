@@ -29,7 +29,7 @@ export async function lostReasons(): Promise<string[]> {
   return parseLines(await getSetting("enquiry_lost_reasons"));
 }
 
-/** The active source for an automatic capture (website, poster…), made on first use if the academy deleted it. */
+/** The active source for an automatic capture (website, ads…), made on first use if the academy deleted it. */
 export async function sourceForKind(kind: LeadSourceKind) {
   const found = await db.leadSource.findFirst({ where: { kind, isActive: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
   if (found) return found;
@@ -96,7 +96,6 @@ export type CaptureInput = {
   message?: string | null;
   sourceId: number;
   subSource?: string | null;
-  posterId?: number | null;
   utm?: Record<string, string> | null;
   landingPage?: string | null;
   referrerName?: string | null;
@@ -110,15 +109,14 @@ export type CaptureInput = {
   ownerId?: number | null;
   /** the staff member adding it by hand */
   staffId?: number | null;
-  /** "Website form", "QR poster: College fest", "Quick add" */
+  /** "Website form", "Quick add" */
   via: string;
 };
 
 export type CaptureResult = { leadId: number; result: "created" | "joined" | "reopened" | "admitted" };
 
 /**
- * Every enquiry comes in here: website form, poster form, quick add (and later WhatsApp, Instagram,
- * lead ads). A phone that already has a lead joins it (docs § 2 Duplicate check); otherwise a lead is
+ * Every enquiry comes in here: website form, quick add, CSV import and the bridal form. A phone that already has a lead joins it (docs § 2 Duplicate check); otherwise a lead is
  * made at the first stage, given to a counsellor and due for a call now.
  */
 export async function captureLead(input: CaptureInput, attempt = 0): Promise<CaptureResult> {
@@ -171,7 +169,6 @@ export async function captureLead(input: CaptureInput, attempt = 0): Promise<Cap
         message: input.message?.trim() || null,
         sourceId: input.sourceId,
         subSource: input.subSource || null,
-        posterId: input.posterId ?? null,
         utm: input.utm && Object.keys(input.utm).length ? input.utm : undefined,
         landingPage: input.landingPage || null,
         referrerName: input.referrerName || null,

@@ -9,18 +9,15 @@ import { getSettings } from "@/modules/settings/service";
 import { branchScope, can, requireStaff } from "@/modules/team/access";
 import { formatPhone, phoneDigits, whenLabel } from "@/modules/crm/rules";
 import { stageTone } from "@/modules/crm/labels";
-import { qrSvg } from "@/modules/crm/poster-qr";
 import { KIT_MODES, STUDENT_STATUSES, type FeeSnapshot } from "@/modules/admissions/rules";
-import { currentIdCard, currentWelcome } from "@/modules/students/service";
+import { currentIdCard } from "@/modules/students/service";
 import {
   DOCUMENT_STATUSES,
   documentChecklist,
   maskedIdProof,
   missingDocuments,
-  phoneEnding,
   sortTimeline,
   TIMELINE_ACTIONS,
-  WELCOME_MESSAGES,
   type TimelineItem,
 } from "@/modules/students/rules";
 import { Alert, Badge, ButtonLink, Card, cx, PageHeader } from "@/components/ui";
@@ -36,7 +33,6 @@ import {
   DocumentStatusActions,
   IdentityAction,
   ReissueIdCardAction,
-  ReissueWelcomeAction,
   SignOutEverywhereAction,
   StatusAction,
   TransferAction,
@@ -86,8 +82,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
   const missing = missingDocuments(checklist, s.documents);
   const status = STUDENT_STATUSES[s.status];
   const admittedId = Number(sp.admitted) || null;
-  const [welcome, card] = await Promise.all([currentWelcome(s.id), currentIdCard(s.id)]);
-  const welcomeSvg = welcome?.url ? await qrSvg(welcome.url) : null;
+  const card = await currentIdCard(s.id);
   const fees = seesFees ? (await feeSummaries([s.id], tz)).get(s.id) : undefined;
   const receiptId = Number(sp.receipt) || null;
   const waitingApproval = sp.approval === "1";
@@ -126,7 +121,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
         <div className="mb-6">
           <Alert tone="green">
             Admitted. Admission no. {s.admissionNo}.{" "}
-            <Link href={`/admin/print/admission/${admittedId}`} target="_blank" className="font-semibold underline">Print the admission slip</Link> (it has the welcome QR) and the{" "}
+            <Link href={`/admin/print/admission/${admittedId}`} target="_blank" className="font-semibold underline">Print the admission slip</Link> and the{" "}
             <Link href={`/admin/print/id-card/${s.id}`} target="_blank" className="font-semibold underline">ID card</Link>.
             {receiptId && <> First payment received: <Link href={`/admin/print/receipt/${receiptId}`} target="_blank" className="font-semibold underline">print the receipt</Link>.</>}
             {waitingApproval && <> The discount is above your limit, so the admission waits for a manager&apos;s approval (Fees → Discount approvals). Take the first payment after it is approved.</>}
@@ -464,32 +459,8 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
     return (
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
-          title="Welcome QR"
-          description={`The student scans it and confirms a code sent to the phone ending ${phoneEnding(s!.phone)}. Valid 7 days, one use.`}
-          actions={editable && welcome?.state !== "ok" && s!.status !== "DROPPED" && s!.status !== "ON_HOLD" && <ReissueWelcomeAction studentId={s!.id} first={!welcome} />}
-        >
-          {welcome?.state === "ok" && welcomeSvg ? (
-            <div className="flex flex-wrap items-center gap-6">
-              <div className="size-40 shrink-0 rounded-lg bg-white p-2 ring-1 ring-gray-950/10 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: welcomeSvg }} />
-              <div className="space-y-2 text-sm text-gray-600">
-                <p>Expires {whenLabel(welcome.row.expiresAt, now, tz)}.</p>
-                <p className="break-all text-xs text-gray-500">{welcome.url}</p>
-                <div className="flex flex-wrap gap-2">
-                  <ButtonLink href={`https://wa.me/${phoneDigits(s!.phone)}?text=${encodeURIComponent(`Hi ${s!.name.split(" ")[0]}! Tap to open your student account at ${settings.academy_name}: ${welcome.url}`)}`} target="_blank" variant="secondary" icon={ChatBubbleLeftRightIcon}>Send on WhatsApp</ButtonLink>
-                  {editable && <ReissueWelcomeAction studentId={s!.id} first={false} />}
-                </div>
-              </div>
-            </div>
-          ) : welcome?.state === "used" ? (
-            <p className="text-sm text-green-700">Account opened {welcome.row.usedAt ? whenLabel(welcome.row.usedAt, now, tz) : ""}.</p>
-          ) : (
-            <p className="text-sm text-gray-500">{welcome ? WELCOME_MESSAGES[welcome.state as Exclude<typeof welcome.state, "ok">] : "No welcome QR yet."}</p>
-          )}
-        </Card>
-
-        <Card
           title="ID card"
-          description="The card's QR identifies the student to staff and kiosks. It is never a password."
+          description="A printed card with the student's name, admission number and course details."
           actions={editable && <ReissueIdCardAction studentId={s!.id} first={!card} />}
         >
           {card ? (

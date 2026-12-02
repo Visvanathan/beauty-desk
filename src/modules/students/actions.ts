@@ -10,7 +10,7 @@ import { getSettings } from "@/modules/settings/service";
 import { branchScope, requireStaff, type StaffWithRole } from "@/modules/team/access";
 import type { FormState } from "@/modules/team/schemas";
 import { audit } from "@/modules/audit/log";
-import { issueIdCard, issueWelcomeCode, privateFolder } from "./service";
+import { issueIdCard, privateFolder } from "./service";
 import { closePlansForDrop, shiftStartDueDates } from "@/modules/fees/service";
 import { enrolmentStatusChange, ID_PROOF_TYPES, idProofLast4, isBlockedStatus, statusChangeProblem, transferProblem, type StudentStatusKey } from "./rules";
 
@@ -63,7 +63,6 @@ export async function changeStudentStatus(studentId: number, _s: FormState, fd: 
     if (move) await tx.enrolment.updateMany({ where: { studentId: student.id, status: { in: move.from } }, data: { status: move.to } });
     // fees follow: dropping closes the plans (unpaid instalments cancelled; a dropped course comes back only by a new admission)
     if (to === "DROPPED") await closePlansForDrop(tx, student.id);
-    if (isBlockedStatus(to)) await tx.welcomeCode.updateMany({ where: { studentId: student.id, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
   });
   if (isBlockedStatus(to)) await destroyAllSessions("STUDENT", student.id);
   await audit({ staffId: me.id, action: "student.status", entity: "student", entityId: student.id, changes: { status: [student.status, to], ...(reason && { reason }), ...(to === "ON_HOLD" && { holdUntil }) } });
@@ -184,19 +183,7 @@ export async function updateIdentity(studentId: number, _s: FormState, fd: FormD
   return { ok: "Saved." };
 }
 
-/** A new welcome QR (the old one stops working). Also used when the phone number on record was fixed. */
-export async function reissueWelcome(studentId: number): Promise<FormState> {
-  const me = await requireStaff("students.edit");
-  const student = await findStudent(me, studentId);
-  if (!student) return { error: "Student not found." };
-  if (isBlockedStatus(student.status)) return { error: "Make the student active first." };
-  await issueWelcomeCode(db, student.id, me.id);
-  await audit({ staffId: me.id, action: "student.welcome.issued", entity: "student", entityId: student.id });
-  refresh(student.id);
-  return { ok: "New welcome QR made. The old one no longer works." };
-}
-
-/** A new ID card (lost card): the old card's QR stops working at once. */
+/** A new ID card (lost card): the old card stops working at once. */
 export async function reissueIdCard(studentId: number): Promise<FormState> {
   const me = await requireStaff("students.edit");
   const student = await findStudent(me, studentId);
@@ -204,7 +191,7 @@ export async function reissueIdCard(studentId: number): Promise<FormState> {
   const card = await issueIdCard(db, student.id, me.id);
   await audit({ staffId: me.id, action: "student.idcard.issued", entity: "student", entityId: student.id, changes: { validUntil: card.validUntil?.toISOString().slice(0, 10) } });
   refresh(student.id);
-  return { ok: "New ID card ready to print. The old card no longer works." };
+  return { ok: "New ID card ready to print. The old card is no longer valid." };
 }
 
 /** Sign the student out on every device. */

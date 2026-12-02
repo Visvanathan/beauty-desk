@@ -57,7 +57,6 @@ model Staff {
   leadActivities   LeadActivity[]
   leadTasks        LeadTask[]          @relation("LeadTaskAssignee")
   admissions       Admission[]         @relation("AdmissionCounsellor")
-  checkIns         StaffCheckIn[]
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
 
@@ -73,10 +72,6 @@ model Branch {
   /// short code used in numbers, e.g. CHN in CHN-260142
   code              String          @unique @db.VarChar(10)
   address           String?         @db.VarChar(500)
-  lat               Decimal?        @db.Decimal(9, 6)
-  lng               Decimal?        @db.Decimal(9, 6)
-  /// metres around the map pin for the attendance location check (null = no check)
-  attendanceRadiusM Int?
   phone             String?         @db.VarChar(20)
   whatsapp          String?         @db.VarChar(20)
   email             String?         @db.VarChar(191)
@@ -91,14 +86,11 @@ model Branch {
   courses           CourseBranch[]
   batches           Batch[]
   leads             Lead[]
-  posters           EnquiryPoster[]
   students          Student[]
   payments          Payment[]
   receipts          Receipt[]
   refunds           Refund[]
   dayCloses         CashDayClose[]
-  kiosks            KioskDevice[]
-  staffCheckIns     StaffCheckIn[]
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
@@ -117,7 +109,6 @@ model StaffBranch {
 }
 
 // ───────────────────────── Sign-in ─────────────────────────
-// QR login tables (qr_login_requests, welcome_codes, id_cards, kiosk_devices) come in Phase 2.
 
 /// The three logins: staff (admin panel), students (portal) and parlour clients (portal).
 enum SessionKind {
@@ -127,11 +118,9 @@ enum SessionKind {
 }
 
 enum SignInMethod {
-  QR
   OTP
   PASSWORD
-  WELCOME
-  KIOSK_PIN
+  /// the staff mobile app, paired from the dashboard (Phase 14)
   APP
 }
 
@@ -146,10 +135,6 @@ model Session {
   clientId            Int?
   client              Client?      @relation(fields: [clientId], references: [id], onDelete: Cascade)
   method              SignInMethod @default(PASSWORD)
-  /// may approve QR sign-ins (OTP, password, welcome and app sessions)
-  trusted             Boolean      @default(false)
-  approvedBySessionId Int?
-  kioskId             Int?
   deviceLabel         String?      @db.VarChar(120)
   ip                  String?      @db.VarChar(45)
   userAgent           String?      @db.VarChar(500)
@@ -226,47 +211,6 @@ model StaffNotification {
 
   @@index([staffId, readAt])
   @@map("staff_notifications")
-}
-
-// ───────────────────────── QR login (docs/QR-LOGIN.md § Flow A) ─────────────────────────
-
-enum QrLoginStatus {
-  PENDING
-  SCANNED
-  APPROVED
-  DENIED
-  CONSUMED
-  EXPIRED
-}
-
-/// One web sign-in by QR. The code in the QR and the browser's bd_qr cookie are stored only as hashes.
-model QrLoginRequest {
-  id                Int           @id @default(autoincrement())
-  codeHash          String        @unique @db.Char(64)
-  browserSecretHash String        @db.Char(64)
-  audience          SessionKind
-  status            QrLoginStatus @default(PENDING)
-  /// 10–99, shown on the computer; the phone must pick it (staff only)
-  matchNumber       Int?
-  requesterIp       String?       @db.VarChar(45)
-  requesterAgent    String?       @db.VarChar(500)
-  requesterDevice   String?       @db.VarChar(120)
-  /// the phone session that scanned it
-  scannedSessionId  Int?
-  staffId           Int?
-  studentId         Int?
-  clientId          Int?
-  scannedByName     String?       @db.VarChar(120)
-  createdSessionId  Int?
-  scannedAt         DateTime?
-  decidedAt         DateTime?
-  consumedAt        DateTime?
-  expiresAt         DateTime
-  createdAt         DateTime      @default(now())
-
-  @@index([expiresAt])
-  @@index([browserSecretHash])
-  @@map("qr_login_requests")
 }
 
 // ───────────────────────── Courses (docs/modules/01-academy-management.md § 2) ─────────────────────────
@@ -347,7 +291,6 @@ model Course {
   trainers         TrainerCourse[]
   batches          Batch[]
   leads            LeadCourse[]
-  posters          EnquiryPoster[]
   enrolments       Enrolment[]
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
@@ -604,18 +547,16 @@ model ClassSession {
 
 // ───────────────────────── Enquiries (docs/modules/03-enquiries-crm.md) ─────────────────────────
 
-/// What kind of channel a source is. Automatic captures (website form, poster, later WhatsApp and
-/// Instagram) look their source up by kind, so the academy can rename sources freely.
+/// What kind of channel a source is. The website form looks its source up by kind, so the academy
+/// can rename sources freely. Every other source is picked by hand when a lead is added.
 enum LeadSourceKind {
   WEBSITE
-  POSTER
   PHONE
   WALK_IN
   REFERRAL
   INSTAGRAM
   FACEBOOK
   WHATSAPP
-  LEAD_ADS
   EVENT
   ADS
   OTHER
@@ -628,7 +569,6 @@ model LeadSource {
   isActive  Boolean         @default(true)
   sortOrder Int             @default(0)
   leads     Lead[]
-  posters   EnquiryPoster[]
 
   @@map("lead_sources")
 }
@@ -676,14 +616,12 @@ model Lead {
   city             String?           @db.VarChar(80)
   sourceId         Int
   source           LeadSource        @relation(fields: [sourceId], references: [id])
-  /// campaign, poster, ad name, event…
+  /// campaign, ad name, event…
   subSource        String?           @db.VarChar(120)
   /// utm_source, utm_medium, utm_campaign, utm_term, utm_content
   utm              Json?
   landingPage      String?           @db.VarChar(255)
   referrerName     String?           @db.VarChar(120)
-  posterId         Int?
-  poster           EnquiryPoster?    @relation(fields: [posterId], references: [id], onDelete: SetNull)
   branchId         Int?
   branch           Branch?           @relation(fields: [branchId], references: [id], onDelete: SetNull)
   stageId          Int
@@ -733,7 +671,6 @@ model Lead {
   @@index([ownerId, nextFollowUpAt])
   @@index([stageId])
   @@index([sourceId])
-  @@index([posterId])
   @@index([createdAt])
   @@map("leads")
 }
@@ -803,29 +740,6 @@ model LeadTask {
   @@map("lead_tasks")
 }
 
-/// A printed QR poster or standee. Its QR opens /e/<slug>, so every lead it brings is tagged with it.
-model EnquiryPoster {
-  id        Int        @id @default(autoincrement())
-  name      String     @db.VarChar(120)
-  slug      String     @unique @db.VarChar(60)
-  headline  String?    @db.VarChar(120)
-  sourceId  Int
-  source    LeadSource @relation(fields: [sourceId], references: [id])
-  subSource String?    @db.VarChar(120)
-  /// pre-selects the course on the form
-  courseId  Int?
-  course    Course?    @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  branchId  Int?
-  branch    Branch?    @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  scans     Int        @default(0)
-  isActive  Boolean    @default(true)
-  leads     Lead[]
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-
-  @@map("enquiry_posters")
-}
-
 // ───────────────────────── Phone OTP (docs/ARCHITECTURE.md § OTP) ─────────────────────────
 
 /// A one-time code sent to a phone. Only an HMAC of the code is stored; a code is used once.
@@ -845,29 +759,30 @@ model OtpCode {
   @@map("otp_codes")
 }
 
-// ───────────────────────── WhatsApp (CRM automations; the inbox comes in Phase 11) ─────────────────────────
+// ───────────────────────── WhatsApp (outgoing templates only) ─────────────────────────
 
 enum WhatsAppDirection {
   IN
   OUT
 }
 
-/// Every WhatsApp message the CRM sends or receives: auto-replies, reminders and replies from leads.
+/// Every WhatsApp template sent: phone codes, fee reminders, receipts and attendance alerts.
+/// Older rows may be IN or carry the retired enquiry automation kinds.
 model WhatsAppMessage {
   id           Int               @id @default(autoincrement())
   leadId       Int?
   lead         Lead?             @relation(fields: [leadId], references: [id], onDelete: SetNull)
   phone        String            @db.VarChar(16)
   direction    WhatsAppDirection
-  /// inbound | auto_reply | form_thanks | visit_reminder | no_answer | otp
+  /// otp | fee_reminder | fee_receipt | class_absent | attendance_low …
   kind         String            @db.VarChar(30)
   body         String?           @db.Text
   templateName String?           @db.VarChar(120)
   waMessageId  String?           @unique @db.VarChar(128)
-  /// sent | delivered | read | failed | skipped | received
+  /// sent | failed | skipped
   status       String            @default("sent") @db.VarChar(20)
   error        String?           @db.VarChar(300)
-  /// one per reminder (e.g. visit:12:2026-12-05T04:30:00.000Z), so it never goes twice
+  /// one per reminder (e.g. fee:42:-3), so it never goes twice
   dedupeKey    String?           @unique @db.VarChar(120)
   createdAt    DateTime          @default(now())
 
@@ -877,8 +792,6 @@ model WhatsAppMessage {
 }
 
 // ───────────────────────── Students and admissions (docs/modules/01-academy-management.md § 5–6) ─────────────────────────
-// The core of Phase 5, built early for "Convert to admission". Documents, consent signature,
-// welcome QR and ID cards follow in Phase 5; fee plans and payments (below) in Phase 6.
 
 enum StudentStatus {
   ACTIVE
@@ -942,7 +855,6 @@ model Student {
   admissions       Admission[]
   leads            Lead[]
   documents        StudentDocument[]
-  welcomeCodes     WelcomeCode[]
   idCards          IdCard[]
   payments         Payment[]
   receipts         Receipt[]
@@ -1067,34 +979,11 @@ model StudentDocument {
   @@map("student_documents")
 }
 
-/// Welcome QR (docs/QR-LOGIN.md § 5): one use, 7 days, only the newest works.
-/// The code is HMAC(AUTH_SECRET, nonce) so the admission slip can be printed again.
-model WelcomeCode {
-  id         Int       @id @default(autoincrement())
-  studentId  Int
-  student    Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  codeHash   String    @unique @db.Char(64)
-  nonce      String    @db.VarChar(40)
-  otpTries   Int       @default(0)
-  issuedById Int?
-  expiresAt  DateTime
-  usedAt     DateTime?
-  revokedAt  DateTime?
-  createdAt  DateTime  @default(now())
-
-  @@index([studentId])
-  @@map("welcome_codes")
-}
-
-/// Student ID card (docs/QR-LOGIN.md § 10). Reissue = new row, old one revoked.
-/// The code is HMAC(AUTH_SECRET, nonce), so the card can be printed again while a database copy alone
-/// can't make working codes. The QR is an identity, never a password.
+/// Printed student ID card: photo, name, admission number, valid until. Reissue = new row, old one revoked.
 model IdCard {
   id         Int       @id @default(autoincrement())
   studentId  Int
   student    Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  codeHash   String    @unique @db.Char(64)
-  nonce      String    @db.VarChar(40)
   validUntil DateTime? @db.Date
   issuedById Int?
   revokedAt  DateTime?
@@ -1256,7 +1145,7 @@ model PaymentAllocation {
 }
 
 /// Numbered per branch and financial year (MAIN/R/26-27/00042). Never edited; voided with a reason.
-/// The verify QR code is HMAC(AUTH_SECRET, nonce): only its hash is stored.
+/// The verification link code is HMAC(AUTH_SECRET, nonce): only its hash is stored.
 model Receipt {
   id           Int       @id @default(autoincrement())
   number       String    @unique @db.VarChar(40)
@@ -1423,7 +1312,7 @@ model CashDayClose {
 // ───────────────────────── Parlour clients ─────────────────────────
 
 /// A parlour client: the third login (docs/ARCHITECTURE.md § Three logins). Signs in with a phone
-/// code or by QR from a signed-in phone. Phase 13 adds the beauty profile, visits and spend
+/// code. Phase 13 adds the beauty profile, visits and spend
 /// (docs/DATABASE.md → clients).
 model Client {
   id         Int       @id @default(autoincrement())
@@ -1445,7 +1334,7 @@ model Client {
 }
 
 // ───────────────────────── Attendance (Phase 7) ─────────────────────────
-// docs/modules/01-academy-management.md § 7 and docs/QR-LOGIN.md § 7–9
+// docs/modules/01-academy-management.md § 7
 
 enum AttendanceStatus {
   PRESENT
@@ -1458,9 +1347,6 @@ enum AttendanceStatus {
 }
 
 enum AttendanceMethod {
-  CLASS_QR
-  ID_CARD
-  KIOSK
   MANUAL
   ONLINE_LIVE
   /// written when the register closed (absent, or leave when it was approved)
@@ -1477,13 +1363,8 @@ model Attendance {
   status         AttendanceStatus
   method         AttendanceMethod
   markedAt       DateTime         @default(now())
-  /// staff who marked it (null for the student's own scan, kiosk and automatic marks)
+  /// staff who marked it (null for online-live and automatic marks)
   markedById     Int?
-  /// the bd_dev cookie of the phone that scanned the class QR: one phone, one student per class
-  deviceId       String?          @db.VarChar(40)
-  kioskId        Int?
-  lat            Decimal?         @db.Decimal(9, 6)
-  lng            Decimal?         @db.Decimal(9, 6)
   /// set when a mark is changed after it was made (the old value is in the audit log)
   changedReason  String?          @db.VarChar(300)
   changedById    Int?
@@ -1493,8 +1374,6 @@ model Attendance {
   createdAt      DateTime         @default(now())
 
   @@unique([classSessionId, enrolmentId])
-  /// device ids are only set on class QR marks; Postgres lets the nulls repeat
-  @@unique([classSessionId, deviceId])
   @@index([enrolmentId, status])
   @@map("attendance")
 }
@@ -1537,44 +1416,4 @@ model AttendanceAlert {
 
   @@index([enrolmentId])
   @@map("attendance_alerts")
-}
-
-/// A shared computer at a branch: reception (attendance by ID card, staff check-in QR) or the lab.
-model KioskDevice {
-  id          Int       @id @default(autoincrement())
-  name        String    @db.VarChar(80)
-  branchId    Int
-  branch      Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  /// SHA-256 of the bd_kiosk cookie
-  tokenHash   String    @unique @db.Char(64)
-  /// ATTENDANCE and / or STAFF
-  modes       String[]  @default([])
-  isActive    Boolean   @default(true)
-  lastSeenAt  DateTime?
-  createdById Int?
-  createdAt   DateTime  @default(now())
-
-  @@index([branchId])
-  @@map("kiosk_devices")
-}
-
-/// Staff arrival and leaving, from the rotating check-in QR on a kiosk or the branch poster.
-model StaffCheckIn {
-  id          Int       @id @default(autoincrement())
-  staffId     Int
-  staff       Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
-  branchId    Int
-  branch      Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  /// the academy's calendar date
-  date        DateTime  @db.Date
-  checkInAt   DateTime
-  checkOutAt  DateTime?
-  /// KIOSK (rotating code) or POSTER (printed code, location checked)
-  method      String    @db.VarChar(10)
-  lateMinutes Int       @default(0)
-  createdAt   DateTime  @default(now())
-
-  @@unique([staffId, date])
-  @@index([branchId, date])
-  @@map("staff_check_ins")
 }

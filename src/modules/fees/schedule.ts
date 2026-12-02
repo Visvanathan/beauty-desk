@@ -84,8 +84,6 @@ export async function runFeeSchedule() {
         phone: s.phone,
         kind: "fee_reminder",
         template: { name: settings.fee_reminder_template, params: [s.name.split(" ")[0], formatINR(balance), formatDay(isoDate(i.dueDate), { year: true }), link] },
-        summary: `Fee reminder: ${i.label} ${formatINR(balance)} due ${isoDate(i.dueDate)}`,
-        dedupeKey: `fee:${i.id}:${offset}`,
       });
       // sent, skipped or a repeat: either way this offset is done
       if (res.status !== "failed") {

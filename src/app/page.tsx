@@ -1,73 +1,196 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpRightIcon, CheckIcon, ClockIcon, SparklesIcon, StarIcon } from "@heroicons/react/24/outline";
+import { ArrowRightIcon, CheckIcon, PlusIcon, StarIcon } from "@heroicons/react/24/solid";
 import { db } from "@/lib/db";
-import { formatINR } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
-import { BrandStyle } from "@/components/brand-style";
-import { PublicHeader, PublicFooter } from "@/components/public-site";
+import { HOME, IMAGES } from "@/content/site";
+import { btn, btnOutline, container, CourseCard, Eyebrow, Photo, PublicShell, SectionHead } from "@/components/public-site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings();
-  return { title: `${settings.academy_name} | Learn beauty. Build your future.`, description: settings.tagline };
+  return { title: `${settings.academy_name} · Professional beauty courses`, description: settings.tagline };
 }
 
-function duration(value: number, unit: string) {
-  const label = unit.toLowerCase();
-  return `${value} ${value === 1 ? label.slice(0, -1) : label}`;
-}
-
-const eyebrow = "flex items-center gap-3 text-[10px] font-bold tracking-[.24em] text-primary";
-const cta = "inline-flex items-center gap-3 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-lg";
-const starIcons = <span className="flex gap-0.5 text-[#b38b53]">{[1, 2, 3, 4, 5].map((n) => <StarIcon key={n} className="h-3.5 w-3.5 fill-current" />)}</span>;
+const stars = (
+  <span className="flex gap-0.5 text-amber-500" aria-label="5 out of 5">
+    {[1, 2, 3, 4, 5].map((n) => <StarIcon key={n} className="size-4" />)}
+  </span>
+);
 
 export default async function HomePage() {
   const settings = await getSettings();
   const courses = await db.course.findMany({
-    where: { status: "PUBLISHED", featured: true },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }], take: 3,
-    select: { id: true, name: true, slug: true, summary: true, durationValue: true, durationUnit: true, fee: true, image: true, category: { select: { name: true } } },
+    where: { status: "PUBLISHED" },
+    orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
+    take: 3,
+    select: { id: true, name: true, slug: true, summary: true, durationValue: true, durationUnit: true, fee: true, image: true, level: true, category: { select: { name: true } } },
   });
+
   return (
-    <main className="overflow-hidden bg-surface text-ink">
-      <BrandStyle settings={settings} />
-      <div className="flex items-center justify-center gap-2 bg-secondary px-4 py-2 text-center text-[10px] font-medium tracking-wide text-white sm:text-xs"><SparklesIcon className="h-4 w-4 text-accent" /> A new skill can change everything <span className="text-white/40">·</span> Admissions now open</div>
-      <PublicHeader settings={settings} />
-
-      <section className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 pb-16 pt-8 lg:min-h-[610px] lg:grid-cols-[.95fr_1.05fr] lg:px-10 lg:pb-24 lg:pt-10">
-        <div className="relative z-10 max-w-xl">
-          <div className={eyebrow}><span className="h-px w-7 bg-primary" /> YOUR NEXT CHAPTER STARTS HERE</div>
-          <h1 className="mt-6 font-[family-name:var(--font-cormorant)] text-[clamp(3.6rem,8vw,6.6rem)] leading-[.88] tracking-[-.045em] text-secondary">Make your<br />passion your <em className="font-medium text-primary">profession.</em></h1>
-          <p className="mt-7 max-w-md text-base leading-7 text-muted">{settings.tagline} Learn by doing, grow with expert mentors, and graduate ready to make your mark.</p>
-          <div className="mt-8 flex flex-wrap items-center gap-5"><Link href="/courses" className={cta}>Explore our courses <ArrowRightIcon className="h-4 w-4" /></Link><a href="#approach" className="inline-flex items-center gap-2 text-sm font-medium text-secondary hover:text-primary"><span className="grid h-9 w-9 place-items-center rounded-full border border-line text-primary">↓</span> Get to know us</a></div>
-          <div className="mt-10 flex items-center gap-3"><div className="flex -space-x-2"><span className="grid h-9 w-9 place-items-center rounded-full border-2 border-surface bg-[#ead4c5] text-xs font-semibold text-secondary">R</span><span className="grid h-9 w-9 place-items-center rounded-full border-2 border-surface bg-[#c9d2c4] text-xs font-semibold text-secondary">A</span><span className="grid h-9 w-9 place-items-center rounded-full border-2 border-surface bg-[#e8c2b0] text-xs font-semibold text-secondary">M</span><span className="grid h-9 w-9 place-items-center rounded-full border-2 border-surface bg-accent text-xs font-semibold text-primary">+</span></div><div>{starIcons}<p className="mt-1 text-xs text-muted">Built around real hands-on learning</p></div></div>
+    <PublicShell settings={settings}>
+      {/* Hero */}
+      <section className="relative overflow-hidden">
+        <div aria-hidden className="pointer-events-none absolute -left-40 top-20 size-[32rem] rounded-full bg-accent/60 blur-3xl" />
+        <div className={`${container} relative grid items-center gap-14 py-14 lg:grid-cols-[1.05fr_.95fr] lg:py-24`}>
+          <div>
+            <Eyebrow>{HOME.eyebrow}</Eyebrow>
+            <h1 className="mt-6 font-serif text-[clamp(3.2rem,7vw,5.75rem)] font-semibold leading-[.95] tracking-tight text-secondary">
+              {HOME.title[0]}<br /><em className="font-medium text-primary">{HOME.title[1]}</em>
+            </h1>
+            <p className="mt-7 max-w-xl text-lg leading-8 text-muted">{HOME.intro}</p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link href="/courses" className={btn}>Explore courses <ArrowRightIcon className="size-4" /></Link>
+              <Link href="/enquiry" className={btnOutline}>Book a free demo</Link>
+            </div>
+            <div className="mt-10 flex items-center gap-4">
+              <div className="flex -space-x-3">
+                {["P", "A", "M", "R"].map((l, i) => (
+                  <span key={l} className={`grid size-10 place-items-center rounded-full border-2 border-surface text-sm font-semibold text-secondary ${["bg-[#ead4c5]", "bg-[#d8dccb]", "bg-[#e8c2b0]", "bg-[#d9cfe0]"][i]}`}>{l}</span>
+                ))}
+              </div>
+              <div>
+                {stars}
+                <p className="mt-1 text-sm text-muted">Loved by 2,500+ graduates</p>
+              </div>
+            </div>
+          </div>
+          <div className="relative mx-auto w-full max-w-lg">
+            <Photo src={IMAGES.hero} className="aspect-[4/5] rounded-t-[999px] rounded-b-[2rem] shadow-pop" />
+            <div className="absolute -left-4 bottom-10 rounded-2xl bg-card p-4 shadow-lift sm:-left-10">
+              <p className="font-serif text-3xl font-semibold text-secondary">12</p>
+              <p className="text-xs font-medium text-muted">students per batch, max</p>
+            </div>
+            <div className="absolute -right-3 top-12 flex items-center gap-3 rounded-2xl bg-card p-4 shadow-lift sm:-right-8">
+              <span className="grid size-10 place-items-center rounded-full bg-accent text-primary"><CheckIcon className="size-5" /></span>
+              <p className="text-sm leading-5 text-secondary"><b>Pro kit included</b><br /><span className="text-muted">with career courses</span></p>
+            </div>
+          </div>
         </div>
-        <div className="relative mx-auto h-[400px] w-full max-w-xl sm:h-[510px] lg:h-[560px]">
-          <div className="absolute inset-0 overflow-hidden rounded-[46%_46%_5px_5px] bg-[#e9d4c5]" style={{ backgroundImage: "linear-gradient(180deg, transparent 50%, rgba(29,26,22,.18)), url('https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1200&q=85')", backgroundSize: "cover", backgroundPosition: "center" }} />
-          <div className="absolute bottom-8 left-[-14px] flex items-center gap-3 rounded-sm bg-card px-4 py-3 shadow-soft sm:bottom-12 sm:left-[-36px]"><span className="h-2 w-2 rounded-full bg-primary" /><span className="text-[9px] leading-4 tracking-[.15em] text-muted">LEARN THE ART.<br /><b className="text-secondary">OWN YOUR FUTURE.</b></span></div>
-          <div className="absolute right-[-5px] top-10 flex items-center gap-3 rounded-sm bg-card/95 p-3.5 shadow-soft backdrop-blur sm:right-[-20px] sm:top-16"><span className="grid h-10 w-10 place-items-center rounded-full bg-accent text-primary"><SparklesIcon className="h-5 w-5" /></span><span className="text-xs leading-5 text-muted"><b className="text-secondary">Your talent,</b><br />with a little direction.</span></div>
-          <span className="absolute bottom-2 right-1 text-[10px] font-semibold tracking-[.2em] text-white">01 <i className="mx-2 inline-block h-px w-8 bg-white/60 align-middle" /> 04</span>
-        </div>
-        <a href="#courses" className="absolute bottom-6 left-10 hidden items-center gap-2 text-[9px] font-semibold tracking-[.2em] text-muted lg:flex"><ArrowDownIcon className="h-4 w-4" /> SCROLL TO EXPLORE</a>
       </section>
 
-      <section className="border-y border-line bg-card"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-12 gap-y-5 px-5 py-7 md:justify-between lg:px-10"><div><b className="font-[family-name:var(--font-cormorant)] text-2xl text-secondary">Learn</b><span className="ml-2 text-xs text-muted">by doing, every day</span></div><div><b className="font-[family-name:var(--font-cormorant)] text-2xl text-secondary">Small</b><span className="ml-2 text-xs text-muted">batches, real attention</span></div><div><b className="font-[family-name:var(--font-cormorant)] text-2xl text-secondary">Industry</b><span className="ml-2 text-xs text-muted">ready from day one</span></div><Link className="inline-flex items-center gap-2 text-xs font-semibold text-primary" href="/enquiry">Come see for yourself <ArrowUpRightIcon className="h-4 w-4" /></Link></div></section>
-
-      <section className="mx-auto max-w-7xl px-5 py-20 lg:px-10 lg:py-28" id="courses">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-6"><div><div className={eyebrow}><span className="h-px w-7 bg-primary" /> FIND YOUR THING</div><h2 className="mt-4 font-[family-name:var(--font-cormorant)] text-5xl leading-[.98] tracking-tight text-secondary sm:text-6xl">A craft you love.<br /><em className="text-primary">A career you shape.</em></h2></div><Link href="/courses" className="inline-flex items-center gap-2 pb-1 text-sm font-semibold text-secondary transition hover:text-primary">See all courses <ArrowRightIcon className="h-4 w-4" /></Link></div>
-        {courses.length ? <div className="grid gap-6 md:grid-cols-3">{courses.map((course, index) => <article className="group overflow-hidden border border-line bg-card transition duration-300 hover:-translate-y-1 hover:shadow-lift" key={course.id}>
-          <div className="relative h-64 overflow-hidden bg-[#e9d4c5]" style={course.image ? { backgroundImage: `linear-gradient(180deg, transparent 50%, rgba(20,16,13,.3)), url("${course.image}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}><span className="absolute left-4 top-4 text-xs font-medium text-white/80">{String(index + 1).padStart(2, "0")}</span><span className="absolute bottom-4 left-4 rounded-full bg-card/90 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-secondary">{course.category.name}</span></div>
-          <div className="p-6"><h3 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold text-secondary">{course.name}</h3><p className="mt-2 min-h-12 text-sm leading-6 text-muted">{course.summary || "Build practical skills with expert guidance and hands-on studio learning."}</p><div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-xs text-muted"><span className="inline-flex items-center gap-1.5"><ClockIcon className="h-4 w-4" />{duration(course.durationValue, course.durationUnit)}</span>{Number(course.fee) > 0 && <span>From {formatINR(course.fee)}</span>}</div><Link href={course.slug ? `/courses/${course.slug}` : "/courses"} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-primary">Course details <ArrowUpRightIcon className="h-4 w-4 transition group-hover:translate-x-0.5" /></Link></div>
-        </article>)}</div> : <div className="border border-line bg-card p-7"><p className="text-sm text-muted">There are no featured courses right now.</p><Link href="/courses" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-primary">View all published courses <ArrowRightIcon className="h-4 w-4" /></Link></div>}
+      {/* Stats */}
+      <section className="border-y border-line bg-card">
+        <dl className={`${container} grid grid-cols-2 gap-8 py-10 lg:grid-cols-4`}>
+          {HOME.stats.map((s) => (
+            <div key={s.label} className="text-center lg:text-left">
+              <dt className="sr-only">{s.label}</dt>
+              <dd className="font-serif text-4xl font-semibold text-secondary sm:text-5xl">{s.value}</dd>
+              <dd className="mt-1 text-sm text-muted">{s.label}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
-      <section className="grid bg-[#eee8de] lg:grid-cols-2" id="approach"><div className="relative min-h-[360px] overflow-hidden bg-[#bba796] sm:min-h-[480px]" style={{ backgroundImage: "linear-gradient(0deg, rgba(29,26,22,.56), transparent 68%), url('https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1200&q=85')", backgroundSize: "cover", backgroundPosition: "center" }}><div className="absolute bottom-10 left-7 text-white sm:bottom-14 sm:left-12"><span className="text-[10px] tracking-[.25em]">YOUR JOURNEY,</span><p className="mt-2 font-[family-name:var(--font-cormorant)] text-5xl leading-[.9]">beautifully<br />in motion.</p></div></div><div className="flex items-center px-7 py-16 sm:px-14 lg:px-16"><div className="max-w-lg"><div className={eyebrow}><span className="h-px w-7 bg-primary" /> MORE THAN A CLASSROOM</div><h2 className="mt-5 font-[family-name:var(--font-cormorant)] text-5xl leading-[.98] text-secondary">Confidence comes<br />from <em className="text-primary">doing.</em></h2><p className="mt-5 text-sm leading-7 text-muted">Beautiful work takes practice. Here, you spend less time watching and more time creating, with mentors who know the craft and care about your progress.</p><ul className="my-7 space-y-3 text-sm text-secondary"><li className="flex items-center gap-3"><CheckIcon className="h-4 w-4 text-primary" />Practice on real models and clients</li><li className="flex items-center gap-3"><CheckIcon className="h-4 w-4 text-primary" />Learn from working beauty professionals</li><li className="flex items-center gap-3"><CheckIcon className="h-4 w-4 text-primary" />Build a portfolio while you learn</li></ul><Link href="/enquiry" className={cta}>Take the first step <ArrowRightIcon className="h-4 w-4" /></Link></div></div></section>
+      {/* Crafts */}
+      <section className={`${container} py-20 lg:py-28`}>
+        <SectionHead eyebrow="What you can learn" title={<>Four crafts. <em className="text-primary">One studio.</em></>} intro="Start with one discipline or combine them into a complete beauty career. Every programme mixes technique, product knowledge and client care." />
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {HOME.crafts.map((c) => (
+            <Link key={c.title} href="/courses" className="group">
+              <Photo src={c.image} shade className="aspect-[3/4] rounded-3xl transition duration-500 group-hover:shadow-lift">
+                <div className="absolute inset-x-0 bottom-0 p-6 text-white">
+                  <h3 className="font-serif text-2xl font-semibold">{c.title}</h3>
+                  <p className="mt-2 text-sm leading-6 text-white/85">{c.text}</p>
+                </div>
+              </Photo>
+            </Link>
+          ))}
+        </div>
+      </section>
 
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:grid-cols-[1.3fr_.7fr] md:items-center lg:px-10 lg:py-24" id="stories"><div className="relative pl-10 sm:pl-16"><span className="absolute left-0 top-[-2.3rem] font-[family-name:var(--font-cormorant)] text-8xl leading-none text-primary/20">“</span>{starIcons}<blockquote className="mt-5 max-w-3xl font-[family-name:var(--font-cormorant)] text-3xl leading-tight text-secondary sm:text-4xl">I came in with a love for makeup. I left with the confidence to make it my work.</blockquote><div className="mt-6 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-accent font-semibold text-primary">S</span><span className="text-xs"><b className="block text-secondary">A student, just like you</b><span className="mt-1 block text-muted">Professional Makeup Artistry</span></span></div></div><div className="border-l border-line pl-8 font-[family-name:var(--font-cormorant)] text-3xl leading-tight text-secondary md:pl-12">Every great career<br />begins with a <em className="text-primary">yes.</em><Link href="/enquiry" className="mt-5 flex items-center gap-2 font-sans text-sm font-semibold text-primary">Say yes to yours <ArrowRightIcon className="h-4 w-4" /></Link></div></section>
+      {/* Courses */}
+      {courses.length > 0 && (
+        <section className="bg-card py-20 lg:py-28">
+          <div className={container}>
+            <SectionHead
+              eyebrow="Popular courses"
+              title={<>Find the course <em className="text-primary">that fits you.</em></>}
+              action={<Link href="/courses" className="inline-flex items-center gap-2 text-sm font-semibold text-secondary hover:text-primary">See all courses <ArrowRightIcon className="size-4" /></Link>}
+            />
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {courses.map((course) => <CourseCard key={course.id} course={course} />)}
+            </div>
+          </div>
+        </section>
+      )}
 
-      <section className="bg-secondary px-5 py-16 text-white sm:py-20"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 md:flex-row md:items-end lg:px-10"><div><div className="flex items-center gap-3 text-[10px] font-bold tracking-[.24em] text-accent"><span className="h-px w-7 bg-accent" /> YOUR FUTURE IS CALLING</div><h2 className="mt-5 font-[family-name:var(--font-cormorant)] text-5xl leading-[.95] sm:text-6xl">Let’s make something<br /><em className="text-[#dca58f]">beautiful of it.</em></h2></div><div className="max-w-sm"><p className="mb-5 text-sm leading-6 text-white/65">Tell us what you dream of doing. We’ll help you find the course that gets you there.</p><Link href="/enquiry" className="inline-flex items-center gap-3 rounded-full bg-card px-6 py-3.5 text-sm font-semibold text-secondary transition hover:-translate-y-0.5">Talk to a course advisor <ArrowRightIcon className="h-4 w-4" /></Link></div></div></section>
+      {/* Why us */}
+      <section className={`${container} grid items-center gap-14 py-20 lg:grid-cols-2 lg:py-28`}>
+        <Photo src={IMAGES.studio} className="aspect-[5/4] rounded-[2rem]" />
+        <div>
+          <Eyebrow>Why students choose us</Eyebrow>
+          <h2 className="mt-4 font-serif text-4xl font-semibold leading-[1.05] text-secondary sm:text-5xl">Confidence comes from <em className="text-primary">doing.</em></h2>
+          <div className="mt-10 grid gap-8 sm:grid-cols-2">
+            {HOME.pillars.map((p, i) => (
+              <div key={p.title}>
+                <span className="font-serif text-xl font-semibold text-primary">0{i + 1}</span>
+                <h3 className="mt-2 text-lg font-semibold text-secondary">{p.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-muted">{p.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-      <PublicFooter settings={settings} />
-    </main>
+      {/* How it works */}
+      <section className="bg-secondary py-20 text-on-dark lg:py-28">
+        <div className={container}>
+          <div className="mb-14 max-w-2xl">
+            <Eyebrow light>How to join</Eyebrow>
+            <h2 className="mt-4 font-serif text-4xl font-semibold leading-tight text-white sm:text-5xl">From first call to first client, in four steps.</h2>
+          </div>
+          <ol className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {HOME.steps.map((s, i) => (
+              <li key={s.title} className="rounded-3xl border border-line-dark bg-white/[.03] p-7">
+                <span className="grid size-11 place-items-center rounded-full bg-accent font-serif text-xl font-bold text-secondary">{i + 1}</span>
+                <h3 className="mt-6 text-lg font-semibold text-white">{s.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-on-dark-muted">{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section className={`${container} py-20 lg:py-28`}>
+        <SectionHead center eyebrow="Student stories" title={<>Real students. <em className="text-primary">Real careers.</em></>} />
+        <div className="grid gap-6 lg:grid-cols-3">
+          {HOME.testimonials.map((t) => (
+            <figure key={t.name} className="flex flex-col rounded-3xl border border-line bg-card p-8">
+              {stars}
+              <blockquote className="mt-5 flex-1 font-serif text-2xl leading-snug text-secondary">&ldquo;{t.quote}&rdquo;</blockquote>
+              <figcaption className="mt-8 flex items-center gap-3 border-t border-line pt-6">
+                <span className="grid size-11 place-items-center rounded-full bg-accent font-semibold text-primary">{t.name[0]}</span>
+                <span className="text-sm"><b className="block text-secondary">{t.name}</b><span className="text-muted">{t.course}</span></span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="bg-card py-20 lg:py-28">
+        <div className={`${container} grid gap-12 lg:grid-cols-[.8fr_1.2fr]`}>
+          <div>
+            <Eyebrow>Questions</Eyebrow>
+            <h2 className="mt-4 font-serif text-4xl font-semibold leading-tight text-secondary sm:text-5xl">Good to know before you join.</h2>
+            <p className="mt-5 max-w-sm text-base leading-7 text-muted">Can&apos;t find your answer? Our counsellors are happy to help.</p>
+            <Link href="/contact" className={`${btnOutline} mt-8`}>Contact us</Link>
+          </div>
+          <div className="divide-y divide-line border-y border-line">
+            {HOME.faqs.map((f, i) => (
+              <details key={f.q} className="group py-6" open={i === 0}>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-lg font-semibold text-secondary">
+                  {f.q}
+                  <PlusIcon className="size-5 shrink-0 text-primary transition group-open:rotate-45" />
+                </summary>
+                <p className="mt-3 max-w-2xl text-[15px] leading-7 text-muted">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+      <div className="h-16 lg:h-24" />
+    </PublicShell>
   );
 }

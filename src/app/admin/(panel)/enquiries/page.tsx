@@ -50,7 +50,6 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
     ...(num("stage") ? [{ stageId: num("stage")! }] : []),
     ...(num("source") ? [{ sourceId: num("source")! }] : []),
     ...(num("course") ? [{ courses: { some: { courseId: num("course")! } } }] : []),
-    ...(num("poster") ? [{ posterId: num("poster")! }] : []),
     ...(owner === "me" ? [{ ownerId: me.id }] : owner === "none" ? [{ ownerId: null }] : Number(owner) ? [{ ownerId: Number(owner) }] : []),
     ...(str("temp") in TEMPERATURES ? [{ temperature: str("temp") as keyof typeof TEMPERATURES }] : []),
     ...(flag === "overdue" ? [{ nextFollowUpAt: { lt: now } }] : []),
@@ -69,7 +68,6 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
         stage: true,
         source: { select: { name: true } },
         owner: { select: { name: true } },
-        poster: { select: { name: true } },
         courses: { include: { course: { select: { name: true } } } },
       },
     }),
@@ -79,20 +77,20 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
 
   const keep = (extra: Record<string, string | number | undefined>) => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...Object.fromEntries(["q", "tab", "stage", "source", "course", "owner", "temp", "flag", "poster", "perPage", "pipeline"].map((k) => [k, str(k)])), ...extra })) {
+    for (const [k, v] of Object.entries({ ...Object.fromEntries(["q", "tab", "stage", "source", "course", "owner", "temp", "flag", "perPage", "pipeline"].map((k) => [k, str(k)])), ...extra })) {
       if (v !== undefined && v !== "" && v !== null) params.set(k, String(v));
     }
     const s = params.toString();
     return `/admin/enquiries${s ? `?${s}` : ""}`;
   };
-  const filtersOn = ["stage", "source", "course", "owner", "temp", "flag", "poster"].some((k) => str(k));
+  const filtersOn = ["stage", "source", "course", "owner", "temp", "flag"].some((k) => str(k));
 
   return (
     <>
       <PageHeader
         breadcrumbs={[{ label: "Enquiries" }]}
         title="Enquiries"
-        description={bridal ? "Bridal and event enquiries for the parlour: quote, trial, advance, booked." : me.role.ownRecordsOnly ? "Your leads. New enquiries given to you appear here." : "Every enquiry from the website, posters, calls and walk-ins."}
+        description={bridal ? "Bridal and event enquiries for the parlour: quote, trial, advance, booked." : me.role.ownRecordsOnly ? "Your leads. New enquiries given to you appear here." : "Every enquiry from the website, calls and walk-ins."}
         actions={
           <>
             {o.canAssign && <AssignButton staff={o.staff} bulkFrom="lead-bulk" />}
@@ -151,7 +149,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
             <option value="stale">Stale</option>
           </Select>
           <button type="submit" className="rounded-lg bg-white px-3 py-2 font-semibold shadow-sm ring-1 ring-gray-950/10 hover:bg-gray-50">Filter</button>
-          {filtersOn && <Link href={keep({ stage: "", source: "", course: "", owner: "", temp: "", flag: "", poster: "", page: undefined })} className="px-2 text-gray-500 hover:text-gray-700">Clear</Link>}
+          {filtersOn && <Link href={keep({ stage: "", source: "", course: "", owner: "", temp: "", flag: "", page: undefined })} className="px-2 text-gray-500 hover:text-gray-700">Clear</Link>}
         </form>
 
         <Table
@@ -188,7 +186,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
                 </td>
                 <td className="text-gray-600">
                   {l.source.name}
-                  {(l.poster?.name || l.subSource) && <p className="max-w-40 truncate text-xs text-gray-400">{l.poster?.name ?? l.subSource}</p>}
+                  {l.subSource && <p className="max-w-40 truncate text-xs text-gray-400">{l.subSource}</p>}
                 </td>
                 <td>
                   <Badge tone={stageTone(l.stage.color)}>{l.stage.name}</Badge>

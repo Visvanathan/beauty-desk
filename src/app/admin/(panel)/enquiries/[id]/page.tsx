@@ -28,14 +28,6 @@ import { LeadDetailsForm } from "./details-form";
 
 export const metadata: Metadata = { title: "Lead" };
 
-const WA_KINDS: Record<string, string> = {
-  auto_reply: "Auto-reply with the course menu",
-  form_thanks: "Thank-you after the form",
-  visit_reminder: "Visit reminder",
-  no_answer: "“We tried calling you”",
-};
-const WA_STATUS: Record<string, string> = { sending: "Sending", sent: "Sent", delivered: "Delivered", read: "Read", failed: "Failed", skipped: "Not sent", received: "Received" };
-
 const ACTIVITY_ICONS: Record<keyof typeof ACTIVITY_LABELS, Icon> = {
   NOTE: ChatBubbleLeftEllipsisIcon,
   CALL: PhoneIcon,
@@ -58,11 +50,9 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/adm
           source: true,
           owner: { select: { id: true, name: true } },
           branch: { select: { name: true } },
-          poster: { select: { id: true, name: true } },
           courses: { include: { course: { select: { id: true, name: true } } } },
           activities: { orderBy: { createdAt: "desc" }, include: { staff: { select: { name: true } } } },
           tasks: { orderBy: [{ doneAt: { sort: "asc", nulls: "first" } }, { dueAt: "asc" }], include: { assignedTo: { select: { name: true } } } },
-          whatsappMessages: { orderBy: { createdAt: "desc" }, take: 20 },
           student: { select: { id: true, name: true, admissionNo: true } },
         },
       })
@@ -105,7 +95,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/adm
             {lead.temperature && <Badge tone={TEMPERATURES[lead.temperature].tone}>{TEMPERATURES[lead.temperature].label}</Badge>}
             {lead.phone && <a href={tel!} className="font-medium hover:text-primary-600">{formatPhone(lead.phone)}</a>}
             <span className="text-gray-400">·</span>
-            <span>{lead.source.name}{lead.poster ? `: ${lead.poster.name}` : lead.subSource ? `: ${lead.subSource}` : ""}</span>
+            <span>{lead.source.name}{lead.subSource ? `: ${lead.subSource}` : ""}</span>
             <span className="text-gray-400">·</span>
             <span>{lead.owner ? lead.owner.name : <span className="text-amber-600">Unassigned</span>}</span>
           </span>
@@ -273,24 +263,6 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/adm
               </ul>
             )}
           </Card>
-
-          {lead.whatsappMessages.length > 0 && (
-            <Card title="WhatsApp" description="Automatic messages and replies. The full chat comes with the inbox." bodyClassName="p-0">
-              <ul className="divide-y divide-gray-950/5">
-                {lead.whatsappMessages.map((m) => (
-                  <li key={m.id} className="px-6 py-3 text-sm">
-                    <p className="flex items-center justify-between gap-2 text-xs text-gray-500">
-                      <span>{m.direction === "IN" ? "From them" : WA_KINDS[m.kind] ?? "Sent"}</span>
-                      <span className={cx(m.status === "failed" ? "text-red-600" : m.status === "skipped" ? "text-amber-600" : "")}>{WA_STATUS[m.status] ?? m.status}</span>
-                    </p>
-                    {m.body && <p className="mt-0.5 line-clamp-3 text-gray-950">{m.body}</p>}
-                    {m.error && <p className="mt-0.5 text-xs text-red-600">{m.error}</p>}
-                    <p className="mt-0.5 text-xs text-gray-400">{whenLabel(m.createdAt, now, o.tz)}</p>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
 
           <Card title="Details">
             <dl className="space-y-3 text-sm">

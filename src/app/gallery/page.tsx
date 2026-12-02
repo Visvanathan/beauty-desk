@@ -1,11 +1,25 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { db } from "@/lib/db";
-import { PublicSite } from "@/components/public-site";
 import { getSettings } from "@/modules/settings/service";
+import { GALLERY } from "@/content/site";
+import { Photo, PublicSite } from "@/components/public-site";
 
 export const metadata: Metadata = { title: "Gallery" };
+
+const SHAPES = ["aspect-[4/5]", "aspect-square", "aspect-[3/4]"];
+
 export default async function GalleryPage() {
-  const [s, courses] = await Promise.all([getSettings(), db.course.findMany({ where: { status: "PUBLISHED", image: { not: null } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { name: true, slug: true, image: true, category: { select: { name: true } } } })]);
-  return <PublicSite settings={s} eyebrow="A GLIMPSE OF WHAT WE DO" title="A little inspiration for your next chapter." intro="Explore the crafts you can learn at our academy. Each programme is built around practical skills and the joy of creating.">{courses.length ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{courses.map((c) => <Link href={`/courses/${c.slug}`} key={c.slug} className="group overflow-hidden border border-line bg-card"><div className="h-64 bg-[#ead4c5] bg-cover bg-center transition duration-500 group-hover:scale-[1.02]" style={{ backgroundImage: `url("${c.image}")` }} /><div className="p-5"><span className="text-[10px] font-bold tracking-widest text-primary">{c.category.name}</span><h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-2xl text-secondary">{c.name}</h2></div></Link>)}</div> : <div className="border border-line bg-card p-8 text-sm leading-7 text-muted">Our course gallery is being refreshed. <Link className="font-semibold text-primary" href="/courses">Explore the programmes</Link> and see what you could learn.</div>}</PublicSite>;
+  const s = await getSettings();
+  return (
+    <PublicSite settings={s} eyebrow="Gallery" title="Inside the studio." intro="A look at everyday life at the academy: practicals, portfolio shoots and the work our students create.">
+      <div className="columns-1 gap-5 sm:columns-2 lg:columns-3">
+        {GALLERY.map((g, i) => (
+          <figure key={g.caption} className="mb-5 break-inside-avoid">
+            <Photo src={g.image} shade className={`${SHAPES[i % 3]} rounded-3xl`}>
+              <figcaption className="absolute bottom-0 left-0 p-5 text-sm font-semibold text-white">{g.caption}</figcaption>
+            </Photo>
+          </figure>
+        ))}
+      </div>
+    </PublicSite>
+  );
 }

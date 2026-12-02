@@ -1,6 +1,5 @@
 "use server";
 
-import { after } from "next/server";
 import * as z from "zod";
 import { db } from "@/lib/db";
 import { isIsoDate } from "@/lib/dates";
@@ -11,7 +10,6 @@ import { enquiryOtpOn, sendOtp, verifyOtp } from "@/modules/otp/service";
 import { EVENT_TYPES } from "./labels";
 import { normalisePhone } from "./rules";
 import { captureLead, sourceForKind } from "./service";
-import { afterWebsiteEnquiry } from "./automations";
 
 export type EnquiryState = { sent?: boolean; error?: string; errors?: Record<string, string[] | undefined>; values?: Record<string, string> } | undefined;
 
@@ -48,7 +46,7 @@ export async function sendEnquiryCode(phoneInput: string): Promise<{ ok?: boolea
 }
 
 /**
- * The public enquiry forms: /enquiry, every poster at /e/<slug>, and the bridal form at /enquiry/bridal.
+ * The public enquiry forms: /enquiry and the bridal form at /enquiry/bridal.
  * Spam guards: a hidden honeypot field, a limit per IP address and per phone number, and (optional)
  * a one-time code to the phone. A phone that already enquired joins its lead.
  */
@@ -73,8 +71,6 @@ export async function submitEnquiry(_s: EnquiryState, fd: FormData): Promise<Enq
   }
   if (!(await rateLimit(`enquiry:phone:${phone}`, 3, 3600)).ok) return { sent: true };
 
-  const slug = String(fd.get("poster") ?? "").trim();
-  const poster = slug ? await db.enquiryPoster.findFirst({ where: { slug, isActive: true }, include: { source: true } }) : null;
   const [course, branch] = await Promise.all([
     d.courseId && !bridal ? db.course.findFirst({ where: { id: d.courseId, status: "PUBLISHED" }, select: { id: true } }) : null,
     d.branchId ? db.branch.findFirst({ where: { id: d.branchId, isActive: true }, select: { id: true } }) : null,
@@ -83,30 +79,28 @@ export async function submitEnquiry(_s: EnquiryState, fd: FormData): Promise<Enq
   const utm = Object.fromEntries(
     UTM_KEYS.map((k) => [k, String(fd.get(k) ?? "").trim().slice(0, 120)]).filter(([, v]) => v),
   ) as Record<string, string>;
-  const source = poster?.source ?? (await sourceForKind(utm.utm_medium && /cpc|ppc|paid|ads?/i.test(utm.utm_medium) ? "ADS" : "WEBSITE"));
+  const source = await sourceForKind(utm.utm_medium && /cpc|ppc|paid|ads?/i.test(utm.utm_medium) ? "ADS" : "WEBSITE");
   const landing = String(fd.get("landing") ?? "").trim().slice(0, 255);
 
   try {
-    const { leadId } = await captureLead({
+    await captureLead({
       type: bridal ? "PARLOUR" : "ACADEMY",
       name: d.name,
       phone,
       courseIds: course ? [course.id] : [],
-      branchId: branch?.id ?? poster?.branchId ?? null,
+      branchId: branch?.id ?? null,
       preferredTiming: bridal ? null : d.timing,
       message: d.message,
       sourceId: source.id,
-      subSource: poster?.subSource ?? utm.utm_campaign ?? null,
-      posterId: poster?.id ?? null,
+      subSource: utm.utm_campaign ?? null,
       utm,
       landingPage: landing.startsWith("/") ? landing : null,
       phoneVerified: otpOn,
       eventDate: bridal && d.eventDate ? new Date(`${d.eventDate}T00:00:00Z`) : null,
       eventType: bridal ? d.eventType : null,
       eventPlace: bridal ? d.eventPlace : null,
-      via: poster ? `QR poster “${poster.name}”` : bridal ? "the bridal enquiry form" : "the website form",
+      via: bridal ? "the bridal enquiry form" : "the website form",
     });
-    after(() => afterWebsiteEnquiry(leadId));
   } catch (e) {
     console.error("[enquiry] could not save", e);
     return { error: "Sorry, something went wrong. Please call or WhatsApp us." };

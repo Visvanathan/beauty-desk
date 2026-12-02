@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BuildingStorefrontIcon, MapPinIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { BuildingStorefrontIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { db } from "@/lib/db";
 import { can, requireStaff } from "@/modules/team/access";
 import { Badge, ButtonLink, EmptyState, PageHeader, Table } from "@/components/ui";
@@ -28,7 +28,7 @@ export default async function BranchesPage() {
         {branches.length === 0 ? (
           <EmptyState icon={BuildingStorefrontIcon} title="No branches yet" text="Add the academy's first branch." />
         ) : (
-          <Table head={["Branch", "Code", "Runs", "Staff", "Location check", "Status"]}>
+          <Table head={["Branch", "Code", "Runs", "Staff", "Status"]}>
             {branches.map((b) => (
               <tr key={b.id} className="transition hover:bg-gray-50">
                 <td>
@@ -47,13 +47,6 @@ export default async function BranchesPage() {
                   </div>
                 </td>
                 <td className="text-gray-500">{b._count.staff}</td>
-                <td className="text-gray-500">
-                  {b.lat !== null && b.attendanceRadiusM ? (
-                    <span className="inline-flex items-center gap-1"><MapPinIcon className="size-4" /> {b.attendanceRadiusM} m</span>
-                  ) : (
-                    "Off"
-                  )}
-                </td>
                 <td>{b.isActive ? <Badge tone="green">Active</Badge> : <Badge tone="red">Closed</Badge>}</td>
               </tr>
             ))}

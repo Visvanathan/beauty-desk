@@ -9,16 +9,6 @@ import type { FormState } from "@/modules/team/schemas";
 import { audit, diff } from "@/modules/audit/log";
 
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
-const coord = (min: number, max: number) =>
-  z.string().trim().optional().transform((v, ctx) => {
-    if (!v) return null;
-    const n = Number(v);
-    if (!Number.isFinite(n) || n < min || n > max) {
-      ctx.addIssue({ code: "custom", message: `Enter a number between ${min} and ${max}` });
-      return z.NEVER;
-    }
-    return n;
-  });
 
 const BranchSchema = z.object({
   name: z.string().trim().min(2, "Enter the branch name").max(120),
@@ -32,17 +22,6 @@ const BranchSchema = z.object({
   whatsapp: optional(20),
   email: z.union([z.literal(""), z.email("Enter a valid email")]).optional().transform((v) => v || null),
   gstin: optional(20),
-  lat: coord(-90, 90),
-  lng: coord(-180, 180),
-  attendanceRadiusM: z.string().trim().optional().transform((v, ctx) => {
-    if (!v) return null;
-    const n = Number(v);
-    if (!Number.isInteger(n) || n < 20 || n > 5000) {
-      ctx.addIssue({ code: "custom", message: "Between 20 and 5000 metres, or blank for no check" });
-      return z.NEVER;
-    }
-    return n;
-  }),
   hasAcademy: z.preprocess((v) => v === "on", z.boolean()),
   hasParlour: z.preprocess((v) => v === "on", z.boolean()),
   isActive: z.preprocess((v) => v === "on", z.boolean()),

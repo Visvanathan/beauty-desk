@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireStaff } from "@/modules/team/access";
 import { PageHeader } from "@/components/ui";
 import { PasswordForm, ProfileForm } from "./forms";
-import { DevicesList } from "@/components/qr/devices-list";
+import { DevicesList } from "@/components/account/devices-list";
 import { getSettings } from "@/modules/settings/service";
 
 export const metadata: Metadata = { title: "Profile" };

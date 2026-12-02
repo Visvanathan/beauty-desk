@@ -12,7 +12,7 @@ export const SESSION_COOKIE = { STAFF: "bd_staff", STUDENT: "bd_student", CLIENT
 /** "Remember me" on the staff password form keeps the session this long. */
 const REMEMBER_STAFF_DAYS = 7;
 
-/** Session length in hours from Settings → Sign-in & QR: staff 1–168 hours, students and clients 1–90 days. */
+/** Session length in hours from Settings → Sign-in: staff 1–168 hours, students and clients 1–90 days. */
 export async function sessionHours(kind: Kind): Promise<number> {
   const s = await getSettings();
   const clamp = (n: unknown, min: number, max: number, fallback: number) => {
@@ -23,9 +23,6 @@ export async function sessionHours(kind: Kind): Promise<number> {
 }
 
 type Kind = keyof typeof SessionKind;
-
-/** Methods whose sessions may approve QR sign-ins on other devices. */
-const TRUSTED_METHODS: SignInMethod[] = ["OTP", "PASSWORD", "WELCOME", "APP"];
 
 /** A short "Chrome on Windows" label for the devices list. */
 export function deviceLabel(userAgent: string | null | undefined): string {
@@ -60,11 +57,10 @@ export async function requestIp(): Promise<string | null> {
 export async function createSession(
   kind: Kind,
   userId: number,
-  { method = "PASSWORD", remember = true, approvedBySessionId }: { method?: SignInMethod; remember?: boolean; approvedBySessionId?: number | null } = {},
+  { method = "PASSWORD", remember = true }: { method?: SignInMethod; remember?: boolean } = {},
 ): Promise<number> {
   const token = newToken();
-  // QR sign-ins never get "remember me": they follow the staff session length
-  const hours = kind === "STAFF" && remember && method !== "QR" ? REMEMBER_STAFF_DAYS * 24 : await sessionHours(kind);
+  const hours = kind === "STAFF" && remember ? REMEMBER_STAFF_DAYS * 24 : await sessionHours(kind);
   const expiresAt = new Date(Date.now() + hours * 3_600_000);
   const userAgent = (await headers()).get("user-agent");
 
@@ -76,8 +72,6 @@ export async function createSession(
       studentId: kind === "STUDENT" ? userId : null,
       clientId: kind === "CLIENT" ? userId : null,
       method,
-      trusted: TRUSTED_METHODS.includes(method),
-      approvedBySessionId: approvedBySessionId ?? null,
       deviceLabel: deviceLabel(userAgent),
       ip: await requestIp(),
       userAgent: userAgent?.slice(0, 500) ?? null,
@@ -121,7 +115,7 @@ export function listSessions(kind: Kind, userId: number) {
   return db.session.findMany({
     where: { ...ownerWhere(kind, userId), expiresAt: { gt: new Date() } },
     orderBy: { lastSeenAt: "desc" },
-    select: { id: true, method: true, trusted: true, deviceLabel: true, ip: true, lastSeenAt: true, createdAt: true, approvedBySessionId: true },
+    select: { id: true, method: true, deviceLabel: true, ip: true, lastSeenAt: true, createdAt: true },
   });
 }
 
@@ -136,11 +130,6 @@ const ownerWhere = (kind: Kind, userId: number) => (kind === "STAFF" ? { staffId
 /** End every session of one staff member, student or client (password change, deactivation, "sign out everywhere"). */
 export async function destroyAllSessions(kind: Kind, userId: number, exceptSessionId?: number): Promise<void> {
   await db.session.deleteMany({ where: { ...ownerWhere(kind, userId), ...(exceptSessionId && { NOT: { id: exceptSessionId } }) } });
-  // open QR sign-ins this user scanned can't be finished any more
-  await db.qrLoginRequest.updateMany({
-    where: { ...ownerWhere(kind, userId), status: { in: ["SCANNED", "APPROVED"] } },
-    data: { status: "DENIED", decidedAt: new Date() },
-  });
 }
 
 /** The signed-in, active staff member with their role and branches, or null. Cached per request. */

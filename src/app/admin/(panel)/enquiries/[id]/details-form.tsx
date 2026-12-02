@@ -145,7 +145,7 @@ export function LeadDetailsForm({ leadId, lead, open, sources, courses, branches
               {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
           </Field>
-          <Field label="Campaign / poster / event" htmlFor="subSource">
+          <Field label="Campaign / event" htmlFor="subSource">
             <Input id="subSource" name="subSource" defaultValue={lead.subSource} />
           </Field>
           <Field label="Referred by" htmlFor="referrerName">

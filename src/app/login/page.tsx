@@ -1,52 +1,83 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowLeftIcon, CalendarDaysIcon, CreditCardIcon, IdentificationIcon } from "@heroicons/react/24/outline";
 import { getSettings } from "@/modules/settings/service";
-import { BrandStyle } from "@/components/brand-style";
-import { PublicHeader, PublicFooter } from "@/components/public-site";
 import { otpDriver } from "@/modules/otp/service";
+import { IMAGES } from "@/content/site";
+import { BrandStyle } from "@/components/brand-style";
+import { Wordmark } from "@/components/wordmark";
 import { StudentLoginForm } from "./student-login-form";
 import { ClientLoginForm } from "./client-login-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings();
-  return { title: `Sign in · ${settings.academy_name}`, robots: { index: false, follow: false }, referrer: "no-referrer" };
+  return { title: `Log in · ${settings.academy_name}`, robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
-/** Sign-in for students and parlour clients (?as=client). `next` is a scanned QR sign-in code to return to. */
+const FEATURES = [
+  { icon: CalendarDaysIcon, text: "Your batch timetable" },
+  { icon: CreditCardIcon, text: "Fees, receipts and online payment" },
+  { icon: IdentificationIcon, text: "Your student ID card" },
+];
+
+/** Sign-in for students and parlour clients (?as=client). */
 export default async function StudentLoginPage({ searchParams }: PageProps<"/login">) {
   const [settings, params] = await Promise.all([getSettings(), searchParams]);
-  const next = typeof params.next === "string" && /^\/q\/L[A-Za-z0-9_-]{22}$/.test(params.next) ? params.next : undefined;
   const asClient = params.as === "client" && settings.feature_parlour;
   const otp = otpDriver() !== null;
-  const showLink = process.env.QR_DEV_SHOW_LINK === "1" && process.env.NODE_ENV !== "production";
-  const switchHref = (client: boolean) => `/login${client ? "?as=client" : ""}${next ? `${client ? "&" : "?"}next=${encodeURIComponent(next)}` : ""}`;
+  const switchHref = (client: boolean) => `/login${client ? "?as=client" : ""}`;
+
   return (
-    <main className="min-h-screen bg-surface px-5 py-8 text-ink">
+    <main className="grid min-h-screen bg-surface text-ink lg:grid-cols-2" style={{ fontFamily: "var(--font-store, inherit)" }}>
       <BrandStyle settings={settings} />
-      <PublicHeader settings={settings} />
-      <section className="mx-auto grid max-w-5xl items-center gap-12 py-12 md:grid-cols-[1fr_.85fr] md:py-20">
-        <div>
-          <p className="text-xs font-bold tracking-[.2em] text-primary">YOUR LEARNING, ALL IN ONE PLACE</p>
-          <h1 className="mt-5 font-[family-name:var(--font-cormorant)] text-6xl leading-[.95] text-secondary">Welcome<br /><em className="text-primary">back.</em></h1>
-          <p className="mt-5 max-w-md leading-7 text-muted">
-            {asClient ? "Sign in with your phone number to see your bookings and offers." : "On a computer, scan the code with your phone. On your phone, sign in with your number, or scan the welcome QR on your admission slip."}
+
+      <section className="flex flex-col px-6 py-8 sm:px-12 lg:px-16">
+        <div className="flex items-center justify-between">
+          <Link href="/"><Wordmark name={settings.academy_name} logo={settings.logo} caption="Beauty Academy" /></Link>
+          <Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-primary"><ArrowLeftIcon className="size-4" /> Website</Link>
+        </div>
+
+        <div className="mx-auto my-auto w-full max-w-md py-12">
+          <p className="text-xs font-bold uppercase tracking-[.22em] text-primary">{asClient ? "Salon clients" : "Student portal"}</p>
+          <h1 className="mt-4 font-serif text-5xl font-semibold leading-tight text-secondary">Welcome back.</h1>
+          <p className="mt-3 text-[15px] leading-7 text-muted">
+            {asClient
+              ? "Log in with your phone number to see your bookings and offers."
+              : "Log in with the phone number you gave at admission, or your student ID and password."}
+          </p>
+
+          {settings.feature_parlour && (
+            <div className="mt-8 grid grid-cols-2 rounded-full border border-line bg-card p-1 text-sm font-semibold">
+              <Link href={switchHref(false)} className={!asClient ? "rounded-full bg-secondary py-2.5 text-center text-white" : "py-2.5 text-center text-muted hover:text-secondary"}>Student</Link>
+              <Link href={switchHref(true)} className={asClient ? "rounded-full bg-secondary py-2.5 text-center text-white" : "py-2.5 text-center text-muted hover:text-secondary"}>Salon client</Link>
+            </div>
+          )}
+
+          {asClient ? <ClientLoginForm otp={otp} /> : <StudentLoginForm otp={otp} />}
+
+          <p className="mt-10 text-center text-sm text-muted">
+            {asClient ? "First visit? The code creates your account." : "New student? Ask the front desk to set up your portal login."}
           </p>
         </div>
-        <div className="rounded-3xl border border-line bg-card p-7 shadow-soft sm:p-9">
-          <p className="text-xs font-bold tracking-[.18em] text-primary">{asClient ? "PARLOUR CLIENTS" : "STUDENT PORTAL"}</p>
-          <h2 className="mt-3 text-2xl font-semibold text-secondary">{asClient ? "Client sign in" : "Student sign in"}</h2>
-          {asClient ? <ClientLoginForm otp={otp} qr={settings.qr_login_client} next={next} showLink={showLink} /> : <StudentLoginForm otp={otp} qr={settings.qr_login_student} next={next} showLink={showLink} />}
-          {settings.feature_parlour && !next && (
-            <p className="mt-6 text-center text-sm text-muted">
-              {asClient ? "A student? " : "A parlour client? "}
-              <Link href={switchHref(!asClient)} className="font-semibold text-primary hover:underline">
-                {asClient ? "Student sign in" : "Client sign in"}
-              </Link>
-            </p>
-          )}
+
+        <p className="text-xs text-muted">
+          Staff? <Link href="/admin/login" className="font-semibold text-primary hover:underline">Log in to the admin panel</Link>
+        </p>
+      </section>
+
+      <section className="relative hidden overflow-hidden lg:block">
+        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(20,16,13,.1), rgba(20,16,13,.75)), url("${IMAGES.brushes}")` }} />
+        <div className="absolute inset-x-0 bottom-0 p-14 text-white">
+          <h2 className="max-w-md font-serif text-5xl font-semibold leading-tight">Everything for your course, in one place.</h2>
+          <ul className="mt-8 space-y-4">
+            {FEATURES.map((f) => (
+              <li key={f.text} className="flex items-center gap-4 text-[15px]">
+                <span className="grid size-10 place-items-center rounded-full bg-white/15 backdrop-blur"><f.icon className="size-5" /></span>{f.text}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
-      <PublicFooter settings={settings} />
     </main>
   );
 }

@@ -18,7 +18,7 @@ const LIMIT = 50_000;
 export async function enquiryReport(me: StaffWithRole, pipeline: LeadType, range: DateRange, tz: string) {
   const where: Prisma.LeadWhereInput = { AND: [leadWhere(me), { type: pipeline, createdAt: { gte: range.from, lt: range.to } }] };
   const now = new Date();
-  const [{ stages, won, lost }, leads, sources, staff, posters, courses] = await Promise.all([
+  const [{ stages, won, lost }, leads, sources, staff, courses] = await Promise.all([
     getStages(pipeline),
     db.lead.findMany({
       where,
@@ -28,7 +28,6 @@ export async function enquiryReport(me: StaffWithRole, pipeline: LeadType, range
         stageId: true,
         sourceId: true,
         ownerId: true,
-        posterId: true,
         createdAt: true,
         firstContactedAt: true,
         lostReason: true,
@@ -38,7 +37,6 @@ export async function enquiryReport(me: StaffWithRole, pipeline: LeadType, range
     }),
     db.leadSource.findMany({ select: { id: true, name: true } }),
     db.staff.findMany({ select: { id: true, name: true } }),
-    db.enquiryPoster.findMany({ select: { id: true, name: true } }),
     db.course.findMany({ select: { id: true, name: true } }),
   ]);
   const name = <T extends { id: number; name: string }>(list: T[], id: number | null, none: string) => (id ? (list.find((x) => x.id === id)?.name ?? `#${id}`) : none);
@@ -114,7 +112,6 @@ export async function enquiryReport(me: StaffWithRole, pipeline: LeadType, range
       pipeline === "ACADEMY"
         ? breakdown(leads, (l) => (l.courses.length ? l.courses.map((c) => ({ key: String(c.courseId), label: name(courses, c.courseId, "—") })) : [{ key: "none", label: "Not chosen" }]), outcome)
         : breakdown(leads, (l) => [{ key: l.eventType ?? "", label: l.eventType ?? "Not given" }], outcome),
-    byPoster: breakdown(leads.filter((l) => l.posterId), (l) => [{ key: String(l.posterId), label: name(posters, l.posterId, "—") }], outcome),
     counsellors,
     lostReasons,
   };

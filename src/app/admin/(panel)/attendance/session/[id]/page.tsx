@@ -9,11 +9,9 @@ import { can, requireStaff } from "@/modules/team/access";
 import { batchWhere } from "@/modules/batches/service";
 import { MARK_METHOD, MARK_STATUS, registerState, type MarkStatus } from "@/modules/attendance/rules";
 import { expectedEnrolments, onLeave, registerConfig } from "@/modules/attendance/service";
-import { closeAttendance, markRestPresent, saveMark, scanCardForSession, startAttendance } from "@/modules/attendance/actions";
-import { Alert, Badge, Card, Field, PageHeader, Select, Table, Textarea } from "@/components/ui";
+import { closeAttendance, markRestPresent, saveMark, startAttendance } from "@/modules/attendance/actions";
+import { Alert, Badge, Field, PageHeader, Select, Table, Textarea } from "@/components/ui";
 import { ActionModal } from "@/components/admin/action-modal";
-import { ClassScreen } from "@/components/attendance/class-screen";
-import { CardScanner } from "@/components/attendance/card-scanner";
 
 export const metadata: Metadata = { title: "Register" };
 
@@ -25,8 +23,8 @@ const STATE = {
 } as const;
 
 /**
- * One class's register (docs/QR-LOGIN.md § 8): start attendance, the class QR for the projector,
- * ID card scanning, the manual register, and close. Changes after closing need the override and a reason.
+ * One class's register (docs/modules/01-academy-management.md § 7): start attendance, the manual
+ * register, and close. Changes after closing need the override and a reason.
  */
 export default async function RegisterPage({ params }: PageProps<"/admin/attendance/session/[id]">) {
   const me = await requireStaff("attendance.view");
@@ -99,7 +97,7 @@ export default async function RegisterPage({ params }: PageProps<"/admin/attenda
         actions={
           canEdit && (
             <>
-              {state === "not_open" && <ActionModal label="Start attendance" icon={<PlayIcon />} variant="primary" title="Start attendance?" description="The class QR appears on this screen. Students scan it with their signed-in phones." submitLabel="Start" action={startAttendance.bind(null, s.id)} />}
+              {state === "not_open" && <ActionModal label="Start attendance" icon={<PlayIcon />} variant="primary" title="Start attendance?" description="The register opens for this class. Mark students below, then close it." submitLabel="Start" action={startAttendance.bind(null, s.id)} />}
               {state === "open" && (
                 <ActionModal
                   label="Close register"
@@ -117,13 +115,6 @@ export default async function RegisterPage({ params }: PageProps<"/admin/attenda
 
       <div className="space-y-6">
         {state === "cancelled" && <Alert tone="amber">This class was cancelled{s.cancelReason ? `: ${s.cancelReason}` : "."} Cancelled classes don&apos;t count towards attendance.</Alert>}
-        {state === "open" && <ClassScreen sessionId={s.id} title={title} subtitle={`${s.batch.course.name} · ${when}`} showLink={process.env.QR_DEV_SHOW_LINK === "1" && process.env.NODE_ENV !== "production"} />}
-
-        {canEdit && (state === "open" || state === "not_open") && (
-          <Card title="Scan ID cards" description="For a queue at the door: scan each card with the camera or a USB scanner. Scanning starts attendance if it isn't started.">
-            <CardScanner action={scanCardForSession.bind(null, s.id)} photoUrl="/admin/students/{id}/file?photo" />
-          </Card>
-        )}
 
         <Table
           head={["Student", "Mark", "How", "Time", ""]}
@@ -136,7 +127,7 @@ export default async function RegisterPage({ params }: PageProps<"/admin/attenda
                 {unmarked > 0 && state !== "closed" && <> · <span className="text-amber-700">{unmarked} not marked</span></>}
               </p>
               {canEdit && unmarked > 0 && (state === "open" || state === "not_open") && (
-                <ActionModal label="Mark the rest present" icon={<CheckIcon />} title="Mark the rest present?" description={`${unmarked} student${unmarked === 1 ? "" : "s"} with no mark will be marked present. Use this when phones or the internet are down, then change anyone who isn't here.`} submitLabel="Mark present" action={markRestPresent.bind(null, s.id)} />
+                <ActionModal label="Mark the rest present" icon={<CheckIcon />} title="Mark the rest present?" description={`${unmarked} student${unmarked === 1 ? "" : "s"} with no mark will be marked present. Use this to fill a register quickly, then change anyone who isn't here.`} submitLabel="Mark present" action={markRestPresent.bind(null, s.id)} />
               )}
             </div>
           }

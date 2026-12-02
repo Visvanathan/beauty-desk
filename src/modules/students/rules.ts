@@ -1,5 +1,5 @@
 /**
- * Student rules (docs/modules/01-academy-management.md § 4, § 6 and docs/QR-LOGIN.md § 5, § 10).
+ * Student rules (docs/modules/01-academy-management.md § 4, § 6).
  * Plain functions, unit tested. No database here.
  */
 // ───────────── Status ─────────────
@@ -56,7 +56,7 @@ export function enrolmentStatusChange(to: StudentStatusKey): { from: EnrolmentKe
   }
 }
 
-/** Statuses that can't use the portal or the welcome QR. */
+/** Statuses that can't use the portal. */
 export const isBlockedStatus = (status: string) => status === "DROPPED" || status === "ON_HOLD";
 
 // ───────────── Batch transfer ─────────────
@@ -139,39 +139,7 @@ export function signatureBytes(dataUrl: string | null | undefined, maxBytes = 30
   return bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? bytes : null;
 }
 
-// ───────────── QR codes (welcome and ID card) ─────────────
-
-export type QrKind = "W" | "I";
-
-/** The kind of a scanned /q/<code>, or null when it isn't one we know. */
-export function qrKindOf(code: string): QrKind | null {
-  return /^[WI][A-Za-z0-9_-]{22}$/.test(code) ? (code[0] as QrKind) : null;
-}
-
-export const WELCOME_RULES = { days: 7, maxOtpTries: 5 } as const;
-
-export type WelcomeCheck = "ok" | "missing" | "revoked" | "used" | "expired" | "locked";
-
-/** Can this welcome code still open the account? */
-export function welcomeCheck(row: { usedAt: Date | null; revokedAt: Date | null; expiresAt: Date; otpTries: number } | null, now: Date): WelcomeCheck {
-  if (!row) return "missing";
-  if (row.revokedAt) return "revoked";
-  if (row.usedAt) return "used";
-  if (row.expiresAt <= now) return "expired";
-  if (row.otpTries >= WELCOME_RULES.maxOtpTries) return "locked";
-  return "ok";
-}
-
-export const WELCOME_MESSAGES: Record<Exclude<WelcomeCheck, "ok">, string> = {
-  missing: "This code isn't valid. Ask the academy desk for a new welcome QR.",
-  revoked: "A newer welcome QR was made for you. Use the latest one, or ask the desk.",
-  used: "Your account is already open. Sign in with your phone number.",
-  expired: "This welcome QR has expired. Ask the academy desk for a new one.",
-  locked: "Too many wrong codes. Ask the academy desk for a new welcome QR.",
-};
-
-/** "+919840012345" → "2345": what the student confirms on the welcome screen. */
-export const phoneEnding = (phone: string) => phone.replace(/\D/g, "").slice(-4);
+// ───────────── ID card validity ─────────────
 
 /** ID card validity: the latest course end date, else the given months from today. ISO day. */
 export function idCardValidUntil(todayIso: string, months: number, courseEnds: (string | null)[]): string {
@@ -202,9 +170,6 @@ export const TIMELINE_ACTIONS: Record<string, string> = {
   "student.transfer": "Moved to another batch",
   "student.updated": "Details updated",
   "student.document": "Document updated",
-  "student.welcome.issued": "Welcome QR made",
-  "student.welcome.used": "Opened their student account",
-  "student.idcard.issued": "ID card issued",
   "student.password.reset": "Portal password set",
   "student.signin": "Signed in to the portal",
   "student.upgrade": "Upgraded to a bigger course",

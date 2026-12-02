@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMapping, checkRow, csvCell, guessMapping, matchByName, parseCsv, splitList, toCsv } from "@/modules/crm/csv";
 import { breakdown, formatMinutes, funnel, median, reachedStep, reportRange, trendBuckets } from "@/modules/crm/report-math";
-import { courseFromReply, courseMenu, fillVars, firstName, sendsMissedCallMessage, unreachedStreak, visitReminderDue } from "@/modules/crm/automation-rules";
 import { stageChangeProblem } from "@/modules/crm/rules";
 import { pipelineFromParam } from "@/modules/crm/labels";
 import { admissionNumber, batchHasRoom, discountProblem, feeBase, feeSnapshot, financialYear } from "@/modules/admissions/rules";
@@ -126,56 +125,6 @@ describe("funnel and conversion maths", () => {
     expect(median([30, 10, 20])).toBe(20);
     expect(median([10, 20, 30, 40])).toBe(25);
     expect([formatMinutes(45), formatMinutes(200), formatMinutes(3000)]).toEqual(["45 min", "3 h 20 min", "2 d 2 h"]);
-  });
-});
-
-// ───────────── Automations ─────────────
-
-describe("missed-call message", () => {
-  it("counts missed calls in a row, newest first, until someone answered", () => {
-    expect(unreachedStreak([{ outcome: "NO_ANSWER" }, { outcome: "BUSY" }, { outcome: "SWITCHED_OFF" }, { outcome: "CONNECTED" }, { outcome: "NO_ANSWER" }])).toBe(3);
-    expect(unreachedStreak([{ outcome: "WRONG_NUMBER" }, { outcome: "NO_ANSWER" }])).toBe(0);
-  });
-
-  it("goes once per run: exactly when the run reaches the limit", () => {
-    expect(sendsMissedCallMessage(2, 3)).toBe(false);
-    expect(sendsMissedCallMessage(3, 3)).toBe(true);
-    expect(sendsMissedCallMessage(4, 3)).toBe(false);
-    expect(sendsMissedCallMessage(3, 0)).toBe(false);
-  });
-});
-
-describe("visit reminders", () => {
-  const tomorrow4pm = new Date("2026-12-06T10:30:00Z"); // 16:00 IST on the 6th
-  it("go the day before, from the set hour", () => {
-    expect(visitReminderDue(tomorrow4pm, NOW, TZ, 9)).toBe(true);
-    expect(visitReminderDue(tomorrow4pm, new Date("2026-12-05T02:00:00Z"), TZ, 9)).toBe(false); // 7:30 am
-    expect(visitReminderDue(new Date("2026-12-05T10:30:00Z"), NOW, TZ, 9)).toBe(false); // today
-    expect(visitReminderDue(new Date("2026-12-07T10:30:00Z"), NOW, TZ, 9)).toBe(false); // in two days
-  });
-});
-
-describe("WhatsApp course menu", () => {
-  it("fits WhatsApp's limits: 10 rows, short titles, the last row 'Something else' when there are more", () => {
-    const courses = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, name: `Professional Makeup Artist Diploma ${i + 1}`, summary: null }));
-    const menu = courseMenu(courses, "Hi!", "Demo Academy");
-    const rows = menu.action.sections[0].rows;
-    expect(rows).toHaveLength(10);
-    expect(rows.every((r) => r.title.length <= 24)).toBe(true);
-    expect(rows[9]).toMatchObject({ id: "course:other", title: "Something else" });
-    expect(courseMenu([], "Hi", "A").action.sections[0].rows).toHaveLength(1);
-  });
-
-  it("reads the course back from the reply", () => {
-    expect(courseFromReply("course:12")).toBe(12);
-    expect(courseFromReply("course:other")).toBeNull();
-    expect(courseFromReply(null)).toBeNull();
-  });
-
-  it("fills saved texts", () => {
-    expect(fillVars("Hi {name}, welcome to {academy}. {unknown}", { name: "Priya", academy: "Demo" })).toBe("Hi Priya, welcome to Demo. {unknown}");
-    expect(firstName("  Priya  Raj ")).toBe("Priya");
-    expect(firstName(null)).toBe("there");
   });
 });
 

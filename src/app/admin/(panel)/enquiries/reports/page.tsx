@@ -200,7 +200,6 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/en
 
         <div className="grid gap-6 xl:grid-cols-2">
           <Breakdown title={bridal ? "By occasion" : "By course"} rows={r.byCourse} wonLabel={wonLabel} empty="No leads in this period." />
-          <Breakdown title="By QR poster" rows={r.byPoster} wonLabel={wonLabel} empty="No poster leads in this period." />
         </div>
         {r.truncated && <p className="text-xs text-amber-600">Only the first 50,000 leads of this period are counted. Choose a shorter period.</p>}
       </ClusterLayout>

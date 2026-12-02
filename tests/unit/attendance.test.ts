@@ -4,18 +4,13 @@ import {
   arrivalStatus,
   attendanceSummary,
   changeProblem,
-  checkInStep,
   closeDue,
   closingMarks,
-  distanceMetres,
   inClassWindow,
-  lateMinutes,
   leaveCovers,
   leaveProblem,
   registerState,
-  scanProblem,
   type RegisterConfig,
-  type ScanInput,
 } from "@/modules/attendance/rules";
 
 const at = (time: string) => new Date(`2026-12-05T${time}:00.000Z`);
@@ -63,7 +58,7 @@ describe("closing due registers", () => {
 });
 
 describe("class window and arrival", () => {
-  it("accepts scans from just before the start until the end", () => {
+  it("accepts marks from just before the start until the end", () => {
     expect(inClassWindow(session, 15, at("09:44"))).toBe(false);
     expect(inClassWindow(session, 15, at("09:45"))).toBe(true);
     expect(inClassWindow(session, 15, at("11:00"))).toBe(true);
@@ -106,47 +101,6 @@ describe("changing a mark", () => {
     expect(changeProblem({ state: "closed", canOverride: true, reason: null })).toMatch(/reason/i);
     expect(changeProblem({ state: "closed", canOverride: true, reason: "  " })).toMatch(/reason/i);
     expect(changeProblem({ state: "closed", canOverride: true, reason: "Doctor's note" })).toBeNull();
-  });
-});
-
-describe("scan checks", () => {
-  const base: ScanInput = {
-    state: "open",
-    enrolled: true,
-    alreadyMarked: false,
-    deviceUsed: false,
-    location: null,
-  };
-
-  it("passes a clean scan", () => {
-    expect(scanProblem(base)).toBeNull();
-  });
-
-  it("checks the register before the student", () => {
-    expect(scanProblem({ ...base, state: "cancelled", enrolled: false })).toBe("cancelled");
-    expect(scanProblem({ ...base, state: "closed", enrolled: false })).toBe("closed");
-    expect(scanProblem({ ...base, state: "not_open", enrolled: false })).toBe("not_open");
-  });
-
-  it("checks belonging, duplicates and the phone", () => {
-    expect(scanProblem({ ...base, enrolled: false })).toBe("not_in_batch");
-    expect(scanProblem({ ...base, alreadyMarked: true })).toBe("already");
-    expect(scanProblem({ ...base, deviceUsed: true })).toBe("device_used");
-  });
-
-  it("asks for location and rejects a scan from too far away", () => {
-    const location = { required: true as const, distance: null, radius: 100 };
-    expect(scanProblem({ ...base, location })).toBe("need_location");
-    expect(scanProblem({ ...base, location: { ...location, distance: 120 } })).toBe("too_far");
-    expect(scanProblem({ ...base, location: { ...location, distance: 40 } })).toBeNull();
-  });
-});
-
-describe("distance", () => {
-  it("measures straight-line metres on the earth", () => {
-    // 0.001° of latitude is about 111 m anywhere
-    expect(distanceMetres({ lat: 0, lng: 0 }, { lat: 0.001, lng: 0 })).toBe(111);
-    expect(distanceMetres({ lat: 13.0827, lng: 80.2707 }, { lat: 13.0827, lng: 80.2707 })).toBe(0);
   });
 });
 
@@ -207,19 +161,3 @@ describe("leave requests", () => {
   });
 });
 
-describe("staff check-in", () => {
-  it("checks in, then out after five minutes, then just shows the day", () => {
-    const now = at("10:00");
-    expect(checkInStep(null, now)).toBe("in");
-    expect(checkInStep({ checkInAt: at("09:58"), checkOutAt: null }, now)).toBe("too_soon");
-    expect(checkInStep({ checkInAt: at("09:50"), checkOutAt: null }, now)).toBe("out");
-    expect(checkInStep({ checkInAt: at("09:00"), checkOutAt: at("17:00") }, now)).toBe("done");
-  });
-
-  it("counts minutes late against the shift, after the grace", () => {
-    expect(lateMinutes("10:15", "10:00", 10)).toBe(15);
-    expect(lateMinutes("10:10", "10:00", 10)).toBe(0);
-    expect(lateMinutes("09:50", "10:00", 0)).toBe(0);
-    expect(lateMinutes("bad", "10:00", 0)).toBe(0);
-  });
-});

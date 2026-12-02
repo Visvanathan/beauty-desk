@@ -13,7 +13,6 @@ export type EnquiryFormProps = {
   timings: readonly string[] | null;
   defaultCourseId?: number | null;
   defaultBranchId?: number | null;
-  poster?: string;
   utm: Record<string, string>;
   landing: string;
   thankYou: string;
@@ -83,7 +82,6 @@ export function EnquiryForm(p: EnquiryFormProps) {
           Company <input name="company" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
-      {p.poster && <input type="hidden" name="poster" value={p.poster} />}
       {p.bridal && <input type="hidden" name="kind" value="bridal" />}
       <input type="hidden" name="landing" value={p.landing} />
       {Object.entries(p.utm).map(([k, val]) => (
