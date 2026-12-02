@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BanknotesIcon, ChatBubbleLeftRightIcon, DocumentTextIcon, PhoneIcon, PlusIcon, PrinterIcon } from "@heroicons/react/24/outline";
+import { BanknotesIcon, CheckCircleIcon, XCircleIcon, ChatBubbleLeftRightIcon, DocumentTextIcon, PhoneIcon, PlusIcon, PrinterIcon } from "@heroicons/react/24/outline";
 import { db } from "@/lib/db";
-import { formatDay, isoDate, todayIso } from "@/lib/dates";
+import { formatDay, isoDate, todayIso, zonedIsoDate } from "@/lib/dates";
 import { formatINR } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
 import { branchScope, can, requireStaff } from "@/modules/team/access";
@@ -20,7 +20,11 @@ import {
   TIMELINE_ACTIONS,
   type TimelineItem,
 } from "@/modules/students/rules";
-import { Alert, Badge, ButtonLink, Card, cx, PageHeader } from "@/components/ui";
+import { Alert, Badge, ButtonLink, Card, cx, Field, PageHeader, Table, Textarea } from "@/components/ui";
+import { ActionModal } from "@/components/admin/action-modal";
+import { CertificateActions } from "@/components/certificates/certificate-actions";
+import { checkEnrolments } from "@/modules/certificates/service";
+import { issueOne } from "@/modules/certificates/actions";
 import { StudentPasswordForm } from "./student-password-form";
 import { FeesPanel, openInstalmentOptions } from "@/components/fees/fees-panel";
 import { PaymentLinkAction, RefundAction, UpgradeAction } from "@/components/fees/fee-actions";
@@ -41,7 +45,7 @@ import {
 
 export const metadata: Metadata = { title: "Student" };
 
-const TABS = { overview: "Overview", fees: "Fees", documents: "Documents", timeline: "Timeline", access: "Portal & ID card" } as const;
+const TABS = { overview: "Overview", fees: "Fees", certificates: "Certificates", documents: "Documents", timeline: "Timeline", access: "Portal & ID card" } as const;
 type Tab = keyof typeof TABS;
 
 /** Student profile (docs/modules/01-academy-management.md § 6): courses, documents, timeline, portal access and ID card. */
@@ -51,7 +55,8 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
   const sp = await searchParams;
   const tabParam: Tab = typeof sp.tab === "string" && sp.tab in TABS ? (sp.tab as Tab) : "overview";
   const seesFees = can(me, "fees.view");
-  const tab: Tab = tabParam === "fees" && !seesFees ? "overview" : tabParam;
+  const seesCertificates = can(me, "certificates.view");
+  const tab: Tab = (tabParam === "fees" && !seesFees) || (tabParam === "certificates" && !seesCertificates) ? "overview" : tabParam;
   const scope = branchScope(me);
   const s = Number.isInteger(id)
     ? await db.student.findFirst({
@@ -140,7 +145,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
       )}
 
       <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-gray-200" aria-label="Student sections">
-        {(Object.keys(TABS) as Tab[]).filter((t) => t !== "fees" || seesFees).map((t) => (
+        {(Object.keys(TABS) as Tab[]).filter((t) => (t !== "fees" || seesFees) && (t !== "certificates" || seesCertificates)).map((t) => (
           <Link
             key={t}
             href={t === "overview" ? `/admin/students/${s.id}` : `/admin/students/${s.id}?tab=${t}`}
@@ -156,6 +161,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
 
       {tab === "overview" && <Overview />}
       {tab === "fees" && <Fees />}
+      {tab === "certificates" && <Certificates />}
       {tab === "documents" && <Documents />}
       {tab === "timeline" && <Timeline />}
       {tab === "access" && <Access />}
@@ -336,6 +342,83 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
           </dl>
         </Card>
         <FeesPanel studentId={s!.id} studentName={s!.name} phone={s!.phone} tz={tz} canVoid={canRefund} canEdit={canCollect} />
+      </div>
+    );
+  }
+
+  async function Certificates() {
+    const enrolments = s!.enrolments.filter((e) => e.status !== "PENDING");
+    const [checks, certs] = await Promise.all([
+      checkEnrolments(enrolments.map((e) => e.id), settings),
+      db.certificate.findMany({ where: { studentId: s!.id }, orderBy: { issuedAt: "desc" }, include: { replaces: { select: { number: true } } } }),
+    ]);
+    const canIssue = can(me, "certificates.edit");
+    const canOverride = can(me, "certificates.delete");
+    return (
+      <div className="space-y-6">
+        {enrolments.map((e) => {
+          const c = checks.get(e.id);
+          const live = certs.find((x) => x.enrolmentId === e.id && !x.revokedAt);
+          if (!c) return null;
+          return (
+            <Card
+              key={e.id}
+              title={e.course.name}
+              description={e.batch ? e.batch.name : undefined}
+              actions={
+                <div className="flex flex-wrap gap-2">
+                  {e.batch && <ButtonLink href={`/admin/batches/${e.batch.id}/assessments`} variant="secondary">Marks</ButtonLink>}
+                  {canIssue && !live && (c.eligible || canOverride) && (
+                    <ActionModal
+                      label={c.eligible ? "Issue certificate" : "Issue anyway"}
+                      variant={c.eligible ? "primary" : "secondary"}
+                      title={`Certificate: ${e.course.name}`}
+                      description={c.eligible ? "Issue the certificate now. The student is sent the link." : "Not every rule is met. Your reason is kept in the log."}
+                      submitLabel="Issue"
+                      action={issueOne.bind(null, e.id)}
+                    >
+                      {!c.eligible && (
+                        <Field label="Reason" htmlFor={`reason-${e.id}`}>
+                          <Textarea id={`reason-${e.id}`} name="reason" rows={2} required minLength={5} />
+                        </Field>
+                      )}
+                    </ActionModal>
+                  )}
+                </div>
+              }
+            >
+              <ul className="space-y-2">
+                {c.checks.map((x) => (
+                  <li key={x.key} className="flex items-start gap-2 text-sm">
+                    {x.ok ? <CheckCircleIcon className="size-5 shrink-0 text-green-600" aria-label="Met" /> : <XCircleIcon className="size-5 shrink-0 text-red-500" aria-label="Missing" />}
+                    <span>{x.label} <span className="text-gray-500">· {x.detail}</span></span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-sm text-gray-600">
+                {c.assessments.total ? <>Weighted score <b>{c.assessments.percent ?? "—"}{c.assessments.percent !== null ? "%" : ""}</b>{c.grade && !c.assessments.pending.length ? <> · grade <b>{c.grade}</b></> : null}</> : "No assessments in this course."}
+              </p>
+            </Card>
+          );
+        })}
+        <Table head={["Number", "Course", "Grade", "Issued", "Status", ""]} empty={certs.length ? undefined : "No certificates yet"}>
+          {certs.map((c) => (
+            <tr key={c.id} className="hover:bg-gray-50">
+              <td>
+                <span className="font-medium tabular-nums">{c.number}</span>
+                {c.replaces && <p className="text-xs text-gray-500">Replaces {c.replaces.number}</p>}
+              </td>
+              <td className="text-gray-600">{(c.snapshot as { course: string }).course}</td>
+              <td>{c.grade ?? "—"}</td>
+              <td className="text-gray-600">{formatDay(zonedIsoDate(c.issuedAt, tz), { year: true })}</td>
+              <td>
+                {c.revokedAt ? <span title={c.revokeReason ?? undefined}><Badge tone="red">Revoked</Badge></span> : <Badge tone="green">Valid</Badge>}
+                {c.handedOverAt && <p className="text-xs text-gray-500">Handed to {c.handedOverTo}</p>}
+              </td>
+              <td className="text-right"><CertificateActions c={c} canEdit={canIssue} canRevoke={canOverride} /></td>
+            </tr>
+          ))}
+        </Table>
       </div>
     );
   }

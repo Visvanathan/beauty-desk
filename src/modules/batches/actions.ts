@@ -9,6 +9,7 @@ import { getSetting } from "@/modules/settings/service";
 import { requireStaff } from "@/modules/team/access";
 import type { FormState } from "@/modules/team/schemas";
 import { audit } from "@/modules/audit/log";
+import { deleteUpload, IMAGE_TYPES, isFile, saveUpload, UploadError } from "@/lib/storage";
 import { slotProblems, suggestBatchName } from "./timetable";
 import { batchWhere, syncSessions } from "./service";
 
@@ -298,10 +299,46 @@ export async function saveTrainer(staffId: number, _s: FormState, formData: Form
   const courseIds = [...new Set(formData.getAll("courseIds").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   const courses = { create: courseIds.map((courseId) => ({ courseId })) };
 
+  // the photo lives on the staff record (one face per person) and is public: it is shown on the website
+  let photo: string | null | undefined;
+  const file = formData.get("photo");
+  if (isFile(file)) {
+    try {
+      photo = await saveUpload(file, "trainers", { types: IMAGE_TYPES, maxMb: 5 });
+    } catch (e) {
+      if (e instanceof UploadError) return { errors: { photo: [e.message] } };
+      throw e;
+    }
+  } else if (formData.get("removePhoto") === "on") {
+    photo = null;
+  }
+
+  // signature printed on certificates (on the trainer profile)
+  let signature: string | null | undefined;
+  const sigFile = formData.get("signature");
+  if (isFile(sigFile)) {
+    try {
+      signature = await saveUpload(sigFile, "signatures", { types: IMAGE_TYPES, maxMb: 2 });
+    } catch (e) {
+      if (photo) await deleteUpload(photo);
+      if (e instanceof UploadError) return { errors: { signature: [e.message] } };
+      throw e;
+    }
+  } else if (formData.get("removeSignature") === "on") {
+    signature = null;
+  }
+  const sig = signature !== undefined ? { signature } : {};
+
   const trainer = staff.trainer
-    ? await db.trainer.update({ where: { id: staff.trainer.id }, data: { ...parsed.data, courses: { deleteMany: {}, ...courses } } })
-    : await db.trainer.create({ data: { ...parsed.data, staffId, courses } });
-  await audit({ staffId: me.id, action: staff.trainer ? "trainer.updated" : "trainer.created", entity: "trainer", entityId: trainer.id, changes: { staff: staff.name, courses: courseIds.length } });
+    ? await db.trainer.update({ where: { id: staff.trainer.id }, data: { ...parsed.data, ...sig, courses: { deleteMany: {}, ...courses } } })
+    : await db.trainer.create({ data: { ...parsed.data, ...sig, staffId, courses } });
+  if (signature !== undefined && staff.trainer?.signature && staff.trainer.signature !== signature) await deleteUpload(staff.trainer.signature);
+  if (photo !== undefined) {
+    await db.staff.update({ where: { id: staffId }, data: { photo } });
+    if (staff.photo && staff.photo !== photo) await deleteUpload(staff.photo);
+  }
+  await audit({ staffId: me.id, action: staff.trainer ? "trainer.updated" : "trainer.created", entity: "trainer", entityId: trainer.id, changes: { staff: staff.name, courses: courseIds.length, ...(photo !== undefined && { photo: photo ? "changed" : "removed" }) } });
+  revalidatePath("/trainers");
   revalidatePath("/admin/trainers", "layout");
   if (!staff.trainer) redirect(`/admin/trainers/${staffId}?created=1`);
   return { ok: "Trainer profile saved." };

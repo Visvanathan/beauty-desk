@@ -98,12 +98,15 @@ export default async function TrainerPage({ params, searchParams }: PageProps<"/
       {(t || canEdit) && (
         <TrainerForm
           staffId={staff.id}
+          name={staff.name}
           readOnly={!canEdit}
           canSeePay={can(me, "dashboard.view") || staffId === me.id}
           courses={courses}
           trainer={
             t
               ? {
+                  photo: staff.photo,
+                  signature: t.signature,
                   bio: t.bio,
                   specialisations: t.specialisations,
                   experienceYears: t.experienceYears,

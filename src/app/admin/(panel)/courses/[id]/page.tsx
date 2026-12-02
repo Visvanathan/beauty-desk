@@ -12,6 +12,7 @@ import { Alert, Badge, ButtonLink, Card, PageHeader, cx } from "@/components/ui"
 import { CourseForm } from "../course-form";
 import { SyllabusEditor } from "../syllabus-editor";
 import { FeePlansEditor } from "../fee-plans-editor";
+import { AssessmentsEditor } from "../assessments-editor";
 
 export const metadata: Metadata = { title: "Course" };
 
@@ -19,6 +20,7 @@ const TABS = [
   { id: "details", label: "Details" },
   { id: "syllabus", label: "Syllabus" },
   { id: "fees", label: "Fee plans" },
+  { id: "assessments", label: "Assessments" },
   { id: "batches", label: "Batches" },
 ] as const;
 
@@ -35,6 +37,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/a
           branches: { select: { branchId: true } },
           modules: { orderBy: { sortOrder: "asc" }, include: { topics: { orderBy: { sortOrder: "asc" } } } },
           feePlans: { orderBy: { sortOrder: "asc" } },
+          assessmentPlans: { orderBy: { sortOrder: "asc" }, include: { _count: { select: { results: true } } } },
           batches: { orderBy: { startDate: "desc" }, include: { branch: { select: { name: true } } } },
         },
       })
@@ -48,7 +51,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/a
   ]);
   const rules = (course.certificateRules ?? {}) as Partial<{ minAttendance: number; assessmentsPassed: boolean; feesPaid: boolean; lessonsCompleted: boolean }>;
   const total = toNumber(course.fee) + toNumber(course.kitFee) + toNumber(course.registrationFee);
-  const counts = { syllabus: course.modules.length, fees: course.feePlans.length, batches: course.batches.length };
+  const counts = { syllabus: course.modules.length, fees: course.feePlans.length, assessments: course.assessmentPlans.length, batches: course.batches.length };
 
   return (
     <>
@@ -135,6 +138,27 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/a
           readOnly={readOnly}
           courseTotal={total}
           initial={course.feePlans.map((p) => ({ id: p.id, name: p.name, kind: p.kind, fullPaymentDiscount: toNumber(p.fullPaymentDiscount), isActive: p.isActive, parts: p.parts as PlanPart[] }))}
+        />
+      )}
+
+      {tab === "assessments" && (
+        <AssessmentsEditor
+          courseId={course.id}
+          readOnly={readOnly}
+          modules={course.modules.map((m) => ({ id: m.id, title: m.title }))}
+          templates={await db.certificateTemplate.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, isDefault: true } })}
+          templateId={course.certificateTemplateId}
+          initial={course.assessmentPlans.map((p) => ({
+            id: p.id,
+            name: p.name,
+            kind: p.kind,
+            moduleId: p.moduleId,
+            maxMarks: p.maxMarks,
+            passMarks: p.passMarks,
+            weight: toNumber(p.weight),
+            rubric: Array.isArray(p.rubric) ? (p.rubric as string[]) : [],
+            results: p._count.results,
+          }))}
         />
       )}
 

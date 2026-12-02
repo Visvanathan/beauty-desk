@@ -8,6 +8,8 @@ import { AffixInput, Button, ButtonLink, Card, Checkbox, Field, Input, Select, T
 import { FormStatus } from "@/components/form-status";
 
 export type TrainerData = {
+  photo: string | null;
+  signature: string | null;
   bio: string | null;
   specialisations: string | null;
   experienceYears: number | null;
@@ -19,7 +21,9 @@ export type TrainerData = {
   courseIds: number[];
 };
 
-export function TrainerForm({ staffId, trainer, courses, readOnly, canSeePay }: { staffId: number; trainer?: TrainerData; courses: { id: number; name: string }[]; readOnly: boolean; canSeePay: boolean }) {
+const fileClass = "block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm file:font-semibold";
+
+export function TrainerForm({ staffId, name, trainer, courses, readOnly, canSeePay }: { staffId: number; name: string; trainer?: TrainerData; courses: { id: number; name: string }[]; readOnly: boolean; canSeePay: boolean }) {
   const [state, action, pending] = useActionState(saveTrainer.bind(null, staffId), undefined);
   const e = state?.errors;
 
@@ -30,6 +34,34 @@ export function TrainerForm({ staffId, trainer, courses, readOnly, canSeePay }: 
         <div className="min-w-0 space-y-6">
           <Card icon={AcademicCapIcon} title="Profile" description="Shown on the website's course pages when “Show on website” is on.">
             <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Photo" htmlFor="photo" error={e?.photo} className="sm:col-span-2" help="Shown on the website's trainers page. A square, well-lit face photo works best. JPG, PNG or WebP, up to 5 MB.">
+                <div className="flex items-center gap-4">
+                  {trainer?.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={trainer.photo} alt={`Photo of ${name}`} className="size-20 shrink-0 rounded-full object-cover ring-1 ring-gray-950/10" />
+                  ) : (
+                    <div className="grid size-20 shrink-0 place-items-center rounded-full bg-gray-100 text-xs text-gray-400">No photo</div>
+                  )}
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" className={fileClass} />
+                    {trainer?.photo && <Checkbox name="removePhoto" label="Remove photo" />}
+                  </div>
+                </div>
+              </Field>
+              <Field label="Certificate signature" htmlFor="signature" error={e?.signature} className="sm:col-span-2" help="Printed on the certificates of batches this trainer leads. A transparent PNG works best, up to 2 MB.">
+                <div className="flex items-center gap-4">
+                  {trainer?.signature ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={trainer.signature} alt={`Signature of ${name}`} className="h-12 w-32 shrink-0 rounded-lg bg-white object-contain ring-1 ring-gray-950/10" />
+                  ) : (
+                    <div className="grid h-12 w-32 shrink-0 place-items-center rounded-lg bg-gray-100 text-xs text-gray-400">No signature</div>
+                  )}
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <input id="signature" name="signature" type="file" accept="image/png,image/jpeg,image/webp" className={fileClass} disabled={readOnly} />
+                    {trainer?.signature && <Checkbox name="removeSignature" label="Remove signature" />}
+                  </div>
+                </div>
+              </Field>
               <Field label="Specialisations" htmlFor="specialisations" error={e?.specialisations} className="sm:col-span-2" help="e.g. Bridal, HD makeup, airbrush">
                 <Input id="specialisations" name="specialisations" defaultValue={trainer?.specialisations ?? ""} />
               </Field>

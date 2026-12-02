@@ -105,6 +105,12 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/ad
 
       <nav className="mb-4 mt-8 flex gap-1 border-b border-gray-200">
         <Link href={`/admin/batches/${batch.id}`} className={cx("-mb-px border-b-2 px-4 py-2.5 text-sm font-medium", tab === "classes" ? "border-primary-600 text-primary-600" : "border-transparent text-gray-500 hover:text-gray-700")}>Classes</Link>
+        {can(me, "certificates.view") && (
+          <>
+            <Link href={`/admin/batches/${batch.id}/assessments`} className="-mb-px border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-gray-500 hover:text-gray-700">Assessments</Link>
+            <Link href={`/admin/certificates?batch=${batch.id}`} className="-mb-px border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-gray-500 hover:text-gray-700">Certificates</Link>
+          </>
+        )}
         {canEdit && <Link href={`/admin/batches/${batch.id}?tab=edit`} className={cx("-mb-px border-b-2 px-4 py-2.5 text-sm font-medium", tab === "edit" ? "border-primary-600 text-primary-600" : "border-transparent text-gray-500 hover:text-gray-700")}>Edit batch & timetable</Link>}
       </nav>
 

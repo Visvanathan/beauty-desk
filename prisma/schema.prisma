@@ -67,32 +67,33 @@ model Staff {
 // ───────────────────────── Branches ─────────────────────────
 
 model Branch {
-  id                Int             @id @default(autoincrement())
-  name              String          @db.VarChar(120)
+  id           Int            @id @default(autoincrement())
+  name         String         @db.VarChar(120)
   /// short code used in numbers, e.g. CHN in CHN-260142
-  code              String          @unique @db.VarChar(10)
-  address           String?         @db.VarChar(500)
-  phone             String?         @db.VarChar(20)
-  whatsapp          String?         @db.VarChar(20)
-  email             String?         @db.VarChar(191)
-  gstin             String?         @db.VarChar(20)
-  hasAcademy        Boolean         @default(true)
-  hasParlour        Boolean         @default(false)
-  isActive          Boolean         @default(true)
-  sortOrder         Int             @default(0)
-  staff             StaffBranch[]
-  classrooms        Classroom[]
-  holidays          Holiday[]
-  courses           CourseBranch[]
-  batches           Batch[]
-  leads             Lead[]
-  students          Student[]
-  payments          Payment[]
-  receipts          Receipt[]
-  refunds           Refund[]
-  dayCloses         CashDayClose[]
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  code         String         @unique @db.VarChar(10)
+  address      String?        @db.VarChar(500)
+  phone        String?        @db.VarChar(20)
+  whatsapp     String?        @db.VarChar(20)
+  email        String?        @db.VarChar(191)
+  gstin        String?        @db.VarChar(20)
+  hasAcademy   Boolean        @default(true)
+  hasParlour   Boolean        @default(false)
+  isActive     Boolean        @default(true)
+  sortOrder    Int            @default(0)
+  staff        StaffBranch[]
+  classrooms   Classroom[]
+  holidays     Holiday[]
+  courses      CourseBranch[]
+  batches      Batch[]
+  leads        Lead[]
+  students     Student[]
+  payments     Payment[]
+  receipts     Receipt[]
+  refunds      Refund[]
+  dayCloses    CashDayClose[]
+  certificates Certificate[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
   @@map("branches")
 }
@@ -126,21 +127,21 @@ enum SignInMethod {
 
 /// Browser session. Only a SHA-256 hash of the cookie token is stored.
 model Session {
-  id                  Int          @id @default(autoincrement())
-  tokenHash           String       @unique @db.Char(64)
-  kind                SessionKind
-  staffId             Int?
-  staff               Staff?       @relation(fields: [staffId], references: [id], onDelete: Cascade)
-  studentId           Int?
-  clientId            Int?
-  client              Client?      @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  method              SignInMethod @default(PASSWORD)
-  deviceLabel         String?      @db.VarChar(120)
-  ip                  String?      @db.VarChar(45)
-  userAgent           String?      @db.VarChar(500)
-  lastSeenAt          DateTime     @default(now())
-  expiresAt           DateTime
-  createdAt           DateTime     @default(now())
+  id          Int          @id @default(autoincrement())
+  tokenHash   String       @unique @db.Char(64)
+  kind        SessionKind
+  staffId     Int?
+  staff       Staff?       @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  studentId   Int?
+  clientId    Int?
+  client      Client?      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  method      SignInMethod @default(PASSWORD)
+  deviceLabel String?      @db.VarChar(120)
+  ip          String?      @db.VarChar(45)
+  userAgent   String?      @db.VarChar(500)
+  lastSeenAt  DateTime     @default(now())
+  expiresAt   DateTime
+  createdAt   DateTime     @default(now())
 
   @@index([staffId])
   @@index([studentId])
@@ -256,44 +257,48 @@ enum CourseStatus {
 }
 
 model Course {
-  id               Int               @id @default(autoincrement())
-  categoryId       Int
-  category         CourseCategory    @relation(fields: [categoryId], references: [id])
-  name             String            @db.VarChar(160)
-  slug             String            @unique @db.VarChar(180)
+  id                    Int                  @id @default(autoincrement())
+  categoryId            Int
+  category              CourseCategory       @relation(fields: [categoryId], references: [id])
+  name                  String               @db.VarChar(160)
+  slug                  String               @unique @db.VarChar(180)
   /// short code used in certificate numbers, e.g. BMK
-  code             String            @unique @db.VarChar(10)
-  mode             CourseMode        @default(OFFLINE)
-  level            CourseLevel       @default(BEGINNER)
-  durationValue    Int               @default(1)
-  durationUnit     DurationUnit      @default(MONTHS)
-  totalHours       Int?
-  summary          String?           @db.VarChar(300)
-  description      String?           @db.Text
+  code                  String               @unique @db.VarChar(10)
+  mode                  CourseMode           @default(OFFLINE)
+  level                 CourseLevel          @default(BEGINNER)
+  durationValue         Int                  @default(1)
+  durationUnit          DurationUnit         @default(MONTHS)
+  totalHours            Int?
+  summary               String?              @db.VarChar(300)
+  description           String?              @db.Text
   /// ["Hands-on practice on models", ...]
-  highlights       Json?
-  image            String?           @db.VarChar(255)
-  fee              Decimal           @db.Decimal(10, 2)
-  kitFee           Decimal           @default(0) @db.Decimal(10, 2)
-  registrationFee  Decimal           @default(0) @db.Decimal(10, 2)
+  highlights            Json?
+  image                 String?              @db.VarChar(255)
+  fee                   Decimal              @db.Decimal(10, 2)
+  kitFee                Decimal              @default(0) @db.Decimal(10, 2)
+  registrationFee       Decimal              @default(0) @db.Decimal(10, 2)
   /// 0 = no GST
-  gstRate          Decimal           @default(0) @db.Decimal(5, 2)
-  gstInclusive     Boolean           @default(true)
+  gstRate               Decimal              @default(0) @db.Decimal(5, 2)
+  gstInclusive          Boolean              @default(true)
   /// { minAttendance: 75, assessmentsPassed: true, feesPaid: true, lessonsCompleted: true }
-  certificateRules Json?
-  status           CourseStatus      @default(DRAFT)
-  featured         Boolean           @default(false)
-  sortOrder        Int               @default(0)
-  translations     Json?
-  modules          SyllabusModule[]
-  feePlans         FeePlanTemplate[]
-  branches         CourseBranch[]
-  trainers         TrainerCourse[]
-  batches          Batch[]
-  leads            LeadCourse[]
-  enrolments       Enrolment[]
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  certificateRules      Json?
+  /// null = the default template
+  certificateTemplateId Int?
+  certificateTemplate   CertificateTemplate? @relation(fields: [certificateTemplateId], references: [id], onDelete: SetNull)
+  assessmentPlans       AssessmentPlan[]
+  status                CourseStatus         @default(DRAFT)
+  featured              Boolean              @default(false)
+  sortOrder             Int                  @default(0)
+  translations          Json?
+  modules               SyllabusModule[]
+  feePlans              FeePlanTemplate[]
+  branches              CourseBranch[]
+  trainers              TrainerCourse[]
+  batches               Batch[]
+  leads                 LeadCourse[]
+  enrolments            Enrolment[]
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
 
   @@index([categoryId])
   @@index([status])
@@ -312,12 +317,13 @@ model CourseBranch {
 }
 
 model SyllabusModule {
-  id        Int             @id @default(autoincrement())
-  courseId  Int
-  course    Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  title     String          @db.VarChar(160)
-  sortOrder Int             @default(0)
-  topics    SyllabusTopic[]
+  id          Int              @id @default(autoincrement())
+  courseId    Int
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String           @db.VarChar(160)
+  sortOrder   Int              @default(0)
+  topics      SyllabusTopic[]
+  assessments AssessmentPlan[]
 
   @@index([courseId])
   @@map("syllabus_modules")
@@ -378,6 +384,8 @@ model Trainer {
   specialisations String?         @db.VarChar(300)
   experienceYears Int?
   instagram       String?         @db.VarChar(120)
+  /// signature image printed on certificates (transparent PNG works best)
+  signature       String?         @db.VarChar(255)
   showOnSite      Boolean         @default(true)
   payType         TrainerPayType  @default(PER_SESSION)
   payAmount       Decimal         @default(0) @db.Decimal(10, 2)
@@ -563,11 +571,11 @@ enum LeadSourceKind {
 }
 
 model LeadSource {
-  id        Int             @id @default(autoincrement())
-  name      String          @unique @db.VarChar(80)
-  kind      LeadSourceKind  @default(OTHER)
-  isActive  Boolean         @default(true)
-  sortOrder Int             @default(0)
+  id        Int            @id @default(autoincrement())
+  name      String         @unique @db.VarChar(80)
+  kind      LeadSourceKind @default(OTHER)
+  isActive  Boolean        @default(true)
+  sortOrder Int            @default(0)
   leads     Lead[]
 
   @@map("lead_sources")
@@ -862,6 +870,7 @@ model Student {
   credits          StudentCredit[]
   paymentLinks     PaymentLink[]
   leaveRequests    LeaveRequest[]
+  certificates     Certificate[]
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
@@ -888,27 +897,29 @@ enum KitMode {
 
 /// One course a student takes. The fee terms are frozen in feeSnapshot at admission.
 model Enrolment {
-  id               Int               @id @default(autoincrement())
+  id               Int                @id @default(autoincrement())
   studentId        Int
-  student          Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student          Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
   courseId         Int
-  course           Course            @relation(fields: [courseId], references: [id])
+  course           Course             @relation(fields: [courseId], references: [id])
   batchId          Int?
-  batch            Batch?            @relation(fields: [batchId], references: [id], onDelete: SetNull)
-  mode             CourseMode        @default(OFFLINE)
-  startDate        DateTime?         @db.Date
-  status           EnrolmentStatus   @default(ACTIVE)
+  batch            Batch?             @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  mode             CourseMode         @default(OFFLINE)
+  startDate        DateTime?          @db.Date
+  status           EnrolmentStatus    @default(ACTIVE)
   /// { plan, kind, courseFee, kitFee, registrationFee, discount, discountReason, gstRate, gstInclusive, total }
   feeSnapshot      Json
-  kitMode          KitMode           @default(INCLUDED)
+  kitMode          KitMode            @default(INCLUDED)
   admission        Admission?
   feePlan          FeePlan?
   changes          EnrolmentChange[]
   refunds          Refund[]
   attendance       Attendance[]
   attendanceAlerts AttendanceAlert[]
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  results          AssessmentResult[]
+  certificates     Certificate[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   @@index([studentId])
   @@index([courseId])
@@ -1416,4 +1427,124 @@ model AttendanceAlert {
 
   @@index([enrolmentId])
   @@map("attendance_alerts")
+}
+
+// ───────────────────────── Assessments and certificates (Phase 8) ─────────────────────────
+// docs/modules/01-academy-management.md § 9–10
+
+enum AssessmentKind {
+  THEORY
+  PRACTICAL
+}
+
+/// One assessment of a course: theory marks, or practical marks scored on a rubric.
+model AssessmentPlan {
+  id        Int                @id @default(autoincrement())
+  courseId  Int
+  course    Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  moduleId  Int?
+  module    SyllabusModule?    @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  name      String             @db.VarChar(120)
+  kind      AssessmentKind     @default(THEORY)
+  maxMarks  Int                @default(100)
+  /// practical only: ["Base", "Blending", ...]; each criterion's share of maxMarks is equal
+  rubric    Json?
+  /// share of the final grade (weights are relative: 2 counts twice as much as 1)
+  weight    Decimal            @default(1) @db.Decimal(5, 2)
+  passMarks Int                @default(40)
+  sortOrder Int                @default(0)
+  results   AssessmentResult[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@index([courseId])
+  @@map("assessment_plans")
+}
+
+/// One student's marks in one assessment.
+model AssessmentResult {
+  id           Int            @id @default(autoincrement())
+  planId       Int
+  plan         AssessmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  enrolmentId  Int
+  enrolment    Enrolment      @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  /// null = absent for the assessment
+  marks        Decimal?       @db.Decimal(6, 2)
+  /// { "Base": 8, "Blending": 7 } for practicals
+  rubricScores Json?
+  remarks      String?        @db.VarChar(500)
+  /// before / after photos of the work: ["/uploads/assessments/…jpg"]
+  photos       String[]       @default([])
+  assessedById Int?
+  assessedAt   DateTime       @default(now())
+
+  @@unique([planId, enrolmentId])
+  @@index([enrolmentId])
+  @@map("assessment_results")
+}
+
+enum CertificateOrientation {
+  LANDSCAPE
+  PORTRAIT
+}
+
+/// A certificate design: an A4 background image with fields placed on it.
+model CertificateTemplate {
+  id               Int                    @id @default(autoincrement())
+  name             String                 @db.VarChar(120)
+  background       String?                @db.VarChar(255)
+  orientation      CertificateOrientation @default(LANDSCAPE)
+  /// [{ key, x, y, size, color, align, font, bold, width }]: x / y / width in % of the page, size in % of its width
+  fields           Json
+  founderSignature String?                @db.VarChar(255)
+  isDefault        Boolean                @default(false)
+  courses          Course[]
+  certificates     Certificate[]
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  @@map("certificate_templates")
+}
+
+/// An issued certificate. Numbered per branch and financial year (MAIN/BMK/26-27/00012).
+/// Never edited: revoked with a reason; a reissue is a new row that points at the old one.
+/// The verify code is HMAC(AUTH_SECRET, nonce), like receipts: only its hash is stored.
+model Certificate {
+  id             Int                  @id @default(autoincrement())
+  number         String               @unique @db.VarChar(40)
+  enrolmentId    Int
+  enrolment      Enrolment            @relation(fields: [enrolmentId], references: [id], onDelete: Restrict)
+  studentId      Int
+  student        Student              @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  branchId       Int
+  branch         Branch               @relation(fields: [branchId], references: [id])
+  templateId     Int?
+  template       CertificateTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  /// frozen at issue: { studentName, course, duration, startDate, endDate, trainerName, trainerSignature, photo }
+  snapshot       Json
+  grade          String?              @db.VarChar(20)
+  percent        Decimal?             @db.Decimal(5, 2)
+  nonce          String               @db.VarChar(40)
+  codeHash       String               @unique @db.Char(64)
+  issuedAt       DateTime             @default(now())
+  issuedById     Int?
+  /// issued although a rule was not met (Owner / Manager)
+  overrideReason String?              @db.VarChar(300)
+  revokedAt      DateTime?
+  revokeReason   String?              @db.VarChar(300)
+  revokedById    Int?
+  /// the certificate this one replaces (reissue)
+  replacesId     Int?                 @unique
+  replaces       Certificate?         @relation("Reissue", fields: [replacesId], references: [id], onDelete: SetNull)
+  replacedBy     Certificate?         @relation("Reissue")
+  sentAt         DateTime?
+  printedAt      DateTime?
+  handedOverAt   DateTime?
+  handedOverTo   String?              @db.VarChar(120)
+  createdAt      DateTime             @default(now())
+
+  @@index([enrolmentId])
+  @@index([studentId])
+  @@index([branchId, issuedAt])
+  @@map("certificates")
 }

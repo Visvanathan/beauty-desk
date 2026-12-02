@@ -50,4 +50,5 @@ export function PortalShell({
 export const PORTAL_NAV = [
   { href: "/portal", label: "Home" },
   { href: "/portal/fees", label: "Fees" },
+  { href: "/portal/certificates", label: "Certificates" },
 ];

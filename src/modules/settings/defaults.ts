@@ -141,6 +141,15 @@ export const SETTING_DEFAULTS = {
   attendance_low_alert: false,
   attendance_low_template: "attendance_low",
 
+  // ── Assessments and certificates (docs/modules/01-academy-management.md § 9–10) ──
+  /** one per line: grade name, then the lowest weighted % for it */
+  grade_bands: "A+ 90\nA 75\nB 60\nPass 50",
+  /** email the certificate link when the student has an email */
+  certificate_email: true,
+  /** WhatsApp the certificate link */
+  certificate_whatsapp: false,
+  certificate_template: "certificate_issued",
+
   // ── Features (switch whole areas on or off) ──
   feature_academy: true,
   feature_online_learning: true,

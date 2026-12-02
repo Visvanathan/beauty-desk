@@ -226,6 +226,31 @@ export const SETTING_PAGES: SettingPage[] = [
       },
     ],
   },
+  // Certificates: grade bands and sending (docs/modules/01-academy-management.md § 9–10)
+  {
+    id: "certificates",
+    title: "Certificates",
+    href: "/admin/settings/certificates",
+    sections: [
+      {
+        title: "Grades",
+        description: "The grade comes from the weighted % of a student's assessments. Each course sets its assessments and certificate rules.",
+        icon: "store",
+        fields: [{ key: "grade_bands", label: "Grade bands", type: "textarea", help: "One per line: the grade, then the lowest %. e.g. A+ 90. Below the lowest band the student has not passed." }],
+      },
+      {
+        title: "Sending",
+        description: "When a certificate is issued, the student gets its link. They can also open it from the portal.",
+        icon: "chat",
+        column: "aside",
+        fields: [
+          { key: "certificate_email", label: "Email the certificate link", type: "bool" },
+          { key: "certificate_whatsapp", label: "WhatsApp the certificate link", type: "bool", help: "Needs WhatsApp in .env and an approved template." },
+          { key: "certificate_template", label: "Template name", type: "text", help: "Variables: {{1}} first name, {{2}} course, {{3}} certificate number, {{4}} link." },
+        ],
+      },
+    ],
+  },
   // Admissions: documents checklist, terms and ID cards (docs/modules/01-academy-management.md § 5–6)
   {
     id: "admissions",
