@@ -7,6 +7,7 @@ import { COURSE_LEVELS, COURSE_MODES, COURSE_STATUSES, DURATION_UNITS } from "@/
 import { formatINR, gstBreakup } from "@/lib/money";
 import { AffixInput, Button, ButtonLink, Card, Checkbox, Field, Input, Select, Textarea } from "@/components/ui";
 import { FormStatus } from "@/components/form-status";
+import { ImageInput } from "@/components/image-input";
 
 export type CourseData = {
   id: number;
@@ -123,7 +124,10 @@ export function CourseForm({
               <Field label="Highlights" htmlFor="highlights" error={e?.highlights} help="One per line, e.g. “Practice on real models”.">
                 <Textarea id="highlights" name="highlights" rows={4} defaultValue={course?.highlights.join("\n") ?? ""} />
               </Field>
-              <Field label="Cover image URL" htmlFor="image" error={e?.image}>
+              <Field label="Cover image" error={e?.imageFile} help="Shown on course cards and the course page. A landscape photo (4:3) works best.">
+                <ImageInput name="imageFile" current={course?.image} />
+              </Field>
+              <Field label="Or an image link" htmlFor="image" error={e?.image} help="Used only when no file is uploaded.">
                 <Input id="image" name="image" defaultValue={course?.image ?? ""} placeholder="https://…" />
               </Field>
             </div>

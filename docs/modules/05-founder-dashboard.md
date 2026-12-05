@@ -25,7 +25,7 @@ Modules: `insights`, `reports`, `expenses`, `ai`. Charts follow the E-Commerce p
 
 - **Owner:** everything, all branches
 - **Manager:** everything for their branches; money widgets only with `dashboard.finance`
-- **Other roles:** a role dashboard instead (counsellor: own leads and follow-ups; trainer: today's classes and grading queue; desk: today's dues and kits; store keeper: stock alerts; accountant: collections and bills)
+- **Other roles:** a role dashboard instead (counsellor: own leads and follow-ups; trainer: today's classes and grading queue; desk: today's dues; accountant: collections and bills)
 - Filters on every view: **period** (today, this week, this month, last month, this financial year, custom), **branch**, **course mode** (online / offline / hybrid), and compare with the previous period
 
 ---
@@ -36,7 +36,7 @@ Modules: `insights`, `reports`, `expenses`, `ai`. Charts follow the E-Commerce p
 Enquiries · Admissions · Conversion rate · Fees collected · Online sales · Parlour sales · Pending fees (overdue in red) · Expenses · Profit
 
 **Middle:**
-- Revenue chart: collected per day / week / month, stacked by offline fees, online sales, product sales
+- Revenue chart: collected per day / week / month, stacked by offline fees, online sales, parlour sales
 - Admissions chart by course
 - Enquiry funnel (New → Admitted)
 - Pending fees ageing bars (0–30, 31–60, 61–90, 90+ days)
@@ -45,7 +45,7 @@ Enquiries · Admissions · Conversion rate · Fees collected · Online sales · 
 - Batches starting in the next 30 days with seats filled / capacity
 - Running batches with attendance % and fee collection %
 - Top overdue students (one tap: remind)
-- Today: classes running, registers not opened, follow-ups overdue, kits pending, low stock
+- Today: classes running, registers not opened, follow-ups overdue
 - Recent activity: admissions, big payments, refunds, discounts above limit, voided receipts
 
 Each tile and chart opens the matching report with the same filters.
@@ -66,7 +66,7 @@ Each tile and chart opens the matching report with the same filters.
 ## 4. Revenue
 
 - **Collected** (money actually received) vs **billed** (fee plans and invoices raised in the period) vs **expected** (instalments falling due in the period)
-- Split: offline course fees, online course sales, kit fees, product sales, registration fees, late fees, **parlour services, parlour packages and memberships, gift vouchers**
+- Split: offline course fees, online course sales, kit fees, registration fees, late fees, **parlour services, parlour packages and memberships, gift vouchers**
 - **Parlour:** revenue by service and stylist, average bill, client retention, chair use %, package and wallet liability ([06-parlour-salon.md § Reports](06-parlour-salon.md#11-reports))
 - By course, batch, branch, payment mode (cash / UPI / card / bank / Razorpay)
 - Refunds and voids in the period
@@ -95,7 +95,7 @@ Per course (and per batch inside it):
 | Enquiries, admissions, conversion % | Demand |
 | Batches run, average fill rate | Capacity use |
 | Revenue, average fee after discount | Pricing |
-| **Direct cost:** trainer pay for its sessions, kit cost, consumables | From trainers and inventory |
+| **Direct cost:** trainer pay for its sessions | From trainers |
 | **Margin** = revenue − direct cost, and margin % | Which courses actually make money |
 | Attendance %, completion %, drop-out % | Delivery quality |
 | Average assessment score, certificate rate | Results |
@@ -109,16 +109,16 @@ Sortable table plus a "best and worst 5" view.
 ## 7. Expenses and profit
 
 ### Expense entry
-- Date, branch, **category** (rent, salaries, trainer payouts, marketing / ads, kit and product purchases, consumables, utilities, internet and software, repairs, events, travel, professional fees, taxes, other — editable), amount, GST, paid by (cash / bank / UPI / card), paid to, bill number, bill photo or PDF, notes
+- Date, branch, **category** (rent, salaries, trainer payouts, marketing / ads, kits, consumables, utilities, internet and software, repairs, events, travel, professional fees, taxes, other — editable), amount, GST, paid by (cash / bank / UPI / card), paid to, bill number, bill photo or PDF, notes
 - **Recurring expenses:** rent, salaries, software, set once with a monthly date; the worker creates them as "to confirm"
-- **Automatic entries** (not typed twice): approved trainer payouts, supplier bills, refunds (shown separately)
+- **Automatic entries** (not typed twice): approved trainer payouts, refunds (shown separately)
 - **Ad spend per source** per month: entered here or under marketing; used for cost per lead and cost per admission
 
 ### Profit
 - **Profit for the period** = collected revenue − expenses paid (cash basis, simple and what most founders mean)
 - Optional accrual view: billed revenue − expenses incurred
 - By branch; month-by-month chart; expense breakdown pie
-- This is a management view, not accounting. Export for the accountant (CSV of receipts, invoices, expenses, supplier bills with GST columns).
+- This is a management view, not accounting. Export for the accountant (CSV of receipts, invoices, expenses with GST columns).
 
 ---
 
@@ -143,7 +143,6 @@ Every report: filters, sort, totals row, **CSV** and **PDF** export (exports log
 | Online | Sales, invoices, progress, completion, assignments pending |
 | Certificates | Issued, eligible not issued, revoked |
 | CRM | Leads, funnel, sources, lost reasons, counsellor performance |
-| Inventory | Stock on hand, movements, kits pending, consumables per batch, purchases, supplier balances, expiry |
 | Parlour | Every report in [06 § Reports](06-parlour-salon.md#11-reports) |
 | Finance | Revenue by stream, expenses by category, profit by month and branch, trainer and stylist payouts |
 | Security | Sign-in log, audit log |
@@ -165,7 +164,6 @@ Online sales 4 · ₹11,960
 Overdue fees ₹3,42,000 (27 students)
 Classes 9 · Attendance 88%
 Parlour 22 clients · ₹38,400 · rating 4.7
-Low stock: 4 items
 ```
 
 With a link to the dashboard. Weekly version on Monday mornings with week-on-week change.
@@ -185,7 +183,6 @@ Copied from the E-Commerce project (`/mcp/academy`, OAuth 2.1, read-only, only r
 | `batch_status` | Running and upcoming batches, fill, attendance |
 | `lead_funnel` | Funnel and sources |
 | `follow_ups` | Overdue follow-ups by counsellor |
-| `low_stock` | Stock alerts |
 | `parlour_summary` | Appointments, bills, stylist sales, no-shows for a period |
 | `find_student` | Student summary (no ID proof data, no documents) |
 

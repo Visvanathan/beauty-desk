@@ -17,7 +17,7 @@ export function cx(...classes: (string | false | null | undefined)[]) {
 // ───────────────────────── Buttons ─────────────────────────
 
 const buttonStyles = {
-  /** Filament's primary action button (Create, Save, Add product in page headers) */
+  /** Filament's primary action button (Create, Save, Add course in page headers) */
   primary: "bg-primary-400 text-white shadow-sm hover:bg-primary-500 focus-visible:outline-primary-500",
   /** Solid brand button (dashboard actions, sign in) */
   solid: "bg-primary-600 text-white shadow-sm hover:bg-primary-700 focus-visible:outline-primary-600",

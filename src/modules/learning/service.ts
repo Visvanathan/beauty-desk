@@ -8,7 +8,8 @@ import { checkEnrolments, issueCertificate, sendCertificate, CertificateError } 
 import { shouldAutoIssue } from "@/modules/certificates/rules";
 import { bunnyConfigured, bunnyEmbedUrl, localStreamUrl } from "@/modules/video/provider";
 import { audit } from "@/modules/audit/log";
-import { accessState, type AccessState } from "./rules";
+import { isoDate, todayIso } from "@/lib/dates";
+import { accessState, announcementFor, feesPauseAccess, type AccessState } from "./rules";
 import { lessonPercents } from "./progress";
 
 /** The signed-in student and their session, or a redirect to the portal sign-in. */
@@ -34,11 +35,32 @@ const ENROLMENT_SELECT = {
   course: { select: { id: true, name: true, slug: true, image: true, lessonsInOrder: true, onlineForOffline: true, accessDays: true } },
 } as const;
 
+/**
+ * Enrolments whose online lessons are paused because a fee is overdue (Settings → Online learning →
+ * pause after N days; off by default). Online buyers paid up front and are never paused.
+ */
+export async function pausedForFees(rows: { id: number; mode: string }[]): Promise<Set<number>> {
+  const settings = await getSettings();
+  const pauseDays = Math.round(Number(settings.learning_pause_overdue_days)) || 0;
+  const candidates = rows.filter((r) => r.mode !== "ONLINE");
+  if (pauseDays <= 0 || !candidates.length) return new Set();
+  const today = todayIso(settings.timezone);
+  const open = await db.feeInstalment.findMany({
+    where: { status: { in: ["DUE", "PART_PAID"] }, dueDate: { lt: new Date(`${today}T00:00:00Z`) }, feePlan: { status: "ACTIVE", enrolmentId: { in: candidates.map((r) => r.id) } } },
+    select: { dueDate: true, feePlan: { select: { enrolmentId: true } } },
+    orderBy: { dueDate: "asc" },
+  });
+  const oldest = new Map<number, string>();
+  for (const i of open) if (!oldest.has(i.feePlan.enrolmentId)) oldest.set(i.feePlan.enrolmentId, isoDate(i.dueDate));
+  return new Set(candidates.filter((r) => feesPauseAccess({ mode: r.mode, oldestUnpaidDue: oldest.get(r.id) ?? null, today, pauseDays })).map((r) => r.id));
+}
+
 /** One of the student's enrolments with its access state, or null when it isn't theirs. */
 export async function learnerEnrolment(studentId: number, enrolmentId: number) {
   const e = await db.enrolment.findFirst({ where: { id: enrolmentId, studentId }, select: ENROLMENT_SELECT });
   if (!e) return null;
-  return { ...e, access: accessState({ ...e, onlineForOffline: e.course.onlineForOffline }, new Date()) as AccessState };
+  const paused = await pausedForFees([e]);
+  return { ...e, access: accessState({ ...e, onlineForOffline: e.course.onlineForOffline, feesOverdue: paused.has(e.id) }, new Date()) as AccessState };
 }
 
 /** Every enrolment of the student that has (or had) online lessons. */
@@ -49,8 +71,35 @@ export async function learnerEnrolments(studentId: number) {
     select: ENROLMENT_SELECT,
   });
   const now = new Date();
-  const percents = await lessonPercents(rows.map((r) => ({ id: r.id, courseId: r.courseId })));
-  return rows.map((e) => ({ ...e, access: accessState({ ...e, onlineForOffline: e.course.onlineForOffline }, now), percent: percents.get(e.id) ?? 0 }));
+  const [percents, paused] = await Promise.all([lessonPercents(rows.map((r) => ({ id: r.id, courseId: r.courseId }))), pausedForFees(rows)]);
+  return rows.map((e) => ({ ...e, access: accessState({ ...e, onlineForOffline: e.course.onlineForOffline, feesOverdue: paused.has(e.id) }, now), percent: percents.get(e.id) ?? 0 }));
+}
+
+/** Announcements for this student now: everyone's, their courses' and their batches' (newest first). */
+export async function studentAnnouncements(studentId: number, take = 5) {
+  const now = new Date();
+  const mine = await db.enrolment.findMany({ where: { studentId, status: { in: ["ACTIVE", "COMPLETED", "ON_HOLD"] } }, select: { courseId: true, batchId: true } });
+  const ids = { courseIds: [...new Set(mine.map((e) => e.courseId))], batchIds: [...new Set(mine.map((e) => e.batchId).filter((b): b is number => !!b))] };
+  const rows = await db.announcement.findMany({
+    where: {
+      publishedAt: { lte: now },
+      OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+      AND: [{ OR: [{ courseId: null, batchId: null }, { courseId: { in: ids.courseIds }, batchId: null }, { batchId: { in: ids.batchIds } }] }],
+    },
+    orderBy: { publishedAt: "desc" },
+    take: take * 2,
+    select: { id: true, title: true, body: true, publishedAt: true, endsAt: true, courseId: true, batchId: true, course: { select: { name: true } } },
+  });
+  return rows.filter((a) => announcementFor(a, ids, now)).slice(0, take);
+}
+
+/** The online course to pick up: the most recently used one with access that isn't finished, and its next lesson. */
+export async function continueLearning(studentId: number) {
+  const rows = await learnerEnrolments(studentId);
+  const e = rows.find((r) => r.access === "active" && r.percent < 100);
+  if (!e) return null;
+  const last = e.lastLessonId ? await db.lesson.findUnique({ where: { id: e.lastLessonId }, select: { title: true } }) : null;
+  return { enrolmentId: e.id, course: e.course.name, image: e.course.image, percent: e.percent, lastLesson: last?.title ?? null, others: rows.filter((r) => r.access === "active").length - 1 };
 }
 
 /** The moment drip dates count from: the enrolment's start date, else when it was made. */

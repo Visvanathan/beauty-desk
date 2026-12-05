@@ -9,6 +9,7 @@ import type { FormState } from "@/modules/team/schemas";
 import { audit } from "@/modules/audit/log";
 import { PlanPartSchema, planProblems } from "./fee-plans";
 import { slugify } from "./slug";
+import { deleteUpload, IMAGE_TYPES, isFile, saveUpload, UploadError } from "@/lib/storage";
 
 const fieldErrors = (e: z.ZodError) => z.flattenError(e).fieldErrors as Record<string, string[]>;
 const money = (label: string) => z.coerce.number({ error: `Enter the ${label}` }).min(0, "0 or more").max(9_999_999, "Too large");
@@ -117,6 +118,19 @@ export async function saveCourse(courseId: number | null, _s: FormState, formDat
   const branchIds = [...new Set(formData.getAll("branchIds").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (!branchIds.length) return { errors: { branchIds: ["Choose at least one branch"] } };
 
+  // cover image: an uploaded file wins, then "remove", then the link box
+  const file = formData.get("imageFile");
+  if (isFile(file)) {
+    try {
+      d.image = await saveUpload(file, "courses", { types: IMAGE_TYPES, maxMb: 5 });
+    } catch (e) {
+      if (e instanceof UploadError) return { errors: { imageFile: [e.message] } };
+      throw e;
+    }
+  } else if (formData.get("removeImageFile") === "on") {
+    d.image = null;
+  }
+
   const data = {
     ...d,
     slug,
@@ -132,6 +146,7 @@ export async function saveCourse(courseId: number | null, _s: FormState, formDat
     const created = await db.course.create({ data });
     id = created.id;
   }
+  if (existing?.image && existing.image !== d.image) await deleteUpload(existing.image);
   await audit({ staffId: me.id, action: existing ? "course.updated" : "course.created", entity: "course", entityId: id, changes: { name: d.name, fee: d.fee, status: d.status } });
   revalidatePath("/admin/courses", "layout");
   if (!existing) redirect(`/admin/courses/${id}?tab=syllabus&new=1`);

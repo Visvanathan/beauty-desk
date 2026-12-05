@@ -44,7 +44,7 @@ export function isFile(value: FormDataEntryValue | null): value is File {
 }
 
 /**
- * Save an uploaded file and return its public URL (e.g. /uploads/products/ab12….jpg).
+ * Save an uploaded file and return its public URL (e.g. /uploads/trainers/ab12….jpg).
  * Throws UploadError with a friendly message when the type or size is not allowed.
  */
 export async function saveUpload(

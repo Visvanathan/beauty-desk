@@ -174,12 +174,13 @@ export const SETTING_DEFAULTS = {
   learning_submission_mb: 25,
   /** the buyer must confirm their phone with a code at checkout (needs an OTP channel in .env) */
   learning_checkout_otp: true,
+  /** pause a classroom / hybrid student's online lessons while a fee is overdue by more than this many days (0 = never) */
+  learning_pause_overdue_days: 0,
 
   // ── Features (switch whole areas on or off) ──
   feature_academy: true,
   feature_online_learning: true,
   feature_parlour: true,
-  feature_inventory: true,
   feature_whatsapp: true,
   feature_ai_assistant: false,
   feature_multi_branch: false,

@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { AcademicCapIcon, BanknotesIcon, BellIcon, BellSlashIcon, CalendarDaysIcon, CubeIcon, ExclamationTriangleIcon, FunnelIcon, ChatBubbleLeftRightIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { AcademicCapIcon, BanknotesIcon, BellIcon, BellSlashIcon, CalendarDaysIcon, ExclamationTriangleIcon, FunnelIcon, ChatBubbleLeftRightIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { bellClear, bellDelete, bellList, bellMarkAllRead, bellMarkRead, bellUnread, type BellItem } from "@/modules/notifications/admin-actions";
 import { cx } from "@/components/ui";
 import { ago } from "./time";
 
-const ICONS = { enquiry: FunnelIcon, admission: AcademicCapIcon, fee: BanknotesIcon, class: CalendarDaysIcon, stock: CubeIcon, warning: ExclamationTriangleIcon, message: ChatBubbleLeftRightIcon } as const;
-const TONES: Record<string, string> = { enquiry: "text-sky-600", admission: "text-primary-600", fee: "text-emerald-600", class: "text-violet-600", stock: "text-amber-600", warning: "text-amber-500", message: "text-emerald-600" };
+const ICONS = { enquiry: FunnelIcon, admission: AcademicCapIcon, fee: BanknotesIcon, class: CalendarDaysIcon, warning: ExclamationTriangleIcon, message: ChatBubbleLeftRightIcon } as const;
+const TONES: Record<string, string> = { enquiry: "text-sky-600", admission: "text-primary-600", fee: "text-emerald-600", class: "text-violet-600", warning: "text-amber-500", message: "text-emerald-600" };
 
 const noop = () => () => {};
 const POLL_MS = 30_000;

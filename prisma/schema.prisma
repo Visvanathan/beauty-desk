@@ -35,30 +35,34 @@ model Role {
 }
 
 /// Everyone who uses the admin panel: owners, managers, counsellors, desk, accountants,
-/// trainers, stylists, store keepers.
+/// trainers, stylists.
 model Staff {
-  id               Int                 @id @default(autoincrement())
-  name             String              @db.VarChar(120)
-  email            String              @unique @db.VarChar(191)
-  phone            String?             @db.VarChar(15)
-  photo            String?             @db.VarChar(255)
-  passwordHash     String              @db.VarChar(255)
-  isActive         Boolean             @default(true)
-  roleId           Int
-  role             Role                @relation(fields: [roleId], references: [id])
-  lastLoginAt      DateTime?
-  branches         StaffBranch[]
-  sessions         Session[]
-  notifications    StaffNotification[]
-  trainer          Trainer?
+  id                  Int                  @id @default(autoincrement())
+  name                String               @db.VarChar(120)
+  email               String               @unique @db.VarChar(191)
+  phone               String?              @db.VarChar(15)
+  photo               String?              @db.VarChar(255)
+  /// appointment staff listed on the public Services page, with this short bio
+  showOnSite          Boolean              @default(false)
+  siteBio             String?              @db.VarChar(300)
+  passwordHash        String               @db.VarChar(255)
+  isActive            Boolean              @default(true)
+  roleId              Int
+  role                Role                 @relation(fields: [roleId], references: [id])
+  lastLoginAt         DateTime?
+  branches            StaffBranch[]
+  sessions            Session[]
+  notifications       StaffNotification[]
+  trainer             Trainer?
   /// counsellors: no new leads by round robin until this moment (leave, holidays)
-  leadsPausedUntil DateTime?
-  ownedLeads       Lead[]              @relation("LeadOwner")
-  leadActivities   LeadActivity[]
-  leadTasks        LeadTask[]          @relation("LeadTaskAssignee")
-  admissions       Admission[]         @relation("AdmissionCounsellor")
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
+  leadsPausedUntil    DateTime?
+  ownedLeads          Lead[]               @relation("LeadOwner")
+  leadActivities      LeadActivity[]
+  leadTasks           LeadTask[]           @relation("LeadTaskAssignee")
+  admissions          Admission[]          @relation("AdmissionCounsellor")
+  parlourAppointments ParlourAppointment[] @relation("ParlourStylist")
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   @@index([roleId])
   @@map("staff")
@@ -92,6 +96,7 @@ model Branch {
   refunds      Refund[]
   dayCloses    CashDayClose[]
   certificates Certificate[]
+  invoices     Invoice[]
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
@@ -176,7 +181,7 @@ enum ActorKind {
   SYSTEM
 }
 
-/// Who did what. Written for money, attendance, certificates, stock, team, settings and sign-in events.
+/// Who did what. Written for money, attendance, certificates, team, settings and sign-in events.
 model AuditLog {
   id        Int       @id @default(autoincrement())
   actorKind ActorKind
@@ -204,7 +209,7 @@ model StaffNotification {
   staff     Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
   title     String    @db.VarChar(191)
   body      String?   @db.VarChar(500)
-  /// enquiry | admission | fee | class | stock | warning
+  /// enquiry | admission | fee | class | warning | message
   icon      String    @default("enquiry") @db.VarChar(20)
   url       String?   @db.VarChar(255)
   readAt    DateTime?
@@ -311,6 +316,7 @@ model Course {
   quizQuestions         QuizQuestion[]
   orders                OnlineOrder[]
   reviews               Review[]
+  announcements         Announcement[]
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
 
@@ -462,27 +468,28 @@ enum BatchStatus {
 }
 
 model Batch {
-  id          Int            @id @default(autoincrement())
-  courseId    Int
-  course      Course         @relation(fields: [courseId], references: [id])
-  branchId    Int
-  branch      Branch         @relation(fields: [branchId], references: [id])
-  classroomId Int?
-  classroom   Classroom?     @relation(fields: [classroomId], references: [id], onDelete: SetNull)
-  name        String         @db.VarChar(160)
-  startDate   DateTime       @db.Date
+  id            Int            @id @default(autoincrement())
+  courseId      Int
+  course        Course         @relation(fields: [courseId], references: [id])
+  branchId      Int
+  branch        Branch         @relation(fields: [branchId], references: [id])
+  classroomId   Int?
+  classroom     Classroom?     @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+  name          String         @db.VarChar(160)
+  startDate     DateTime       @db.Date
   /// blank = worked out from the timetable and the course hours
-  endDate     DateTime?      @db.Date
-  capacity    Int            @default(12)
-  status      BatchStatus    @default(PLANNED)
-  liveLink    String?        @db.VarChar(255)
-  notes       String?        @db.VarChar(500)
-  trainers    BatchTrainer[]
-  slots       BatchSlot[]
-  sessions    ClassSession[]
-  enrolments  Enrolment[]
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  endDate       DateTime?      @db.Date
+  capacity      Int            @default(12)
+  status        BatchStatus    @default(PLANNED)
+  liveLink      String?        @db.VarChar(255)
+  notes         String?        @db.VarChar(500)
+  trainers      BatchTrainer[]
+  slots         BatchSlot[]
+  sessions      ClassSession[]
+  enrolments    Enrolment[]
+  announcements Announcement[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@index([courseId])
   @@index([branchId])
@@ -886,6 +893,7 @@ model Student {
   leaveRequests    LeaveRequest[]
   certificates     Certificate[]
   reviews          Review[]
+  invoices         Invoice[]
   /// the device session that last started a video: one video plays at a time
   playingSessionId Int?
   playingAt        DateTime?
@@ -946,6 +954,7 @@ model Enrolment {
   /// nudges already sent, e.g. "inactive:2026-12-02", "expiring"
   nudges           String[]               @default([])
   progress         LessonProgress[]
+  notes            LessonNote[]
   quizAttempts     QuizAttempt[]
   submissions      AssignmentSubmission[]
   review           Review?
@@ -1358,22 +1367,110 @@ model CashDayClose {
 /// code. Phase 13 adds the beauty profile, visits and spend
 /// (docs/DATABASE.md → clients).
 model Client {
-  id         Int       @id @default(autoincrement())
-  name       String    @db.VarChar(120)
+  id           Int                  @id @default(autoincrement())
+  name         String               @db.VarChar(120)
   /// normalised +91…
-  phone      String    @unique @db.VarChar(16)
-  email      String?   @db.VarChar(191)
+  phone        String               @unique @db.VarChar(16)
+  email        String?              @db.VarChar(191)
   /// the same person as a student, matched by phone
-  studentId  Int?
+  studentId    Int?
   /// can't sign in while set
-  blockedAt  DateTime?
-  lastSeenAt DateTime?
-  sessions   Session[]
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  blockedAt    DateTime?
+  lastSeenAt   DateTime?
+  sessions     Session[]
+  appointments ParlourAppointment[]
+  bills        ParlourBill[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
 
   @@index([studentId])
   @@map("clients")
+}
+
+// ───────────────────────── Parlour (Phase 13) ─────────────────────────
+// Kept to three things: services, appointments and bills. One parlour, no branches.
+
+/// A service on the parlour menu
+model ParlourService {
+  id           Int                  @id @default(autoincrement())
+  name         String               @db.VarChar(120)
+  /// regular price
+  price        Decimal              @db.Decimal(10, 2)
+  /// when set (and below the regular price), this is what the client pays
+  offerPrice   Decimal?             @db.Decimal(10, 2)
+  /// minutes; sets the appointment's end time
+  durationMin  Int                  @default(30)
+  isActive     Boolean              @default(true)
+  appointments ParlourAppointment[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@map("parlour_services")
+}
+
+enum ParlourAppointmentStatus {
+  BOOKED
+  /// billed
+  DONE
+  CANCELLED
+  NO_SHOW
+}
+
+/// A client booked with a stylist (a staff member) at a time
+model ParlourAppointment {
+  id        Int                      @id @default(autoincrement())
+  clientId  Int
+  client    Client                   @relation(fields: [clientId], references: [id])
+  serviceId Int
+  service   ParlourService           @relation(fields: [serviceId], references: [id])
+  stylistId Int?
+  stylist   Staff?                   @relation("ParlourStylist", fields: [stylistId], references: [id])
+  startsAt  DateTime
+  endsAt    DateTime
+  status    ParlourAppointmentStatus @default(BOOKED)
+  notes     String?                  @db.VarChar(500)
+  bill      ParlourBill?
+  createdAt DateTime                 @default(now())
+  updatedAt DateTime                 @updatedAt
+
+  @@index([startsAt])
+  @@index([stylistId, startsAt])
+  @@index([clientId])
+  @@map("parlour_appointments")
+}
+
+/// A paid parlour bill; its number is P-<id>
+model ParlourBill {
+  id            Int                 @id @default(autoincrement())
+  clientId      Int
+  client        Client              @relation(fields: [clientId], references: [id])
+  appointmentId Int?                @unique
+  appointment   ParlourAppointment? @relation(fields: [appointmentId], references: [id])
+  subtotal      Decimal             @db.Decimal(10, 2)
+  discount      Decimal             @default(0) @db.Decimal(10, 2)
+  total         Decimal             @db.Decimal(10, 2)
+  /// CASH / UPI / CARD
+  mode          String              @db.VarChar(10)
+  createdById   Int?
+  lines         ParlourBillLine[]
+  createdAt     DateTime            @default(now())
+
+  @@index([createdAt])
+  @@index([clientId])
+  @@map("parlour_bills")
+}
+
+model ParlourBillLine {
+  id     Int         @id @default(autoincrement())
+  billId Int
+  bill   ParlourBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  /// copied from the service, so later price changes don't alter old bills
+  name   String      @db.VarChar(120)
+  price  Decimal     @db.Decimal(10, 2)
+  qty    Int         @default(1)
+
+  @@index([billId])
+  @@map("parlour_bill_lines")
 }
 
 // ───────────────────────── Attendance (Phase 7) ─────────────────────────
@@ -1641,6 +1738,7 @@ model Lesson {
   progress      LessonProgress[]
   attempts      QuizAttempt[]
   submissions   AssignmentSubmission[]
+  notes         LessonNote[]
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
 
@@ -1761,6 +1859,8 @@ model AssignmentSubmission {
   status      SubmissionStatus @default(SUBMITTED)
   /// { "<criterion>": score }
   scores      Json?
+  /// { "<file index>": { url, name } } the trainer's marked-up copy of a photo (private)
+  markups     Json?
   score       Decimal?         @db.Decimal(6, 2)
   feedback    String?          @db.VarChar(2000)
   gradedById  Int?
@@ -1788,6 +1888,18 @@ model OnlineOrder {
   /// our reference sent to Razorpay (unique, starts with OL)
   reference      String      @unique @db.VarChar(40)
   courseId       Int
+  /// a bundle: one order, an enrolment per course (courseId is the first course)
+  bundleId       Int?
+  bundle         Bundle?     @relation(fields: [bundleId], references: [id], onDelete: SetNull)
+  /// every enrolment it made (enrolmentId is the first)
+  enrolmentIds   Int[]       @default([])
+  /// frozen lines: [{ courseId, name, fee, registrationFee, discount, gstRate, gstInclusive }]
+  items          Json?
+  /// a gift: who paid (name / phone above are the learner's)
+  giftFromName   String?     @db.VarChar(120)
+  giftFromPhone  String?     @db.VarChar(16)
+  giftMessage    String?     @db.VarChar(300)
+  invoice        Invoice?
   course         Course      @relation(fields: [courseId], references: [id])
   studentId      Int?
   name           String      @db.VarChar(120)
@@ -1887,4 +1999,94 @@ model Review {
 
   @@index([courseId, status])
   @@map("reviews")
+}
+
+/// A student's own note on a lesson, at a moment of the video when atSec is set.
+model LessonNote {
+  id          Int       @id @default(autoincrement())
+  enrolmentId Int
+  enrolment   Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  lessonId    Int
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  atSec       Int?
+  body        String    @db.VarChar(2000)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([enrolmentId, lessonId])
+  @@map("lesson_notes")
+}
+
+/// A notice in the student portal: to everyone, one course's students or one batch.
+model Announcement {
+  id          Int       @id @default(autoincrement())
+  courseId    Int?
+  course      Course?   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  batchId     Int?
+  batch       Batch?    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  title       String    @db.VarChar(160)
+  body        String    @db.VarChar(4000)
+  /// null = draft
+  publishedAt DateTime?
+  /// hidden from the portal after this
+  endsAt      DateTime?
+  createdById Int?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([publishedAt])
+  @@map("announcements")
+}
+
+/// Several online courses sold together at one price.
+model Bundle {
+  id           Int           @id @default(autoincrement())
+  name         String        @db.VarChar(160)
+  slug         String        @unique @db.VarChar(180)
+  description  String?       @db.VarChar(2000)
+  image        String?       @db.VarChar(255)
+  courseIds    Int[]
+  price        Decimal       @db.Decimal(10, 2)
+  mrp          Decimal?      @db.Decimal(10, 2)
+  gstRate      Decimal       @default(18) @db.Decimal(5, 2)
+  gstInclusive Boolean       @default(true)
+  isActive     Boolean       @default(true)
+  sortOrder    Int           @default(0)
+  orders       OnlineOrder[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@map("bundles")
+}
+
+/// Tax invoice for an online order (number series INV, per branch and financial year). Never edited.
+model Invoice {
+  id        Int         @id @default(autoincrement())
+  number    String      @unique @db.VarChar(40)
+  branchId  Int
+  branch    Branch      @relation(fields: [branchId], references: [id])
+  studentId Int
+  student   Student     @relation(fields: [studentId], references: [id])
+  orderId   Int         @unique
+  order     OnlineOrder @relation(fields: [orderId], references: [id])
+  /// bill to (the learner) and the seller, frozen
+  billName  String      @db.VarChar(120)
+  billPhone String      @db.VarChar(16)
+  billEmail String?     @db.VarChar(191)
+  billState String?     @db.VarChar(80)
+  seller    Json
+  /// [{ name, sac, price, discount, taxable, gstRate, cgst, sgst, igst, total }]
+  items     Json
+  subtotal  Decimal     @db.Decimal(10, 2)
+  discount  Decimal     @default(0) @db.Decimal(10, 2)
+  taxable   Decimal     @db.Decimal(10, 2)
+  cgst      Decimal     @default(0) @db.Decimal(10, 2)
+  sgst      Decimal     @default(0) @db.Decimal(10, 2)
+  igst      Decimal     @default(0) @db.Decimal(10, 2)
+  total     Decimal     @db.Decimal(10, 2)
+  issuedAt  DateTime    @default(now())
+  createdAt DateTime    @default(now())
+
+  @@index([studentId])
+  @@map("invoices")
 }

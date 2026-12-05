@@ -66,14 +66,9 @@ export const SECTIONS = {
     abilities: { view: null, edit: "Add & edit", delete: null },
   },
   parlour: {
-    label: "Parlour",
-    help: "Calendar, bookings, clients, billing, packages and stylists",
+    label: "Appointments",
+    help: "Appointments, services and bills",
     abilities: { view: null, edit: "Book & bill", delete: "Credit notes" },
-  },
-  inventory: {
-    label: "Inventory & purchases",
-    help: "Items, kits, stock, issue, suppliers and purchases",
-    abilities: { view: null, edit: "Issue, receive & adjust", delete: null },
   },
   expenses: {
     label: "Expenses",
@@ -92,7 +87,7 @@ export const SECTIONS = {
   },
   ai: {
     label: "AI assistant",
-    help: "Ask Claude or ChatGPT about admissions, fees and stock (read-only)",
+    help: "Ask Claude or ChatGPT about admissions, fees and the parlour (read-only)",
     abilities: { view: "Use" },
   },
   team: {
@@ -125,7 +120,7 @@ type RoleSeed = { permissions: Permission[]; maxDiscountPercent: number; allBran
 export const DEFAULT_ROLES: Record<string, RoleSeed> = {
   Manager: {
     permissions: [
-      ...all("dashboard", "enquiries", "admissions", "students", "courses", "batches", "attendance", "fees", "certificates", "learning", "parlour", "inventory", "expenses", "reports"),
+      ...all("dashboard", "enquiries", "admissions", "students", "courses", "batches", "attendance", "fees", "certificates", "learning", "parlour", "expenses", "reports"),
       "settings.view",
       "team.view",
     ],
@@ -141,12 +136,11 @@ export const DEFAULT_ROLES: Record<string, RoleSeed> = {
     permissions: [
       "enquiries.view", "enquiries.edit", "admissions.view", "admissions.edit", "students.view", "students.edit",
       "courses.view", "batches.view", "attendance.view", "attendance.edit", "fees.view", "fees.edit",
-      "inventory.view", "inventory.edit",
     ],
     maxDiscountPercent: 5,
   },
   Accountant: {
-    permissions: ["dashboard.view", "students.view", "fees.view", "fees.edit", "fees.delete", "expenses.view", "expenses.edit", "expenses.delete", "inventory.view", "reports.view"],
+    permissions: ["dashboard.view", "students.view", "fees.view", "fees.edit", "fees.delete", "expenses.view", "expenses.edit", "expenses.delete", "reports.view"],
     maxDiscountPercent: 0,
     allBranches: true,
   },
@@ -155,12 +149,8 @@ export const DEFAULT_ROLES: Record<string, RoleSeed> = {
     maxDiscountPercent: 0,
     ownRecordsOnly: true,
   },
-  "Store keeper": {
-    permissions: ["students.view", "inventory.view", "inventory.edit"],
-    maxDiscountPercent: 0,
-  },
   Receptionist: {
-    permissions: ["enquiries.view", "enquiries.edit", "parlour.view", "parlour.edit", "inventory.view"],
+    permissions: ["enquiries.view", "enquiries.edit", "parlour.view", "parlour.edit"],
     maxDiscountPercent: 5,
   },
   Stylist: {

@@ -32,8 +32,8 @@ import {
 } from "@/modules/learning/rules";
 import { eligibility, parseRules, shouldAutoIssue, type AssessmentStatus } from "@/modules/certificates/rules";
 import { checkStreamSignature, localStreamUrl, bunnyStatus } from "@/modules/video/provider";
-import { onlineSnapshot } from "@/modules/learning/checkout";
-import { checkoutToken, checkoutTokenOk } from "@/modules/learning/checkout";
+import { checkoutToken, checkoutTokenOk, itemSnapshot, itemTotals, purchaseItems } from "@/modules/learning/checkout";
+import { announcementFor, bundleSaving, completionFunnel, dropOff, feesPauseAccess, giftProblem, invoiceNumber, splitByWeight, timestamp } from "@/modules/learning/rules";
 
 const DAY = 86_400_000;
 const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -215,8 +215,9 @@ describe("coupons and checkout", () => {
   });
   it("no GST", () => expect(checkoutTotal({ price: 4999, discount: 0, gstRate: 0, gstInclusive: true, interState: false }).total).toBe(4999));
   it("the enrolment's fee terms total the same as the checkout", () => {
-    const course = { id: 1, fee: 9000, registrationFee: 1000, kitFee: 2500, gstRate: 18, gstInclusive: false };
-    const snap = onlineSnapshot(course, 2000, "SAVE20");
+    const course = { id: 1, name: "Bridal", fee: 9000, registrationFee: 1000, kitFee: 2500, gstRate: 18, gstInclusive: false };
+    const [item] = purchaseItems({ kind: "course", course }, 2000);
+    const snap = itemSnapshot(item, "SAVE20");
     const t = checkoutTotal({ price: 10_000, discount: 2000, gstRate: 18, gstInclusive: false, interState: false });
     expect(snap.total).toBe(t.total);
     expect(snap.kitFee).toBe(0);
@@ -311,5 +312,90 @@ describe("reviews and live", () => {
     expect(liveJoinOpen(new Date(start), new Date(start - 11 * 60_000))).toBe(false);
     expect(liveJoinOpen(new Date(start), new Date(start - 9 * 60_000))).toBe(true);
     expect(liveJoinOpen(new Date(start), new Date(start + 4 * 3_600_000))).toBe(false);
+  });
+});
+
+describe("bundles", () => {
+  const c = (id: number, fee: number) => ({ id, name: `C${id}`, fee, registrationFee: 0, kitFee: 0, gstRate: 18, gstInclusive: false });
+  const bundle = { id: 1, name: "Pro pack", slug: "pro", price: 10_000, gstRate: 18, gstInclusive: true, courseIds: [1, 2, 3] };
+  it("splits an amount by weight to the paisa", () => {
+    expect(splitByWeight(100, [1, 1, 1])).toEqual([33.33, 33.33, 33.34]);
+    expect(splitByWeight(1000, [3000, 1000])).toEqual([750, 250]);
+    expect(splitByWeight(90, [0, 0])).toEqual([45, 45]);
+    expect(splitByWeight(5, [])).toEqual([]);
+  });
+  it("shares the bundle price by each course's price, at the bundle's GST", () => {
+    const items = purchaseItems({ kind: "bundle", bundle, courses: [c(1, 6000), c(2, 3000), c(3, 3000)] });
+    expect(items.map((i) => i.fee)).toEqual([5000, 2500, 2500]);
+    expect(items.every((i) => i.gstInclusive && i.gstRate === 18)).toBe(true);
+  });
+  it("shares a coupon the same way, and the lines add up to the total", () => {
+    const items = purchaseItems({ kind: "bundle", bundle, courses: [c(1, 6000), c(2, 3000), c(3, 3000)] }, 1000);
+    expect(items.map((i) => i.discount)).toEqual([500, 250, 250]);
+    const { lines, total } = itemTotals(items, false);
+    expect(total.total).toBe(9000);
+    expect(lines.reduce((a, l) => a + l.total, 0)).toBeCloseTo(9000, 2);
+    const snaps = items.map((i) => itemSnapshot(i, "X", "Pro pack"));
+    expect(snaps.reduce((a, s) => a + s.total, 0)).toBeCloseTo(9000, 2);
+    expect(snaps[0].plan).toBe("Online bundle: Pro pack");
+  });
+  it("shows the saving only when there is one", () => {
+    expect(bundleSaving(12_000, 9000)).toEqual({ amount: 3000, percent: 25 });
+    expect(bundleSaving(9000, 9000)).toBeNull();
+  });
+});
+
+describe("gifts, invoices, notes", () => {
+  it("a gift needs a different learner phone", () => {
+    expect(giftProblem("+919000000001", null)).toMatch(/learner/);
+    expect(giftProblem("+919000000001", "+919000000001")).toMatch(/own number/);
+    expect(giftProblem("+919000000001", "+919000000002")).toBeNull();
+  });
+  it("numbers invoices per branch and year", () => expect(invoiceNumber("main", "26-27", 7)).toBe("MAIN/INV/26-27/00007"));
+  it("formats note timestamps", () => {
+    expect(timestamp(5)).toBe("0:05");
+    expect(timestamp(725)).toBe("12:05");
+    expect(timestamp(3729)).toBe("1:02:09");
+  });
+});
+
+describe("paused for overdue fees", () => {
+  const base = { mode: "HYBRID", oldestUnpaidDue: "2026-11-20", today: "2026-12-02", pauseDays: 7 };
+  it("pauses past the days, never for online buyers or when off", () => {
+    expect(feesPauseAccess(base)).toBe(true);
+    expect(feesPauseAccess({ ...base, pauseDays: 12 })).toBe(false);
+    expect(feesPauseAccess({ ...base, pauseDays: 0 })).toBe(false);
+    expect(feesPauseAccess({ ...base, mode: "ONLINE" })).toBe(false);
+    expect(feesPauseAccess({ ...base, oldestUnpaidDue: null })).toBe(false);
+  });
+  it("shows as paused for classroom students only", () => {
+    const e = { status: "ACTIVE", accessEndsAt: null, accessRevokedAt: null, onlineForOffline: true, feesOverdue: true };
+    expect(accessState({ ...e, mode: "HYBRID" }, at("2026-12-02"))).toBe("paused");
+    expect(accessState({ ...e, mode: "ONLINE" }, at("2026-12-02"))).toBe("active");
+  });
+});
+
+describe("announcements", () => {
+  const now = at("2026-12-02");
+  const a = { publishedAt: at("2026-12-01"), endsAt: null, courseId: null, batchId: null };
+  const mine = { courseIds: [3], batchIds: [9] };
+  it("shows published ones to the right students", () => {
+    expect(announcementFor(a, mine, now)).toBe(true);
+    expect(announcementFor({ ...a, publishedAt: null }, mine, now)).toBe(false);
+    expect(announcementFor({ ...a, endsAt: at("2026-12-02") }, mine, now)).toBe(false);
+    expect(announcementFor({ ...a, courseId: 3 }, mine, now)).toBe(true);
+    expect(announcementFor({ ...a, courseId: 4 }, mine, now)).toBe(false);
+    expect(announcementFor({ ...a, batchId: 8, courseId: 3 }, mine, now)).toBe(false);
+  });
+});
+
+describe("analytics", () => {
+  it("counts the completion funnel", () => {
+    expect(completionFunnel([0, 10, 30, 60, 100]).map((s) => s.count)).toEqual([5, 4, 3, 2, 1, 1]);
+  });
+  it("finds where students stop", () => {
+    const order = [1, 2, 3];
+    const r = dropOff(order, [new Set([1]), new Set([1]), new Set<number>(), new Set([1, 2, 3])]);
+    expect(r).toEqual([{ lessonId: 2, students: 2 }, { lessonId: 1, students: 1 }]);
   });
 });

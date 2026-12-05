@@ -89,6 +89,16 @@ export async function cancelPaymentLink(id: string): Promise<void> {
 }
 
 /**
+ * Refund a payment (all or part of it) through Razorpay. The money goes back to the payer's card,
+ * UPI or bank in Razorpay's usual 5–7 working days. Returns Razorpay's refund id.
+ */
+export async function refundPayment(paymentId: string, amount: number, notes: Record<string, string> = {}): Promise<{ id: string; status: string }> {
+  const r = await call<{ id?: string; status?: string }>(`/payments/${encodeURIComponent(paymentId)}/refund`, { amount: Math.round(amount * 100), speed: "normal", notes });
+  if (!r.id) throw new RazorpayError("Razorpay didn't return a refund id.");
+  return { id: r.id, status: r.status ?? "pending" };
+}
+
+/**
  * The signature Razorpay adds to the callback URL of a paid link:
  * HMAC-SHA256(key secret, "link_id|reference_id|status|payment_id").
  */

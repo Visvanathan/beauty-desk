@@ -10,6 +10,7 @@ import { Badge, Card, Field, PageHeader, Select, Textarea } from "@/components/u
 import { ClusterLayout } from "@/components/admin/cluster-nav";
 import { learningNav } from "../../nav";
 import { InlineForm } from "../../forms";
+import { MarkupEditor } from "./markup-editor";
 
 export const metadata: Metadata = { title: "Grade assignment" };
 
@@ -28,6 +29,7 @@ export default async function GradePage({ params }: PageProps<"/admin/learning/a
   const files = (Array.isArray(sub.files) ? sub.files : []) as { name: string; type: string }[];
   const earlier = await db.assignmentSubmission.findMany({ where: { lessonId: sub.lessonId, enrolmentId: sub.enrolmentId, attempt: { lt: sub.attempt } }, orderBy: { attempt: "desc" }, select: { attempt: true, status: true, feedback: true, createdAt: true } });
   const scores = (sub.scores ?? {}) as Record<string, number>;
+  const markups = (sub.markups ?? {}) as Record<string, unknown>;
   const edit = can(me, "learning.edit");
 
   return (
@@ -47,10 +49,17 @@ export default async function GradePage({ params }: PageProps<"/admin/learning/a
                   f.type === "video" ? (
                     <video key={i} src={`/api/learning/submission-file/${sub.id}/${i}`} controls className="w-full rounded-lg bg-black" />
                   ) : (
-                    <a key={i} href={`/api/learning/submission-file/${sub.id}/${i}`} target="_blank" rel="noreferrer">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/api/learning/submission-file/${sub.id}/${i}`} alt={f.name} className="aspect-square w-full rounded-lg object-cover ring-1 ring-gray-950/10" />
-                    </a>
+                    <div key={i}>
+                      <a href={`/api/learning/submission-file/${sub.id}/${i}`} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={markups[String(i)] ? `/api/learning/submission-file/${sub.id}/${i}?markup=1` : `/api/learning/submission-file/${sub.id}/${i}`} alt={f.name} className="aspect-square w-full rounded-lg object-cover ring-1 ring-gray-950/10" />
+                      </a>
+                      {edit ? (
+                        <MarkupEditor submissionId={sub.id} index={i} src={`/api/learning/submission-file/${sub.id}/${i}`} hasMarkup={Boolean(markups[String(i)])} />
+                      ) : markups[String(i)] ? (
+                        <p className="mt-1.5 text-xs text-gray-500">Marked up by the trainer</p>
+                      ) : null}
+                    </div>
                   ),
                 )}
               </div>

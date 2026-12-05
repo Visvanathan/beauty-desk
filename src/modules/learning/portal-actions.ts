@@ -162,3 +162,35 @@ export async function saveReview(enrolmentId: number, _s: FormState, fd: FormDat
   revalidatePath(`/portal/learn/${e.id}`, "layout");
   return { ok: "Thank you! Your review will appear on the course page once the academy approves it." };
 }
+
+// ───────────── Notes ─────────────
+
+const MAX_NOTES_PER_LESSON = 200;
+
+/** A note on a lesson, at the video's current moment when one is given. */
+export async function saveNote(enrolmentId: number, lessonId: number, _s: FormState, fd: FormData): Promise<FormState> {
+  const r = await openLesson(enrolmentId, lessonId);
+  if ("error" in r) return { error: r.error };
+  const body = String(fd.get("body") ?? "").trim().slice(0, 2000);
+  if (!body) return { errors: { body: ["Write your note"] } };
+  const at = Number(fd.get("atSec"));
+  const atSec = r.lesson.kind === "VIDEO" && Number.isFinite(at) && at >= 0 ? Math.min(Math.floor(at), 24 * 3600) : null;
+  const id = Number(fd.get("noteId"));
+  if (Number.isInteger(id) && id > 0) {
+    const n = await db.lessonNote.updateMany({ where: { id, enrolmentId, lessonId }, data: { body } });
+    if (!n.count) return { error: "Note not found." };
+  } else {
+    if ((await db.lessonNote.count({ where: { enrolmentId, lessonId } })) >= MAX_NOTES_PER_LESSON) return { error: `Up to ${MAX_NOTES_PER_LESSON} notes per lesson.` };
+    await db.lessonNote.create({ data: { enrolmentId, lessonId, atSec, body } });
+  }
+  revalidatePath(lessonPath(enrolmentId, lessonId));
+  return { ok: "Saved." };
+}
+
+export async function deleteNote(enrolmentId: number, lessonId: number, noteId: number): Promise<FormState> {
+  const session = await readSession("STUDENT");
+  if (!session?.studentId) return { error: "Please sign in again." };
+  await db.lessonNote.deleteMany({ where: { id: noteId, enrolmentId, lessonId, enrolment: { studentId: session.studentId } } });
+  revalidatePath(lessonPath(enrolmentId, lessonId));
+  return { ok: "Deleted." };
+}

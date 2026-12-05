@@ -12,7 +12,6 @@ export const DEMO_STAFF: DemoStaff[] = [
   { name: "Divya Desk", email: "desk@example.com", role: "Front desk", sees: "Admissions, students, attendance, fees, kit issue" },
   { name: "Arun Accounts", email: "accounts@example.com", role: "Accountant", sees: "Fees, refunds, expenses, finance reports" },
   { name: "Priya Trainer", email: "trainer@example.com", role: "Trainer", sees: "Own batches, attendance, marks, grading" },
-  { name: "Ravi Stores", email: "stores@example.com", role: "Store keeper", sees: "Stock, purchases, kit issue" },
   { name: "Nisha Reception", email: "reception@example.com", role: "Receptionist", sees: "Parlour bookings, clients, billing" },
   { name: "Sana Stylist", email: "stylist@example.com", role: "Stylist", sees: "Own parlour appointments and sales" },
 ];

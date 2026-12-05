@@ -64,6 +64,7 @@ export function PublicHeader({ settings }: { settings: Settings }) {
           <nav className="hidden items-center gap-8 text-[15px] font-medium text-secondary/80 lg:flex" aria-label="Main navigation">
             {NAV.map((n) => <Link key={n.href} href={n.href} className="transition hover:text-primary">{n.label}</Link>)}
             {settings.feature_parlour && <Link href="/services" className="transition hover:text-primary">Services</Link>}
+            {settings.feature_parlour && <Link href="/book" className="transition hover:text-primary">Book</Link>}
           </nav>
           <div className="hidden items-center gap-3 lg:flex">
             <Link href="/login" className="rounded-full px-4 py-2.5 text-sm font-semibold text-secondary transition hover:text-primary">Log in</Link>
@@ -78,6 +79,7 @@ export function PublicHeader({ settings }: { settings: Settings }) {
               <nav className="grid text-[15px] font-medium text-secondary" aria-label="Mobile navigation">
                 {NAV.map((n) => <Link key={n.href} href={n.href} className="rounded-xl px-4 py-3 hover:bg-surface">{n.label}</Link>)}
                 {settings.feature_parlour && <Link href="/services" className="rounded-xl px-4 py-3 hover:bg-surface">Services</Link>}
+                {settings.feature_parlour && <Link href="/book" className="rounded-xl px-4 py-3 hover:bg-surface">Book an appointment</Link>}
                 <Link href="/login" className="rounded-xl px-4 py-3 hover:bg-surface">Student log in</Link>
               </nav>
               <Link href="/enquiry" className={cx(btn, "mt-2 w-full")}>Book a free demo</Link>
@@ -122,6 +124,7 @@ export function PublicFooter({ settings }: { settings: Settings }) {
             <li><Link className={linkCls} href="/trainers">Our trainers</Link></li>
             <li><Link className={linkCls} href="/gallery">Student work</Link></li>
             {settings.feature_parlour && <li><Link className={linkCls} href="/services">Beauty services</Link></li>}
+            {settings.feature_parlour && <li><Link className={linkCls} href="/book">Book an appointment</Link></li>}
           </ul>
         </div>
         <div>

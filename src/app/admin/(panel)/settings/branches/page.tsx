@@ -21,7 +21,7 @@ export default async function BranchesPage() {
       <PageHeader
         breadcrumbs={[{ label: "Settings", href: "/admin/settings/general" }, { label: "Branches" }]}
         title="Branches"
-        description="Each branch has its own address, staff, classrooms, stock and number series. A branch can run the academy, the parlour, or both."
+        description="Each branch has its own address, staff, classrooms and number series. A branch can run the academy, the parlour, or both."
         actions={canEdit && <ButtonLink href="/admin/settings/branches/new" icon={PlusIcon}>Add branch</ButtonLink>}
       />
       <ClusterLayout items={SETTINGS_NAV}>

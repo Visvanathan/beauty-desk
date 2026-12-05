@@ -13,11 +13,12 @@ import { audit } from "@/modules/audit/log";
  */
 export async function GET(req: NextRequest, ctx: RouteContext<"/checkout/done/[reference]/start">) {
   const { reference } = await ctx.params;
-  const order = await db.onlineOrder.findUnique({ where: { reference }, select: { status: true, paidAt: true, studentId: true, enrolmentId: true } });
+  const order = await db.onlineOrder.findUnique({ where: { reference }, select: { status: true, paidAt: true, studentId: true, enrolmentId: true, enrolmentIds: true, giftFromPhone: true } });
   const jar = await cookies();
   const fresh = order?.paidAt && Date.now() - order.paidAt.getTime() < 6 * 3_600_000;
-  const target = order?.enrolmentId ? `/portal/learn/${order.enrolmentId}` : "/portal/learn";
-  if (order?.status === "PAID" && order.studentId && fresh && checkoutTokenOk(jar.get(CHECKOUT_COOKIE)?.value, reference)) {
+  const target = order?.enrolmentId && order.enrolmentIds.length <= 1 ? `/portal/learn/${order.enrolmentId}` : "/portal/learn";
+  // a gift is never signed in from the payer's browser
+  if (order?.status === "PAID" && order.studentId && !order.giftFromPhone && fresh && checkoutTokenOk(jar.get(CHECKOUT_COOKIE)?.value, reference)) {
     const student = await db.student.findUnique({ where: { id: order.studentId }, select: { status: true, archivedAt: true } });
     if (student && !student.archivedAt && student.status !== "DROPPED" && student.status !== "ON_HOLD") {
       await createSession("STUDENT", order.studentId, { method: "OTP" });

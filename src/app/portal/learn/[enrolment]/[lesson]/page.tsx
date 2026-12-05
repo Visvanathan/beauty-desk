@@ -38,6 +38,7 @@ import {
 import { PortalShell, PORTAL_NAV } from "../../../portal-shell";
 import { VideoPlayer } from "../../video-player";
 import { AssignmentForm, CompleteButton, QuizForm, ReviewForm, StartQuizButton } from "../../lesson-forms";
+import { LessonNotes } from "../../lesson-notes";
 
 export const metadata: Metadata = { title: "Lesson", robots: { index: false, follow: false } };
 
@@ -75,6 +76,7 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/p
   const isDone = done.has(lesson.id);
   const watermark = `${student.name} · ${student.phone.slice(-4)}`;
   const review = canReview(progress.percent) ? await db.review.findUnique({ where: { enrolmentId: e.id }, select: { rating: true, body: true, status: true } }) : null;
+  const notes = lock?.locked ? [] : await db.lessonNote.findMany({ where: { enrolmentId: e.id, lessonId: lesson.id }, orderBy: [{ atSec: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }], select: { id: true, atSec: true, body: true } });
   const Kind = ICONS[lesson.kind];
 
   return (
@@ -114,6 +116,10 @@ export default async function LessonPage({ params, searchParams }: PageProps<"/p
           </div>
 
           {lesson.description && lesson.kind !== "TEXT" && <div className="mt-6 whitespace-pre-line text-[15px] leading-7 text-muted">{lesson.description}</div>}
+
+          {!lock?.locked && lesson.kind !== "QUIZ" && (
+            <div className="mt-8"><LessonNotes enrolmentId={e.id} lessonId={lesson.id} notes={notes} video={lesson.kind === "VIDEO"} /></div>
+          )}
 
           <nav className="mt-10 flex justify-between gap-4 border-t border-line pt-6 text-sm font-semibold">
             {prev ? <Link href={`/portal/learn/${e.id}/${prev.id}`} className="inline-flex items-center gap-2 text-muted hover:text-primary"><ArrowLeftIcon className="size-4" /> Previous</Link> : <span />}
@@ -352,6 +358,19 @@ async function AssignmentBody({ lesson, enrolmentId, maxMb, photoConsent }: { le
             ))}
           </div>
           {s.feedback && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface p-3 text-muted"><b className="text-secondary">Trainer:</b> {s.feedback}</p>}
+          {Object.keys((s.markups ?? {}) as object).length > 0 && (
+            <div className="mt-3">
+              <p className="text-xs font-semibold text-secondary">Your trainer marked up your photos</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {Object.keys(s.markups as object).map((i) => (
+                  <a key={i} href={`/api/learning/submission-file/${s.id}/${i}?markup=1`} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/api/learning/submission-file/${s.id}/${i}?markup=1`} alt={`Marked-up photo ${Number(i) + 1}`} className="size-24 rounded-xl object-cover ring-1 ring-line" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
           {s.score !== null && <p className="mt-2 text-xs text-muted">Score {Number(s.score)} / {a.maxScore}</p>}
         </div>
       ))}

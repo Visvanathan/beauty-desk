@@ -9,12 +9,12 @@ export function ImageInput({ name, current, removable = true }: { name: string; 
 
   return (
     <div className="flex items-start gap-4">
-      <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">
+      <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-lg bg-gray-100 ring-1 ring-gray-200">
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt="" className="size-full object-cover" />
         ) : (
-          <span className="text-xs text-slate-400">No image</span>
+          <span className="text-xs text-gray-400">No image</span>
         )}
       </div>
       <div className="space-y-2">
@@ -22,13 +22,13 @@ export function ImageInput({ name, current, removable = true }: { name: string; 
           type="file"
           name={name}
           accept="image/jpeg,image/png,image/webp,image/gif"
-          className="block text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-slate-200"
+          className="block text-sm file:mr-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-gray-200"
           onChange={(e) => {
             const f = e.currentTarget.files?.[0];
             setPreview(f ? URL.createObjectURL(f) : (current ?? null));
           }}
         />
-        <p className="text-xs text-slate-500">JPG, PNG, WebP or GIF, up to 5 MB.</p>
+        <p className="text-xs text-gray-500">JPG, PNG, WebP or GIF, up to 5 MB.</p>
         {removable && current && <Checkbox name={`remove${name[0].toUpperCase()}${name.slice(1)}`} label="Remove image" />}
       </div>
     </div>

@@ -57,7 +57,7 @@ New compared with the E-Commerce project: `recharts` if not already installed, a
 1. **One installation per academy.** Own folder, `.env`, database, domain. No multi-tenant code.
 2. **Modular monolith.** One Next.js app. Each business area is a folder in `src/modules` with its own actions, queries and rules. Modules call each other through exported functions, never by reaching into each other's tables directly from pages.
 3. **Server first.** Server Components for pages, Server Actions for forms, Route Handlers only for webhooks, polling, the mobile API, file downloads and MCP.
-4. **Plain business rules in plain functions**, separate from database calls, so Vitest can test them without a database (fee schedules, attendance %, certificate eligibility, stock levels).
+4. **Plain business rules in plain functions**, separate from database calls, so Vitest can test them without a database (fee schedules, attendance %, certificate eligibility).
 5. **Generic, not one academy.** Names, branding, courses, fees, rules and messages live in Settings and tables. Demo data is dummy data.
 6. **Every staff action has a name on it.** Named staff accounts are what shared logins are replaced by.
 7. **Simple English everywhere** in the UI and docs, as in the E-Commerce project.
@@ -76,7 +76,7 @@ src/
 │   ├── admin/
 │   │   ├── (auth)/             staff sign-in, forgot password
 │   │   └── (panel)/            dashboard, enquiries, admissions, students, courses, batches, timetable,
-│   │                           attendance, fees, certificates, learning, parlour, inventory, purchases, expenses,
+│   │                           attendance, fees, certificates, learning, parlour, expenses,
 │   │                           reports, settings, team
 │   ├── api/
 │   │   ├── app/                mobile app API (bearer tokens)
@@ -122,8 +122,6 @@ src/
 | `storefront` | Public site, catalogue, online checkout |
 | `coupons` | Coupons (copied, adapted to courses) |
 | `whatsapp` | Outgoing template messages: phone codes, reminders, receipts, alerts. No inbox, nothing comes in. |
-| `inventory` | Items, kits, stock, movements, counts, issue |
-| `purchases` | Suppliers, purchase orders, receiving, bills, supplier payments |
 | `parlour` | Services menu, stations, appointments, free-slot finder, online booking, POS bills, bridal bookings, student clinic ([06-parlour-salon.md](modules/06-parlour-salon.md)) |
 | `clients` | Parlour clients, beauty profiles, patch tests, photos, feedback |
 | `packages` | Packages, memberships, wallet, gift vouchers, loyalty points |
@@ -165,7 +163,7 @@ Copy the file, then rename `Admin` → `Staff` and `Customer` → `Student` wher
 | `OtpCode`, `ApiToken`, `MobilePairingCode`, `DeviceToken`, `AdminNotification`, `Setting`, `Role` | Copy into the schema | Rename relations to `Staff` |
 | `ecosystem.config.cjs`, `docs/DEPLOYMENT.md`, `.github/workflows/test.yml` | Adapt | `ACADEMY` instead of `SHOP` |
 
-Not used: cart, checkout for physical goods, shipping and courier, orders, quotes, product catalog (replaced by courses and inventory), proof approval, the Instagram / Facebook `social` module and the WhatsApp inbox.
+Not used: cart, checkout for physical goods, shipping and courier, orders, quotes, product catalog and any product sales or stock (replaced by courses; no beauty products are sold), proof approval, the Instagram / Facebook `social` module and the WhatsApp inbox.
 
 ---
 
@@ -175,7 +173,7 @@ Not used: cart, checkout for physical goods, shipping and courier, orders, quote
 
 | Kind | Table | Where | Main sign-in | Fallback |
 |---|---|---|---|---|
-| **Staff** (Owner, managers, counsellors, desk, accountants, trainers, store keepers) | `Staff` | `/admin`, staff app | Email + password | Phone OTP if switched on; the staff app is paired from the dashboard |
+| **Staff** (Owner, managers, counsellors, desk, accountants, trainers) | `Staff` | `/admin`, staff app | Email + password | Phone OTP if switched on; the staff app is paired from the dashboard |
 | **Student** (offline, online and hybrid) | `Student` | `/portal` | Phone OTP | Password |
 | **Client** (parlour customers) | `Client` | `/portal` (client menus), `/book` | Phone OTP | — |
 
@@ -208,8 +206,6 @@ Same model as the E-Commerce project: `Role.isOwner` passes every check; other r
 | `fees` | `fees.discount` (give discounts above the role's limit), `fees.refund`, `fees.void` |
 | `certificates` | `certificates.issue`, `certificates.revoke` |
 | `learning` | |
-| `inventory` | `inventory.adjust` |
-| `purchases` | |
 | `parlour` | `parlour.billing`, `parlour.refund`, `parlour.all_stylists` (see every stylist's calendar and sales) |
 | `clients` | `clients.export` |
 | `expenses` | |
@@ -229,10 +225,9 @@ Same model as the E-Commerce project: `Role.isOwner` passes every check; other r
 | **Owner** | Everything. Only Owners create Owners. |
 | **Manager** | Everything except team, settings and owner-only finance |
 | **Counsellor** | Own enquiries, follow-ups, admissions, view courses and batches, collect fees |
-| **Front desk** | Enquiries, admissions, students, attendance, fee collection, kit issue, ID cards |
-| **Accountant** | Fees, receipts, refunds, expenses, purchases bills, finance reports |
+| **Front desk** | Enquiries, admissions, students, attendance, fee collection, ID cards |
+| **Accountant** | Fees, receipts, refunds, expenses, finance reports |
 | **Trainer** | Own batches: timetable, attendance, assessments, assignment grading, own payouts |
-| **Store keeper** | Inventory, purchases (receive), kit issue |
 | **Receptionist** | Parlour calendar, bookings, walk-ins, clients, billing, packages and vouchers |
 | **Stylist** | Own appointments, client notes and allergies, own sales and commission |
 
@@ -241,7 +236,7 @@ Same model as the E-Commerce project: `Role.isOwner` passes every check; other r
 ## 7. Branches
 
 - Every academy has at least one branch (seeded).
-- Belongs to a branch: batches, classrooms, stock, receipt series, expenses, staff (many-to-many), leads (optional, the branch they asked about).
+- Belongs to a branch: batches, classrooms, receipt series, expenses, staff (many-to-many), leads (optional, the branch they asked about).
 - Courses are shared across branches; a course can be switched off for a branch.
 - Reports filter by branch or show all.
 - One branch: the branch picker is hidden everywhere.
@@ -259,7 +254,6 @@ Same model as the E-Commerce project: `Role.isOwner` passes every check; other r
 | Fee receipt | `{BRANCH}/R/{FY}/{NNNNN}` | `CHN/R/26-27/00318` |
 | Tax invoice (online sales) | `INV/{FY}/{NNNNN}` | `INV/26-27/00044` |
 | Certificate | `{COURSE}/{YYYY}/{NNNN}` | `BMK/2026/0217` |
-| Purchase order | `PO/{FY}/{NNNN}` | |
 | Refund | `RF/{FY}/{NNNN}` | |
 
 Formats are editable in Settings. Financial year starts in April.
@@ -272,7 +266,7 @@ Formats are editable in Settings. Financial year starts in April.
 
 Local disk under `storage/`, as the E-Commerce project:
 - `storage/uploads/` → public files served by `/uploads/...` (course images, gallery, trainer photos, logo)
-- `storage/private/` → served only by `/files/...` after a permission check: student photos, ID proofs, documents, consent forms, receipts, certificates, assignment uploads, supplier bills, expense bills
+- `storage/private/` → served only by `/files/...` after a permission check: student photos, ID proofs, documents, consent forms, receipts, certificates, assignment uploads, expense bills
 - Recorded lessons are **not** stored here in production; they go to the video provider ([02-online-learning.md](modules/02-online-learning.md#4-recorded-lessons-and-video))
 
 Upload rules: images are resized to a maximum width and stripped of location data; size limits per kind; allowed types listed per field.
@@ -297,7 +291,6 @@ Channels: **WhatsApp** (Cloud API templates), **email** (SMTP), **push** (FCM to
 | Assignment graded | WhatsApp, portal | — |
 | Certificate ready | WhatsApp + PDF, email | — |
 | Online purchase | WhatsApp, email with invoice | Bell |
-| Low stock / expiry soon | — | Store keeper push, daily |
 | Appointment booked / day before / 2 hours before | Client: WhatsApp with confirm / reschedule | Stylist push |
 | Bill closed | Client: WhatsApp invoice, feedback request 2 hours later | — |
 | Low rating (1–3) | — | Manager push |
@@ -324,7 +317,6 @@ WhatsApp messages are approved templates (utility category). Their names are typ
 | Make class sessions for the next 30 days from timetables | daily |
 | Online access expiry and drip unlock notices | daily |
 | Cancel unpaid online checkouts | every 10 min |
-| Low stock and expiry alerts | daily 8 am |
 | Appointment reminders (day before, 2 hours before) | hourly |
 | Mark unattended appointments as no-show | every 30 min |
 | Rebooking, birthday, anniversary, win-back and package expiry messages | daily 11 am |
@@ -363,12 +355,11 @@ Settings are rows in the `settings` key-value table (copied). Groups in Admin �
 - **Certificates:** templates, number format
 - **Online learning:** device limit, default access days, watermark, video provider
 - **Enquiries:** sources, stages, lost reasons, auto-assign rule, form text, morning list
-- **Inventory:** units, item categories, expiry warning days
 - **Parlour:** booking rules, deposits, cancellation window, reminders, invoice format, thermal printer, loyalty, rebooking and win-back offers
 - **Notifications:** event × channel grid
 - **Mobile app**, **AI assistant**
 
-**Feature switches** (hide whole areas): Academy (courses, admissions, attendance, fees), Online learning, Parlour, Inventory, WhatsApp, AI assistant, Multiple branches, Second language, Assessments.
+**Feature switches** (hide whole areas): Academy (courses, admissions, attendance, fees), Online learning, Parlour, WhatsApp, AI assistant, Multiple branches, Second language, Assessments.
 
 ---
 
@@ -376,7 +367,7 @@ Settings are rows in the `settings` key-value table (copied). Groups in Admin �
 
 `AuditLog` table: who (staff or student), what action, which record, before/after values for changed fields, IP, time.
 
-Always logged: fee plan changes, discounts, payments, voids, refunds, attendance changes after closing, certificate issue and revoke, stock adjustments, student status changes, role and permission changes, staff activation, settings changes, every sign-in security event, data exports.
+Always logged: fee plan changes, discounts, payments, voids, refunds, attendance changes after closing, certificate issue and revoke, student status changes, role and permission changes, staff activation, settings changes, every sign-in security event, data exports.
 
 Shown in Team → Audit log with filters, and on each record's timeline.
 
@@ -418,12 +409,12 @@ RAZORPAY_KEY_SECRET=
 RAZORPAY_WEBHOOK_SECRET=
 
 # Video: bunny | local
-VIDEO_DRIVER=local
-BUNNY_STREAM_LIBRARY_ID=
-BUNNY_STREAM_API_KEY=
-BUNNY_STREAM_CDN_HOST=
-BUNNY_STREAM_TOKEN_KEY=
-BUNNY_WEBHOOK_SECRET=
+VIDEO_PROVIDER=local
+BUNNY_LIBRARY_ID=
+BUNNY_API_KEY=
+BUNNY_CDN_HOST=
+BUNNY_TOKEN_KEY=
+VIDEO_WEBHOOK_SECRET=
 
 # WhatsApp Cloud API, outgoing templates only (copied from the E-Commerce project)
 WHATSAPP_PHONE_NUMBER_ID=

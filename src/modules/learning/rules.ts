@@ -15,9 +15,11 @@ export type AccessInput = {
   accessRevokedAt: Date | null;
   /** the course gives its online lessons to classroom students too */
   onlineForOffline: boolean;
+  /** a classroom / hybrid student's fees are overdue past the pause setting (see feesPauseAccess) */
+  feesOverdue?: boolean;
 };
 
-export type AccessState = "active" | "expired" | "revoked" | "not_online" | "inactive";
+export type AccessState = "active" | "expired" | "revoked" | "not_online" | "inactive" | "paused";
 
 /** Can this enrolment open the course's online lessons right now? */
 export function accessState(e: AccessInput, now: Date): AccessState {
@@ -25,7 +27,18 @@ export function accessState(e: AccessInput, now: Date): AccessState {
   if (e.accessRevokedAt) return "revoked";
   if (!["ACTIVE", "COMPLETED"].includes(e.status)) return "inactive";
   if (e.accessEndsAt && e.accessEndsAt.getTime() <= now.getTime()) return "expired";
+  if (e.feesOverdue && e.mode !== "ONLINE") return "paused";
   return "active";
+}
+
+/**
+ * Pause a classroom or hybrid student's online lessons while a fee is overdue by more than
+ * `pauseDays` (Settings → Online learning; 0 = never). Online buyers paid up front, so never.
+ */
+export function feesPauseAccess(input: { mode: string; oldestUnpaidDue: string | null; today: string; pauseDays: number }): boolean {
+  if (input.pauseDays <= 0 || input.mode === "ONLINE" || !input.oldestUnpaidDue) return false;
+  const late = (Date.parse(`${input.today}T00:00:00Z`) - Date.parse(`${input.oldestUnpaidDue}T00:00:00Z`)) / DAY;
+  return late > input.pauseDays;
 }
 
 export const ACCESS_LABELS: Record<AccessState, string> = {
@@ -34,6 +47,7 @@ export const ACCESS_LABELS: Record<AccessState, string> = {
   revoked: "Access removed",
   not_online: "Classroom only",
   inactive: "Not active",
+  paused: "Paused: fees overdue",
 };
 
 /** When access ends for a purchase now: null = lifetime. */
@@ -383,4 +397,90 @@ export function formatDuration(sec: number): string {
   const s = sec % 60;
   if (h) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+// ───────────── Bundles ─────────────
+
+/**
+ * Split an amount over weights (each course's own online price), in rupees and paise, so the parts
+ * add up exactly: the last part takes the rounding. Zero weights share equally.
+ */
+export function splitByWeight(total: number, weights: number[]): number[] {
+  if (!weights.length) return [];
+  const sum = weights.reduce((a, b) => a + Math.max(0, b), 0);
+  const w = sum > 0 ? weights.map((x) => Math.max(0, x) / sum) : weights.map(() => 1 / weights.length);
+  const parts = w.map((x) => round2(total * x));
+  parts[parts.length - 1] = round2(total - parts.slice(0, -1).reduce((a, b) => a + b, 0));
+  return parts;
+}
+
+/** What a bundle saves against buying each course: the amount and whole %, or null when it saves nothing. */
+export function bundleSaving(separately: number, price: number): { amount: number; percent: number } | null {
+  if (separately <= 0 || price >= separately) return null;
+  return { amount: round2(separately - price), percent: Math.round(((separately - price) / separately) * 100) };
+}
+
+// ───────────── Invoices ─────────────
+
+/** MAIN/INV/26-27/00007: tax invoices for online orders, per branch and financial year. */
+export const invoiceNumber = (branchCode: string, fy: string, seq: number) => `${branchCode.toUpperCase()}/INV/${fy}/${String(seq).padStart(5, "0")}`;
+export const invoiceCounterKey = (branchId: number, fy: string) => `invoice:${branchId}:${fy}`;
+
+// ───────────── Gifts ─────────────
+
+/** Why a gift can't go ahead, or null. The learner's phone must differ from the payer's. */
+export function giftProblem(payerPhone: string | null, learnerPhone: string | null): string | null {
+  if (!learnerPhone) return "Enter the learner's phone number.";
+  if (payerPhone && payerPhone === learnerPhone) return "That's your own number. Untick \"gift\" to buy for yourself.";
+  return null;
+}
+
+// ───────────── Notes ─────────────
+
+/** "12:05" / "1:02:09" for a moment in a video. */
+export function timestamp(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
+}
+
+// ───────────── Announcements ─────────────
+
+/** Is an announcement shown to a student now: published, not ended, and for everyone or one of their courses / batches. */
+export function announcementFor(a: { publishedAt: Date | null; endsAt: Date | null; courseId: number | null; batchId: number | null }, mine: { courseIds: number[]; batchIds: number[] }, now: Date): boolean {
+  if (!a.publishedAt || a.publishedAt.getTime() > now.getTime()) return false;
+  if (a.endsAt && a.endsAt.getTime() <= now.getTime()) return false;
+  if (a.batchId) return mine.batchIds.includes(a.batchId);
+  if (a.courseId) return mine.courseIds.includes(a.courseId);
+  return true;
+}
+
+// ───────────── Analytics ─────────────
+
+/** How many students reached each step: enrolled, started, 25 / 50 / 75 % and finished. */
+export function completionFunnel(percents: number[]): { label: string; count: number }[] {
+  const at = (p: number) => percents.filter((x) => x >= p).length;
+  return [
+    { label: "Enrolled", count: percents.length },
+    { label: "Started", count: percents.filter((x) => x > 0).length },
+    { label: "25%", count: at(25) },
+    { label: "50%", count: at(50) },
+    { label: "75%", count: at(75) },
+    { label: "Finished", count: at(100) },
+  ];
+}
+
+/**
+ * Where students stop: for each student who hasn't finished, the first required lesson (in course
+ * order) they haven't completed. Returns lesson id → students stuck there, most first.
+ */
+export function dropOff(orderedLessonIds: number[], completedByStudent: Set<number>[]): { lessonId: number; students: number }[] {
+  const counts = new Map<number, number>();
+  for (const done of completedByStudent) {
+    const stuck = orderedLessonIds.find((id) => !done.has(id));
+    if (stuck !== undefined) counts.set(stuck, (counts.get(stuck) ?? 0) + 1);
+  }
+  return [...counts.entries()].map(([lessonId, students]) => ({ lessonId, students })).sort((a, b) => b.students - a.students || orderedLessonIds.indexOf(a.lessonId) - orderedLessonIds.indexOf(b.lessonId));
 }

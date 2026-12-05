@@ -13,8 +13,8 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 /**
- * Serves public uploads (product and category photos). Private customer files
- * (artwork, proofs) are stored under /uploads/private and are never served here.
+ * Serves public uploads (course, trainer and gallery photos). Private files
+ * (student documents, ID proofs) are stored under /uploads/private and are never served here.
  */
 export async function GET(_req: Request, ctx: RouteContext<"/uploads/[...path]">) {
   const parts = (await ctx.params).path;

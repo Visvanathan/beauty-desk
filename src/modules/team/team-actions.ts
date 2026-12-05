@@ -10,6 +10,7 @@ import { hashPassword } from "@/lib/auth/tokens";
 import { requireStaff } from "./access";
 import { isPermission } from "./permissions";
 import { audit, diff } from "@/modules/audit/log";
+import { deleteUpload, IMAGE_TYPES, isFile, saveUpload, UploadError } from "@/lib/storage";
 import { passwordRule, type FormState } from "./schemas";
 
 const fieldErrors = (e: z.ZodError) => z.flattenError(e).fieldErrors as Record<string, string[]>;
@@ -77,6 +78,8 @@ const AdminSchema = z.object({
   roleId: z.coerce.number().int().positive("Choose a role"),
   isActive: z.preprocess((v) => v === "on", z.boolean()),
   password: z.string().optional(),
+  showOnSite: z.preprocess((v) => v === "on", z.boolean()),
+  siteBio: z.string().trim().max(300, "At most 300 characters").optional().transform((v) => v || null),
 });
 
 const branchIdsOf = (form: FormData) => [...new Set(form.getAll("branchIds").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
@@ -128,11 +131,35 @@ export async function saveAdmin(adminId: number | null, _s: FormState, formData:
   if (!branchIds.length) return { errors: { branchIds: ["Choose at least one branch"] } };
   const branchLinks = { create: branchIds.map((branchId) => ({ branchId })) };
 
-  const values = { name: data.name, email: data.email, phone: data.phone, roleId: role.id, isActive: data.isActive };
+  // the photo is public: it is shown on the website when "show on the website" is ticked (and on the trainers page)
+  let photo: string | null | undefined;
+  const file = formData.get("photo");
+  if (isFile(file)) {
+    try {
+      photo = await saveUpload(file, "staff", { types: IMAGE_TYPES, maxMb: 5 });
+    } catch (e) {
+      if (e instanceof UploadError) return { errors: { photo: [e.message] } };
+      throw e;
+    }
+  } else if (formData.get("removePhoto") === "on") {
+    photo = null;
+  }
+
+  const values = {
+    name: data.name,
+    email: data.email,
+    phone: data.phone,
+    roleId: role.id,
+    isActive: data.isActive,
+    showOnSite: data.showOnSite,
+    siteBio: data.siteBio,
+    ...(photo !== undefined && { photo }),
+  };
 
   if (target) {
     await db.staff.update({ where: { id: target.id }, data: { ...values, ...(passwordHash && { passwordHash }), branches: { deleteMany: {}, ...branchLinks } } });
-    await audit({ staffId: me.id, action: "staff.updated", entity: "staff", entityId: target.id, changes: { ...diff(target, values), ...(passwordHash && { password: "reset" }) } });
+    if (photo !== undefined && target.photo && target.photo !== photo) await deleteUpload(target.photo);
+    await audit({ staffId: me.id, action: "staff.updated", entity: "staff", entityId: target.id, changes: { ...diff(target, { ...values, photo: target.photo }), ...(photo !== undefined && { photo: photo ? "changed" : "removed" }), ...(passwordHash && { password: "reset" }) } });
     // Sign them out everywhere when switched off or their password was reset.
     if ((!data.isActive || passwordHash) && target.id !== me.id) await destroyAllSessions("STAFF", target.id);
   } else {
@@ -140,6 +167,8 @@ export async function saveAdmin(adminId: number | null, _s: FormState, formData:
     await audit({ staffId: me.id, action: "staff.created", entity: "staff", entityId: created.id, changes: { role: role.name } });
   }
 
+  revalidatePath("/services");
+  revalidatePath("/trainers");
   revalidatePath("/admin/team/users");
   redirect("/admin/team/users");
 }

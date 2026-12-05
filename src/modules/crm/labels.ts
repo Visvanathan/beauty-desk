@@ -74,7 +74,7 @@ export const DEFAULT_STAGES: { name: string; color: BadgeTone; isWon?: boolean; 
 /** The two pipelines: course enquiries, and bridal and event bookings for the parlour (docs/modules/06 § 8). */
 export const PIPELINES = {
   ACADEMY: { label: "Course enquiries", short: "Academy", param: "academy" },
-  PARLOUR: { label: "Bridal & events", short: "Bridal", param: "bridal" },
+  PARLOUR: { label: "Appointments", short: "Appointments", param: "bridal" },
 } as const;
 export type Pipeline = keyof typeof PIPELINES;
 /** "?pipeline=bridal" → PARLOUR; anything else → ACADEMY. */

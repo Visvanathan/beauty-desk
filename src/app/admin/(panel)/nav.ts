@@ -2,19 +2,15 @@ import {
   BanknotesIcon,
   BookOpenIcon,
   CalendarDaysIcon,
-  ChartBarIcon,
   ClipboardDocumentCheckIcon,
   ClockIcon,
   Cog6ToothIcon,
-  CubeIcon,
   DocumentCheckIcon,
   FunnelIcon,
   HomeIcon,
   IdentificationIcon,
   PlayCircleIcon,
   PresentationChartLineIcon,
-  ReceiptPercentIcon,
-  ScissorsIcon,
   UserGroupIcon,
   UserPlusIcon,
 } from "@heroicons/react/24/outline";
@@ -68,16 +64,8 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
-    label: "Parlour",
-    items: [{ key: "parlour", label: "Parlour", href: "/admin/parlour", icon: ScissorsIcon, permission: "parlour.view", feature: "feature_parlour", soon: true }],
-  },
-  {
-    label: "Operations",
-    items: [
-      { key: "inventory", label: "Inventory", href: "/admin/inventory", icon: CubeIcon, permission: "inventory.view", feature: "feature_inventory", soon: true },
-      { key: "expenses", label: "Expenses", href: "/admin/expenses", icon: ReceiptPercentIcon, permission: "expenses.view", soon: true },
-      { key: "reports", label: "Reports", href: "/admin/reports", icon: ChartBarIcon, permission: "reports.view", soon: true },
-    ],
+    label: "Appointments",
+    items: [{ key: "parlour", label: "Appointments", href: "/admin/parlour", icon: CalendarDaysIcon, permission: "parlour.view", feature: "feature_parlour" }],
   },
   {
     label: "Account",

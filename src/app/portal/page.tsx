@@ -12,6 +12,8 @@ import { isBlockedStatus } from "@/modules/students/rules";
 import { feeSummaries } from "@/modules/fees/service";
 import { formatINR } from "@/lib/money";
 import { DevicesList } from "@/components/account/devices-list";
+import { continueLearning, studentAnnouncements } from "@/modules/learning/service";
+import { Announcements, ContinueCard } from "./learn/portal-cards";
 import { ClientHome } from "./client-home";
 import { PORTAL_NAV, PortalShell } from "./portal-shell";
 
@@ -57,7 +59,12 @@ export default async function StudentPortalPage() {
   ]);
   if (!student || isBlockedStatus(student.status)) redirect("/login");
   const first = student.name.split(" ")[0];
-  const fees = (await feeSummaries([session.studentId], settings.timezone)).get(session.studentId);
+  const [feeMap, resume, notices] = await Promise.all([
+    feeSummaries([session.studentId], settings.timezone),
+    settings.feature_online_learning ? continueLearning(session.studentId) : null,
+    studentAnnouncements(session.studentId),
+  ]);
+  const fees = feeMap.get(session.studentId);
   const classesPerWeek = student.enrolments.reduce((n, e) => n + (e.batch?.slots.length ?? 0), 0);
   const tiles = [
     { icon: BookOpenIcon, label: "Active courses", value: String(student.enrolments.length) },
@@ -81,6 +88,9 @@ export default async function StudentPortalPage() {
           <Link href="/portal/fees" className="rounded-full bg-danger px-5 py-2.5 text-sm font-semibold text-white">Pay now</Link>
         </div>
       )}
+
+      {resume && <div className="mt-8"><ContinueCard c={resume} /></div>}
+      {notices.length > 0 && <div className="mt-8"><Announcements rows={notices} tz={settings.timezone} /></div>}
 
       <dl className="mt-8 grid gap-4 sm:grid-cols-3">
         {tiles.map((t) => (

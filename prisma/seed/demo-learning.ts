@@ -4,6 +4,7 @@
  * in Online learning → the course → a video lesson. Each part is skipped when it already exists.
  *
  * DEMO100 takes 100% off, so the whole purchase → portal → lessons flow can be tried without Razorpay.
+ * Also: a free mini-course (lead magnet), a bundle of the paid online courses and a welcome announcement.
  */
 import type { PrismaClient } from "../../src/generated/prisma/client";
 
@@ -95,5 +96,57 @@ export async function seedDemoLearning(db: PrismaClient) {
       ],
     });
     console.log("• Coupons WELCOME10 (10% first purchase) and DEMO100 (100% off, to try checkout without Razorpay)");
+  }
+
+  // a free mini-course: signing up makes an enquiry for the counsellors (docs § 2 lead magnets)
+  const source = await db.course.findFirst({ where: { mode: "ONLINE", sections: { some: {} } }, select: { categoryId: true, level: true, durationUnit: true, certificateRules: true } });
+  if (source && !(await db.course.findUnique({ where: { slug: "free-everyday-makeup" } }))) {
+    const free = await db.course.create({
+      data: {
+        categoryId: source.categoryId,
+        name: "Everyday Makeup in 15 Minutes (Free)",
+        slug: "free-everyday-makeup",
+        code: "FREE",
+        mode: "ONLINE",
+        level: source.level,
+        durationValue: 1,
+        durationUnit: source.durationUnit,
+        summary: "A free mini-course: a fresh, quick everyday look with five products.",
+        description: "Three short lessons to try online learning with us. Sign up with your phone number and start straight away.",
+        fee: 0,
+        kitFee: 0,
+        registrationFee: 0,
+        gstRate: 0,
+        gstInclusive: true,
+        certificateRules: source.certificateRules ?? undefined,
+        status: "PUBLISHED",
+        sortOrder: 0,
+      },
+    });
+    const section = await db.contentSection.create({ data: { courseId: free.id, title: "Everyday makeup", sortOrder: 1 } });
+    await db.lesson.createMany({
+      data: [
+        { sectionId: section.id, kind: "TEXT", title: "The five products you need", isPreview: true, durationSec: 180, sortOrder: 1, body: "1. A light moisturiser\n2. A skin tint or BB cream\n3. Concealer\n4. Mascara\n5. A tinted lip balm" },
+        { sectionId: section.id, kind: "VIDEO", title: "The 15-minute look, step by step", durationSec: 600, sortOrder: 2 },
+        { sectionId: section.id, kind: "TEXT", title: "Next steps", durationSec: 120, sortOrder: 3, body: "Enjoyed it? Our full Makeup Basics course takes you from everyday looks to party makeup, with trainer feedback on your practical work." },
+      ],
+    });
+    console.log("• Free mini-course: /courses/free-everyday-makeup");
+  }
+
+  if (!(await db.bundle.count())) {
+    const paid = await db.course.findMany({ where: { mode: { in: ["ONLINE", "HYBRID"] }, sections: { some: {} }, fee: { gt: 0 } }, orderBy: { id: "asc" }, select: { id: true, fee: true, registrationFee: true }, take: 3 });
+    if (paid.length >= 2) {
+      const separately = paid.reduce((a, c) => a + Number(c.fee) + Number(c.registrationFee), 0);
+      await db.bundle.create({
+        data: { name: "Makeup and Skin Starter Pack", slug: "makeup-skin-starter", description: "Our online makeup and skin care courses together.", courseIds: paid.map((c) => c.id), price: Math.round((separately * 0.75) / 100) * 100, gstRate: 18, gstInclusive: true },
+      });
+      console.log("• Bundle: /checkout/bundle/makeup-skin-starter (25% off)");
+    }
+  }
+
+  if (!(await db.announcement.count())) {
+    await db.announcement.create({ data: { title: "Welcome to online lessons", body: "Your recorded lessons, quizzes and practical assignments are in My courses. Add notes beside any video: they keep the moment you wrote them.", publishedAt: new Date() } });
+    console.log("• Announcement for every student");
   }
 }

@@ -5,7 +5,6 @@ import { ArrowPathIcon, CheckCircleIcon, XCircleIcon } from "@heroicons/react/24
 import { db } from "@/lib/db";
 import { formatINR } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
-import { receiptCode } from "@/modules/fees/codes";
 import { btn, btnOutline, PublicShell } from "@/components/public-site";
 
 export const metadata: Metadata = { title: "Thank you", robots: { index: false, follow: false } };
@@ -15,12 +14,13 @@ export default async function OrderDonePage({ params, searchParams }: PageProps<
   const { reference } = await params;
   const sp = await searchParams;
   const [order, settings] = await Promise.all([
-    db.onlineOrder.findUnique({ where: { reference }, include: { course: { select: { name: true, slug: true } } } }),
+    db.onlineOrder.findUnique({ where: { reference }, include: { course: { select: { name: true, slug: true } }, bundle: { select: { name: true, slug: true } }, invoice: { select: { number: true } } } }),
     getSettings(),
   ]);
   if (!order) notFound();
-  const receipt = order.receiptId ? await db.receipt.findUnique({ where: { id: order.receiptId }, select: { nonce: true, number: true } }) : null;
   const first = order.name.split(" ")[0];
+  const title = order.bundle?.name ?? order.course.name;
+  const gift = Boolean(order.giftFromPhone);
   const paid = order.status === "PAID";
   const failed = sp.payment === "failed" || order.status === "CANCELLED";
 
@@ -30,13 +30,25 @@ export default async function OrderDonePage({ params, searchParams }: PageProps<
         {paid ? (
           <>
             <CheckCircleIcon className="mx-auto size-16 text-green-600" />
-            <h1 className="mt-6 font-serif text-5xl font-semibold text-secondary">You&apos;re in, {first}!</h1>
-            <p className="mt-4 text-lg leading-8 text-muted">
-              {order.course.name} is ready in your student portal. {Number(order.total) > 0 ? `We received ${formatINR(order.total)}.` : ""} Sign in any time with {order.phone.replace(/^\+91/, "")}.
-            </p>
+            {gift ? (
+              <>
+                <h1 className="mt-6 font-serif text-5xl font-semibold text-secondary">Your gift is on its way</h1>
+                <p className="mt-4 text-lg leading-8 text-muted">
+                  {first} can open {title} in the student portal by signing in with {order.phone.replace(/^\+91/, "")}. {Number(order.total) > 0 ? `We received ${formatINR(order.total)}.` : ""}
+                  {order.email ? " We've emailed them the link." : " Let them know to sign in with their phone number."}
+                </p>
+              </>
+            ) : (
+              <>
+                <h1 className="mt-6 font-serif text-5xl font-semibold text-secondary">You&apos;re in, {first}!</h1>
+                <p className="mt-4 text-lg leading-8 text-muted">
+                  {title} is ready in your student portal. {Number(order.total) > 0 ? `We received ${formatINR(order.total)}.` : ""} Sign in any time with {order.phone.replace(/^\+91/, "")}.
+                </p>
+              </>
+            )}
             <div className="mt-10 flex flex-wrap justify-center gap-3">
-              <a href={`/checkout/done/${order.reference}/start`} className={btn}>Start learning</a>
-              {receipt && <Link href={`/verify/receipt/${receiptCode(receipt.nonce)}`} className={btnOutline}>Invoice {receipt.number}</Link>}
+              {!gift && <a href={`/checkout/done/${order.reference}/start`} className={btn}>Start learning</a>}
+              {order.invoice && !gift && <Link href={`/portal/learn/invoice/${order.reference}`} className={btnOutline}>Invoice {order.invoice.number}</Link>}
             </div>
           </>
         ) : failed ? (
@@ -45,7 +57,7 @@ export default async function OrderDonePage({ params, searchParams }: PageProps<
             <h1 className="mt-6 font-serif text-5xl font-semibold text-secondary">Payment not completed</h1>
             <p className="mt-4 text-lg leading-8 text-muted">No money was taken for this order. You can try again, or message us on WhatsApp and we&apos;ll help.</p>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
-              <Link href={`/checkout/${order.course.slug}`} className={btn}>Try again</Link>
+              <Link href={order.bundle ? `/checkout/bundle/${order.bundle.slug}` : `/checkout/${order.course.slug}`} className={btn}>Try again</Link>
               {settings.whatsapp && <a href={`https://wa.me/${settings.whatsapp}`} className={btnOutline}>WhatsApp us</a>}
             </div>
           </>

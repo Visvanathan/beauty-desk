@@ -100,8 +100,7 @@ export const SETTING_PAGES: SettingPage[] = [
         fields: [
           { key: "feature_academy", label: "Academy (courses, admissions, attendance, fees)", type: "bool" },
           { key: "feature_online_learning", label: "Online learning", type: "bool" },
-          { key: "feature_parlour", label: "Parlour", type: "bool" },
-          { key: "feature_inventory", label: "Inventory & kits", type: "bool" },
+          { key: "feature_parlour", label: "Appointments", type: "bool" },
           { key: "feature_multi_branch", label: "More than one branch", type: "bool", help: "Shows branch pickers and branch filters." },
           { key: "feature_whatsapp", label: "WhatsApp", type: "bool" },
           { key: "feature_ai_assistant", label: "AI assistant", type: "bool" },
@@ -266,11 +265,12 @@ export const SETTING_PAGES: SettingPage[] = [
           { key: "learning_unusual_ips", label: "Flag after this many IP addresses in a day", type: "number", half: true, help: "Shown on the student for you to check. 0 = off." },
           { key: "learning_checkout_otp", label: "Confirm the buyer's phone with a code at checkout", type: "bool", help: "Only when a phone-code channel (OTP_DRIVER) is set up in .env." },
           { key: "learning_submission_mb", label: "Largest assignment upload (MB)", type: "number", half: true },
+          { key: "learning_pause_overdue_days", label: "Pause online lessons when fees are overdue by (days)", type: "number", half: true, help: "Classroom and hybrid students only; lessons open again once the fee is paid. 0 = never." },
         ],
       },
       {
         title: "Refunds",
-        description: "Refund an online purchase from Online learning → Sales. Razorpay refunds are made in the Razorpay dashboard; record them here to remove access.",
+        description: "Refund an online purchase from Online learning → Sales. With Razorpay keys set, the money goes back through Razorpay at the same time; otherwise refund in the Razorpay dashboard and record it here.",
         icon: "rupee",
         fields: [
           { key: "learning_refund_days", label: "Refund window (days)", type: "number", half: true, help: "0 = no refunds." },

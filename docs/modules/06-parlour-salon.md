@@ -1,10 +1,12 @@
 # 6. Parlour (salon)
 
-Many beauty academies also run a parlour. This area runs the parlour side: services, clients, appointments, billing, packages and memberships, stylist commissions, bridal bookings and client marketing. It shares staff, branches, stock, payments, WhatsApp messages and the founder dashboard with the academy.
+> **Built so far (lean Phase 13):** services, appointments, bills (A5 / 80 mm, no GST), clients, the Stylist's own-appointments view, guest booking at `/book`, regular-client login, booking requests in Enquiries, and staff shown on the Services page. In the admin panel this area is called **Appointments** and stylists are **Staff**. The rest of this document is the full spec, kept for later; see the README's Phase 13 for what was left out.
+
+Many beauty academies also run a parlour. This area runs the parlour side: services, clients, appointments, billing, packages and memberships, stylist commissions, bridal bookings and client marketing. It shares staff, branches, payments, WhatsApp messages and the founder dashboard with the academy.
 
 It is a **feature switch**: an academy without a parlour hides it, and a parlour without an academy can switch off the academy areas and use BeautyDesk as parlour software only.
 
-Modules: `parlour` (services, appointments, billing), `clients`, `packages`, `commissions`, plus shared `inventory`, `payments`, `crm`, `whatsapp`.
+Modules: `parlour` (services, appointments, billing), `clients`, `packages`, `commissions`, plus shared `payments`, `crm`, `whatsapp`.
 
 **Contents**
 1. [How it connects to the academy](#1-how-it-connects-to-the-academy)
@@ -29,7 +31,6 @@ Modules: `parlour` (services, appointments, billing), `clients`, `packages`, `co
 |---|---|
 | **Staff and roles** | Stylists and receptionists are staff members. A trainer can also be a stylist. New roles: **Stylist** and **Receptionist**. |
 | **Branches** | A branch can be academy only, parlour only, or both. Stations (chairs, beds, rooms) belong to a branch, like classrooms. |
-| **Inventory** | Products sold at the parlour and consumables used in services come from the same stock ([04](04-inventory-operations.md)). Each service can use up stock automatically. |
 | **Payments** | Razorpay, UPI, cash and card, the same cash book and day close ([01 § Fees](01-academy-management.md#8-fees)) |
 | **CRM** | Parlour enquiries (especially bridal) are leads with type **Parlour**, in their own pipeline ([03](03-enquiries-crm.md)) |
 | **Students** | Students can practise on real clients in a **student clinic** ([section 9](#9-student-clinic)). Alumni can be hired as stylists. |
@@ -50,7 +51,6 @@ A **client** and a **student** are separate records. When they share a phone num
 | GST | Rate, inclusive or added (salon services are usually 18%) |
 | Station type needed | Chair, bed, pedicure station, private room |
 | Who can do it | Stylists with this skill |
-| **Consumables** | Items and quantities used per service (for example 1 wax strip pack portion, 20 ml cleanser). Deducted from stock when the bill is closed. |
 | Rebook after | Days (for example colour retouch 30, facial 21, eyebrows 14), used for reminders |
 | Patch test needed | For colour and some skin treatments. The client must have a valid patch test on record. |
 | Online booking | On or off, deposit needed or not |
@@ -66,7 +66,7 @@ A **client** and a **student** are separate records. When they share a phone num
 - **Beauty profile:** skin type, hair type, allergies and sensitivities, preferred stylist, preferred products, notes. Allergies show as a red flag on every appointment.
 - **Patch tests:** date, product, result, valid until
 - **Before / after photos** per visit, private, used for marketing only with the client's consent
-- **History:** visits, services, stylists, products bought, amount spent, packages, wallet, feedback, no-shows
+- **History:** visits, services, stylists, amount spent, packages, wallet, feedback, no-shows
 - **Numbers:** first visit, last visit, visits, lifetime spend, average bill, days since last visit
 - **Client portal** (the third login, after staff and students; same PWA as students with client menus, signed in by phone OTP): book, upcoming appointments, packages and wallet balance, bills, loyalty points
 
@@ -101,13 +101,13 @@ A **client** and a **student** are separate records. When they share a phone num
 A fast bill screen, built for a tablet or the reception computer:
 
 1. Open from the appointment (services and stylists already filled in), or start a walk-in bill
-2. Add services, products (scan barcode), packages, memberships, gift vouchers
+2. Add services, packages, memberships, gift vouchers
 3. Change stylist per line (decides commission)
 4. Discounts: per line or on the bill, % or amount, reason, role limit (as fees); coupon; membership discount applied automatically
 5. Redeem: package sessions, wallet balance, gift voucher, loyalty points
 6. **Pay:** cash, UPI (a `upi://pay` link with the exact amount and bill number; the desk confirms when it arrives), card, Razorpay link, wallet, or split across several; tip (to a stylist)
 7. **GST invoice** (series per branch), on WhatsApp and printed on a thermal printer (80 mm layout) or A4
-8. Closing the bill: stock out for products and service consumables, commissions recorded, points earned, appointment marked done, feedback request scheduled
+8. Closing the bill: commissions recorded, points earned, appointment marked done, feedback request scheduled
 
 - **Credit note / refund** instead of editing a closed bill (needs `parlour.refund`)
 - **Pending bills:** bills saved but unpaid, for example for regular clients who pay monthly
@@ -132,8 +132,8 @@ Unused package sessions and wallet balances are money owed to clients. The dashb
 ## 7. Stylists and commissions
 
 - **Stylist profile:** level (junior, senior, expert), skills (services they can do), shift pattern, chair, photo for the booking page
-- **Commission rules,** most specific first: by stylist + service, by stylist level + category, or a default. Each is a % of the service amount (before or after discount, a setting) or a fixed amount. Separate rule for product sales.
-- **Targets:** monthly service and product sales targets with slabs (for example 10% up to ₹50,000, 15% above)
+- **Commission rules,** most specific first: by stylist + service, by stylist level + category, or a default. Each is a % of the service amount (before or after discount, a setting) or a fixed amount.
+- **Targets:** monthly service sales targets with slabs (for example 10% up to ₹50,000, 15% above)
 - **Tips** go to the stylist in full
 - **Payout statement** per month: services done, sales, commission by slab, tips, deductions → approved → expense entry (shared with trainer payouts in [05](05-founder-dashboard.md#7-expenses-and-profit))
 - **Stylist's own view** (staff app or admin): today's appointments, client notes and allergies, own sales and commission so far this month
@@ -149,7 +149,7 @@ High-value bookings that need a quote, an advance and several dates.
 3. **Trial session** booked as an appointment
 4. **Advance** by Razorpay link; balance due date
 5. **Event days** appear on the calendar, blocking the artists' time (with travel time for on-location work)
-6. **Checklist** per event (products to carry, kit, assistant, transport) and a kit check-out from inventory
+6. **Checklist** per event (what to carry, assistant, transport)
 7. **After the event:** final bill, photos (with consent) for the portfolio, review request
 
 Senior students can be assigned as assistants on bridal jobs (counts as practical hours, see the next section).
@@ -182,8 +182,8 @@ This links the academy and the parlour.
 
 ## 11. Reports
 
-- Parlour revenue by day, branch, category, service, stylist; services vs products vs packages
-- **Stylist performance:** services, revenue, average bill, rebooking rate, product sales, rating, commission
+- Parlour revenue by day, branch, category, service, stylist; services vs packages
+- **Stylist performance:** services, revenue, average bill, rebooking rate, rating, commission
 - **Clients:** new vs returning, retention (came back within 90 days), lapsed list, top spenders, average visit gap
 - **Appointments:** bookings by channel, no-show and cancellation rate, chair use % (booked minutes ÷ available minutes)
 - **Packages and wallet:** sold, redeemed, expired, liability
@@ -219,7 +219,7 @@ Public: `/book` (online booking), `/book/[appointmentId]` (manage booking), `/fe
 - Price by stylist level and by length; combo prices
 - Bill totals: line and bill discounts, membership discount, coupon, GST inclusive / added, rounding
 - Redemption order: package sessions, then vouchers, then wallet; split payments add up exactly
-- Commission: rule priority, before / after discount, target slabs, product commission, tips
+- Commission: rule priority, before / after discount, target slabs, tips
 - Package validity, sessions left, transfer rules; wallet bonus and expiry
 - Loyalty earn and burn, expiry, excluded lines
 - Consumables deducted per service on bill close

@@ -58,7 +58,7 @@ Modules: `branches`, `courses`, `trainers`, `batches`, `admissions`, `students`,
 | **Fee** | Course fee, and optional separate kit fee and registration fee |
 | GST | Off, or rate with "inclusive / plus GST" |
 | **Fee plans** | Which plans are allowed (see [Fees](#8-fees)) |
-| Kit | Which kit is included ([inventory](04-inventory-operations.md#3-kits)), or "student brings own" |
+| Kit | A short note on what the kit fee covers, or "student brings own". Kits are not tracked as stock. |
 | Certificate | Template and rules ([Certificates](#9-certificates)) |
 | Online content | Link to the online course content ([02-online-learning.md](02-online-learning.md)) for online and hybrid courses |
 | Branches | Where it runs |
@@ -153,11 +153,10 @@ Header: photo, name, admission number, phone (tap to call or WhatsApp), status, 
 
 | Tab | Shows |
 |---|---|
-| **Overview** | Current enrolments, next class, attendance %, fee balance, kit status, certificate status |
+| **Overview** | Current enrolments, next class, attendance %, fee balance, certificate status |
 | **Courses** | Every enrolment (course, batch, dates, status), transfer, upgrade, make-up classes |
 | **Attendance** | Calendar and list, % per enrolment, leave requests |
 | **Fees** | Fee plan, instalments, payments, receipts, discounts, refunds, balance, send reminder / payment link |
-| **Kit** | Items issued and pending, products bought at the desk |
 | **Assessments** | Marks, grades, trainer remarks, work photos |
 | **Online** | Online course access, progress, quiz scores, assignments |
 | **Certificates** | Issued, eligible, missing rules |
@@ -169,7 +168,7 @@ Header: photo, name, admission number, phone (tap to call or WhatsApp), status, 
 `ACTIVE` → `ON_HOLD` (break, with a return date) → `ACTIVE`; `COMPLETED` (all enrolments completed); `DROPPED` (with a reason; seat released; fee rule from refund policy); `ALUMNI` (completed and certificate issued). Status per enrolment and overall.
 
 ### Students list
-Filters: branch, course, batch, status, fee status (paid, due, overdue), attendance below %, kit pending, certificate eligible, source, admission date. Bulk: WhatsApp message, add tag, export CSV (needs `students.export`, logged), print ID cards.
+Filters: branch, course, batch, status, fee status (paid, due, overdue), attendance below %, certificate eligible, source, admission date. Bulk: WhatsApp message, add tag, export CSV (needs `students.export`, logged), print ID cards.
 
 ---
 
@@ -281,11 +280,11 @@ The student's **Certificates** tab shows each rule with a tick or what is missin
 
 | Menu | Screens |
 |---|---|
-| **Today** | Classes now and next, registers open, fees due today, follow-ups due, kits to issue |
+| **Today** | Classes now and next, registers open, fees due today, follow-ups due |
 | **Admissions** | New admission, drafts, approvals waiting |
 | **Students** | List, profile, ID cards, bulk actions |
 | **Courses** | List, editor (details, syllabus, fees and plans, certificate rules, online content link), categories |
-| **Batches** | List, batch page (students, timetable, sessions, attendance grid, assessments, kit status, fees summary), new batch |
+| **Batches** | List, batch page (students, timetable, sessions, attendance grid, assessments, fees summary), new batch |
 | **Timetable** | Calendar by branch / room / trainer, reschedule, holidays |
 | **Attendance** | Today's registers, leave requests, low attendance |
 | **Fees** | Collect fee, dues, payments, cash book, refunds, discount approvals |

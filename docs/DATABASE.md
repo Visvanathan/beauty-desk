@@ -3,11 +3,11 @@
 PostgreSQL 17 with Prisma 7, in the same style as the E-Commerce project's `prisma/schema.prisma`:
 - `generator client { provider = "prisma-client", output = "../src/generated/prisma" }`, `@prisma/adapter-pg`
 - `Int` autoincrement ids; `@@map("snake_case_plural")` table names
-- Money `Decimal(10,2)` in rupees; quantities `Decimal(12,3)` for stock (ml, g)
+- Money `Decimal(10,2)` in rupees
 - `createdAt` / `updatedAt` on every table
 - Second-language text in a `translations` JSON column: `{ "<locale>": { "name": "...", "description": "..." } }`
 - Only hashes of tokens and codes; bcrypt for passwords and PINs
-- Soft delete (`archivedAt`) for records that money or history points to (courses, batches, students, items); hard delete only for drafts
+- Soft delete (`archivedAt`) for records that money or history points to (courses, batches, students); hard delete only for drafts
 
 ✳ = copied from the E-Commerce project (renamed `Admin` → `Staff`, `Customer` → `Student` where needed).
 
@@ -52,7 +52,7 @@ Sign-in is email + password for staff, phone OTP or password for students, and p
 | Table | Key fields | Notes |
 |---|---|---|
 | `course_categories` | name, slug, sortOrder, translations | |
-| `courses` | categoryId, name, slug, code, mode (ONLINE / OFFLINE / HYBRID), level, durationDays, totalHours, description fields, images, fee, kitFee, registrationFee, gstRate, gstInclusive, kitId?, certificateTemplateId?, certificateRules (JSON), onlineContentId?, includeOnlineForOffline, accessDays?, status, featured, sortOrder, translations | |
+| `courses` | categoryId, name, slug, code, mode (ONLINE / OFFLINE / HYBRID), level, durationDays, totalHours, description fields, images, fee, kitFee, registrationFee, gstRate, gstInclusive, certificateTemplateId?, certificateRules (JSON), onlineContentId?, includeOnlineForOffline, accessDays?, status, featured, sortOrder, translations | |
 | `course_branches` | courseId, branchId | Where it runs |
 | `syllabus_modules` | courseId, title, sortOrder | |
 | `syllabus_topics` | moduleId, title, plannedHours, sortOrder | |
@@ -95,7 +95,7 @@ Phase 6 added: `enrolments.status` PENDING (a draft admission waiting for a disc
 | `students` | admissionNo, type (OFFLINE / ONLINE / HYBRID), name, phone (unique, normalised), altPhone, email, dob, gender, photo, address fields, idProofType, idProofLast4, idProofFile, education, occupation, experience, goals, guardian fields, guardianAlerts, emergency contact, sourceLeadId?, branchId, status, holdUntil, tags, photoConsent, whatsappConsent, archivedAt | Aadhaar: last 4 only |
 | `admissions` | studentId, enrolmentId, counsellorId, status (DRAFT / CONFIRMED / CANCELLED), consentSignature (file), termsVersion, createdById | The admission event and its paperwork |
 | `student_documents` | studentId, kind, file, status (UPLOADED / TO_COLLECT / VERIFIED), verifiedById | |
-| `enrolments` | studentId, courseId, batchId?, mode, startDate, endDate, status (ACTIVE / ON_HOLD / COMPLETED / DROPPED / TRANSFERRED), feeSnapshot (JSON: prices and rules at admission), kitMode (INCLUDED / SEPARATE / OWN), kitVersionId?, accessFrom, accessUntil, dropReason, completedAt | One per course taken |
+| `enrolments` | studentId, courseId, batchId?, mode, startDate, endDate, status (ACTIVE / ON_HOLD / COMPLETED / DROPPED / TRANSFERRED), feeSnapshot (JSON: prices and rules at admission), kitMode (INCLUDED / SEPARATE / OWN), accessFrom, accessUntil, dropReason, completedAt | One per course taken |
 | `enrolment_changes` | enrolmentId, kind (TRANSFER / UPGRADE / HOLD / RESUME / DROP), fromBatchId, toBatchId, feeDifference, reason, staffId | |
 | `makeup_classes` | enrolmentId, classSessionId, approvedById | Guest in another batch's session |
 | `attendance` | classSessionId, enrolmentId, status (PRESENT / LATE / ABSENT / LEAVE / EXCUSED), method (MANUAL / ONLINE_LIVE / AUTO), markedAt, markedById?, changedReason, changedById, changedAt, alertSentAt | Unique (classSessionId, enrolmentId) |
@@ -121,25 +121,25 @@ All ✓ in Phase 6. Differences from the first plan: `student_credits` is a ledg
 
 ## Online learning and sales
 
+All ✓ in Phase 9. Differences from the first plan: there is no separate `online_courses` container, so sections, questions and settings (`accessDays`, `lessonsInOrder`, `onlineForOffline`, `mrp`, `introVideoUrl`) live on `courses`; quiz and assignment settings are a JSON column on the lesson (no `quizzes` / `assignments` tables); drip is `unlockDays` / `unlockOn` on sections and lessons; an order is for one course or one bundle, with its lines frozen in `items` and an enrolment per course in `enrolmentIds`; the tax invoice has its own `invoices` table (INV series) for online orders only (nothing else is sold). `enrolments` gained `accessEndsAt`, `accessRevokedAt`, `lastLessonId`, `lastActiveAt` and `nudges`; `students` gained `playingSessionId`, `playingAt` (one video at a time) and `unusualUseAt`.
+
 | Table | Key fields |
 |---|---|
-| `online_courses` | title, settings (drip, order lock, device limit override), certificateRules (JSON). Content container linked from `courses.onlineContentId`. |
-| `content_sections` | onlineCourseId, title, sortOrder, unlockRule (JSON) |
-| `lessons` | sectionId, kind (VIDEO / PDF / TEXT / QUIZ / ASSIGNMENT / LIVE), title, body, videoId?, file?, durationSec, isPreview, isRequired, unlockRule (JSON), sortOrder |
-| `videos` | provider, providerId, status (UPLOADING / PROCESSING / READY / FAILED), durationSec, thumbnail, sizeBytes |
-| `lesson_progress` | enrolmentId, lessonId, watchedPercent, lastPositionSec, completedAt, updatedAt |
-| `quiz_questions` | onlineCourseId, kind, text, image, options (JSON), correct (JSON), explanation |
-| `quizzes` | lessonId, questionIds or randomCount, passPercent, timeLimitSec, attemptsAllowed, showAnswers, countMode (BEST / LAST) |
-| `quiz_attempts` | quizId, enrolmentId, answers (JSON), score, passed, startedAt, submittedAt |
-| `assignments` | lessonId, brief, referenceImages, checklist (JSON), rubric (JSON), dueDays |
-| `assignment_submissions` | assignmentId, enrolmentId, files (JSON), note, status (SUBMITTED / APPROVED / REDO), scores (JSON), feedback, gradedById, gradedAt, attempt |
-| `online_orders` | studentId, items (JSON), subtotal, discount, gst, total, couponId?, razorpayOrderId, status (PENDING / PAID / CANCELLED / REFUNDED), invoiceId, paidAt |
-| `invoices` | number, studentId, orderId? / deskSaleId?, gst break-up, pdfPath |
-| `coupons` ✳ (adapted) | code, kind, value, rules (courses, first purchase, limits, dates) |
-| `coupon_uses` ✳ | couponId, studentId, orderId |
-| `bundles` | name, courseIds, price |
-| `reviews` | courseId, studentId, rating, body, status, reply |
-| `announcements` | audience (course / batch / all), title, body, publishedAt |
+| `content_sections` | courseId, title, sortOrder, unlockDays?, unlockOn? |
+| `lessons` | sectionId, kind (VIDEO / PDF / TEXT / QUIZ / ASSIGNMENT / LIVE), title, description, videoId?, file, fileName, allowDownload, liveUrl, liveAt, durationSec, isPreview, isRequired, unlockDays?, unlockOn?, sortOrder, quiz (JSON), assignment (JSON) |
+| `videos` | provider (local / bunny), providerId, title, status (UPLOADING / PROCESSING / READY / FAILED), durationSec, thumbnail, sizeBytes, receivedBytes, createdById |
+| `lesson_progress` | enrolmentId, lessonId, watchedPercent, lastPositionSec, watchedSec, completedAt — unique (enrolmentId, lessonId) |
+| `quiz_questions` | courseId, kind, text, image, options (JSON), correct (Int[]), explanation, sortOrder, isActive |
+| `quiz_attempts` | lessonId, enrolmentId, questionIds, answers (JSON), score, passed, startedAt, submittedAt |
+| `assignment_submissions` | lessonId, enrolmentId, attempt, files (JSON), note, status (SUBMITTED / APPROVED / REDO), scores (JSON), score, feedback, gradedById, gradedAt, galleryOk, markups (JSON: the trainer's marked-up copy per photo) |
+| `online_orders` | reference (`OL…`), courseId (the first course), bundleId?, items (JSON), enrolmentIds, studentId?, name, phone, email, state (the learner), giftFromName, giftFromPhone, giftMessage, subtotal, discount, gst, total, couponId?, razorpayLinkId, shortUrl, status (PENDING / PAID / CANCELLED / REFUNDED), enrolmentId?, receiptId?, paymentId, paidAt, refundedAt, expiresAt |
+| `invoices` | number (`MAIN/INV/26-27/00001`), branchId, studentId, orderId (unique), billName, billPhone, billEmail, billState, seller (JSON), items (JSON: per course price, discount, taxable, GST rate, CGST / SGST / IGST, total), subtotal, discount, taxable, cgst, sgst, igst, total, issuedAt — never edited |
+| `lesson_notes` | enrolmentId, lessonId, atSec? (the moment of the video), body |
+| `coupons` ✳ (adapted) | code, kind (PERCENT / AMOUNT), value, maxDiscount, minAmount, courseIds, firstPurchaseOnly, startsAt, endsAt, usageLimit, perPhoneLimit, usedCount, isActive |
+| `coupon_uses` ✳ | couponId, orderId, phone |
+| `reviews` | courseId, studentId, enrolmentId, rating, body, status (PENDING / APPROVED / HIDDEN), reply, repliedAt |
+| `bundles` | name, slug, description, image, courseIds, price, mrp, gstRate, gstInclusive, isActive, sortOrder |
+| `announcements` | courseId? / batchId? (neither = everyone), title, body, publishedAt (null = draft), endsAt, createdById |
 
 ## Assessments and certificates
 
@@ -151,31 +151,6 @@ All ✓ in Phase 6. Differences from the first plan: `student_credits` is a ledg
 | `certificate_templates` | name, background, size, orientation, fields (JSON: position, font, size, colour), translations |
 | `certificates` | number, enrolmentId, templateId, grade, issuedAt, issuedById, overrideReason, pdfPath, verifyCodeHash, revokedAt, revokeReason, replacesId?, printedAt, handedOverAt |
 
-## Inventory and purchases
-
-| Table | Key fields |
-|---|---|
-| `item_categories` | name |
-| `items` | name, brand, variant, sku, barcode, type (KIT_ITEM / PRODUCT / CONSUMABLE / TOOL), categoryId, unit, packSize, avgCost, lastCost, sellPrice, gstRate, hsn, trackExpiry, photo, isActive |
-| `item_branch_settings` | itemId, branchId, reorderLevel, reorderQty |
-| `stock_levels` | itemId, branchId, quantity, value (kept in sync with movements) |
-| `stock_lots` | itemId, branchId, lotNo, expiryDate, quantity |
-| `stock_movements` | itemId, branchId, lotId?, quantity (+/−), unitCost, type (PURCHASE / KIT_ISSUE / SALE / CLASS_USE / TRANSFER_OUT / TRANSFER_IN / ADJUSTMENT / RETURN / WRITE_OFF), refType, refId, reason, staffId, createdAt |
-| `kits` | name, isActive |
-| `kit_versions` | kitId, validFrom, lines (JSON: itemId or choice of itemIds, quantity) |
-| `kit_issues` | enrolmentId, kitVersionId, lines (JSON), issuedById, issuedAt, slipPath, studentConfirmedAt |
-| `consumable_defaults` | courseId, itemId, qtyPerStudentPerSession |
-| `class_consumption` | classSessionId, itemId, quantity, staffId |
-| `stock_transfers` | fromBranchId, toBranchId, lines (JSON), status (SENT / PART_RECEIVED / RECEIVED), sentById, receivedById |
-| `stock_counts` | branchId, categories, status, lines (JSON: system, counted), confirmedById |
-| `equipment` | itemId, serialNo, purchaseDate, classroomId?, condition, serviceDueAt, checkedOutTo? |
-| `desk_sales` | branchId, studentId?, customerName, lines (JSON), total, gst, paymentMode, invoiceId, soldById |
-| `suppliers` | name, contact, phone, whatsapp, email, gstin, address, paymentTermsDays, bank (JSON) |
-| `purchase_orders` | number, supplierId, branchId, lines (JSON), status, expectedAt, pdfPath |
-| `goods_receipts` | purchaseOrderId?, supplierId, branchId, lines (JSON with lot / expiry), receivedById |
-| `supplier_bills` | supplierId, billNo, billDate, amount, gst, file, dueDate, paidAmount, status, goodsReceiptIds |
-| `supplier_payments` | supplierId, billIds / allocations, amount, mode, reference, paidAt |
-
 ## Parlour
 
 | Table | Key fields |
@@ -183,7 +158,6 @@ All ✓ in Phase 6. Differences from the first plan: `student_credits` is a ledg
 | `stations` | branchId, name, type (CHAIR / BED / PEDICURE / ROOM), isActive |
 | `service_categories` | name, sortOrder, translations |
 | `services` | categoryId, name, description, photo, durationMin, processingMin, priceMode (FIXED / BY_LEVEL / BY_LENGTH), prices (JSON), clinicPrice, gstRate, gstInclusive, stationType, rebookAfterDays, patchTestNeeded, onlineBooking, depositAmount, isActive, translations |
-| `service_consumables` | serviceId, itemId, quantity |
 | `service_combos` | name, serviceIds, price |
 | `stylists` | staffId (unique), level (JUNIOR / SENIOR / EXPERT), photo, showOnBooking |
 | `stylist_skills` | stylistId, serviceId |
@@ -195,7 +169,7 @@ All ✓ in Phase 6. Differences from the first plan: `student_credits` is a ledg
 | `appointment_services` | appointmentId, serviceId, stylistId?, studentEnrolmentId?, stationId, startAt, endAt, price |
 | `walk_in_queue` | branchId, clientId?, name, phone, services, joinedAt, calledAt, status |
 | `parlour_bills` | number, branchId, clientId?, appointmentId?, status (OPEN / PAID / VOID), subtotal, discount, discountReason, gst break-up, total, tip, invoicePdf, closedById, closedAt |
-| `bill_lines` | billId, kind (SERVICE / PRODUCT / PACKAGE / MEMBERSHIP / VOUCHER), refId, stylistId?, qty, price, discount, gst, total |
+| `bill_lines` | billId, kind (SERVICE / PACKAGE / MEMBERSHIP / VOUCHER), refId, stylistId?, qty, price, discount, gst, total |
 | `bill_payments` | billId, mode (CASH / UPI / CARD / RAZORPAY / WALLET / VOUCHER / PACKAGE / POINTS), amount, reference |
 | `credit_notes` | number, billId, amount, reason, approvedById |
 | `packages` | name, kind (PACKAGE / MEMBERSHIP / WALLET), price, contents (JSON: services and sessions, or discount % by category, or wallet value + bonus), validityDays, transferable, isActive |
@@ -203,12 +177,12 @@ All ✓ in Phase 6. Differences from the first plan: `student_credits` is a ledg
 | `package_redemptions` | clientPackageId, billId, serviceId?, amount, sessions |
 | `gift_vouchers` | codeHash, kind (AMOUNT / SERVICE), value, balance, soldBillId, expiresAt, redeemedAt |
 | `loyalty_ledger` | clientId, billId?, points (+/−), reason, expiresAt |
-| `commission_rules` | stylistId?, level?, serviceId?, categoryId?, kind (PERCENT / FIXED), value, onDiscounted, productPercent, priority |
+| `commission_rules` | stylistId?, level?, serviceId?, categoryId?, kind (PERCENT / FIXED), value, onDiscounted, priority |
 | `commission_slabs` | stylistId?, level?, fromAmount, percent |
 | `commissions` | stylistId, billLineId, amount, month |
 | `stylist_payouts` | stylistId, month, lines (JSON), total, status, approvedById, expenseId? |
 | `bridal_quotes` | leadId, clientId?, events (JSON: event, date, people, services, artists, place, travel), total, advanceDue, status, pdfPath |
-| `bridal_events` | quoteId, date, startAt, endAt, place, artistIds, checklist (JSON), kitCheckoutId? |
+| `bridal_events` | quoteId, date, startAt, endAt, place, artistIds, checklist (JSON) |
 | `clinic_days` | branchId, date, startAt, endAt, supervisorIds, courseIds |
 | `parlour_feedback` | appointmentId / billId, clientId, stylistId, rating, comment, followedUpById, followedUpAt |
 
@@ -217,7 +191,7 @@ All ✓ in Phase 6. Differences from the first plan: `student_credits` is a ledg
 | Table | Key fields |
 |---|---|
 | `expense_categories` | name, isSystem |
-| `expenses` | date, branchId, categoryId, amount, gst, paidVia, paidTo, billNo, file, notes, source (MANUAL / RECURRING / PAYOUT / SUPPLIER_BILL / AD_SPEND), sourceId, status (TO_CONFIRM / CONFIRMED), createdById |
+| `expenses` | date, branchId, categoryId, amount, gst, paidVia, paidTo, billNo, file, notes, source (MANUAL / RECURRING / PAYOUT / AD_SPEND), sourceId, status (TO_CONFIRM / CONFIRMED), createdById |
 | `recurring_expenses` | categoryId, branchId, amount, dayOfMonth, paidTo, isActive |
 | `saved_reports` | staffId, report, filters (JSON), schedule (WEEKLY / MONTHLY / null), recipients |
 
@@ -233,11 +207,10 @@ All ✓ in Phase 6. Differences from the first plan: `student_credits` is a ledg
 - `class_sessions(date, branchId)`, `class_sessions(batchId, date)`
 - `attendance(classSessionId, enrolmentId)` unique
 - `fee_instalments(dueDate, status)` for reminders and dues
-- `stock_levels(itemId, branchId)` unique
 - `sessions(expiresAt)` for clean-up
 - Hash columns `@unique` (`codeHash`, `tokenHash`, `verifyCodeHash`)
 
 ## Seed (dummy data)
 
 `npm run db:seed` = Owner, built-in roles, one branch, settings defaults, lead stages and sources, expense categories.
-`npm run db:seed:demo` adds: 2 branches, 6 classrooms, 6 trainers, 8 courses (with syllabus, fee plans, kits, certificate templates), 10 batches (past, running, upcoming) with sessions and attendance, 120 leads across all sources and stages, 60 students with fees in every state, online course content with sample videos (local driver), quizzes and graded assignments, 80 items with stock and a few expiring, suppliers and purchases, 6 months of expenses, a demo parlour (5 stylists, 40 services in 8 categories, 200 clients, 3 months of appointments and bills, packages, memberships, vouchers, a bridal pipeline and two clinic days). It prints the Owner password, a demo trainer, a demo stylist and a demo student phone (OTP printed to the console).
+`npm run db:seed:demo` adds: 2 branches, 6 classrooms, 6 trainers, 8 courses (with syllabus, fee plans, certificate templates), 10 batches (past, running, upcoming) with sessions and attendance, 120 leads across all sources and stages, 60 students with fees in every state, online course content with sample videos (local driver), quizzes and graded assignments, 6 months of expenses, a demo parlour (5 stylists, 40 services in 8 categories, 200 clients, 3 months of appointments and bills, packages, memberships, vouchers, a bridal pipeline and two clinic days). It prints the Owner password, a demo trainer, a demo stylist and a demo student phone (OTP printed to the console).

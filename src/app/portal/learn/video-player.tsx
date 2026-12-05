@@ -15,6 +15,11 @@ type Props = {
 };
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+
+/** The player announces where it is (for timestamped notes) and seeks when a note asks it to. */
+export const VIDEO_TIME = "bd:video-time";
+export const VIDEO_SEEK = "bd:video-seek";
+const announce = (sec: number) => window.dispatchEvent(new CustomEvent(VIDEO_TIME, { detail: sec }));
 const BEACON_MS = 15_000;
 
 /**
@@ -97,6 +102,7 @@ export function VideoPlayer({ enrolmentId, lessonId, playback, startAt, watermar
       if (msg.event === "timeupdate" && msg.value) {
         s.position = Number(msg.value.seconds) || 0;
         s.duration = Number(msg.value.duration) || s.duration;
+        announce(s.position);
       }
       if (msg.event === "play") {
         s.playing = true;
@@ -111,6 +117,24 @@ export function VideoPlayer({ enrolmentId, lessonId, playback, startAt, watermar
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [playback.kind, beacon]);
+
+  // a timestamped note was tapped: jump there and play
+  useEffect(() => {
+    const on = (e: Event) => {
+      const sec = Math.max(0, Number((e as CustomEvent<number>).detail) || 0);
+      if (video.current) {
+        video.current.currentTime = sec;
+        video.current.play().catch(() => {});
+      } else {
+        const post = (method: string, value?: number) => frame.current?.contentWindow?.postMessage(JSON.stringify({ context: "player.js", version: "0.0.11", method, value }), "*");
+        post("setCurrentTime", sec);
+        post("play");
+      }
+      wrap.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    window.addEventListener(VIDEO_SEEK, on);
+    return () => window.removeEventListener(VIDEO_SEEK, on);
+  }, []);
 
   const fullscreen = () => {
     const el = wrap.current;
@@ -160,7 +184,10 @@ export function VideoPlayer({ enrolmentId, lessonId, playback, startAt, watermar
               if (startAt > 5 && startAt < v.duration - 5) v.currentTime = startAt;
               v.playbackRate = speed;
             }}
-            onTimeUpdate={(e) => (state.current.position = e.currentTarget.currentTime)}
+            onTimeUpdate={(e) => {
+              state.current.position = e.currentTarget.currentTime;
+              announce(state.current.position);
+            }}
             onPlay={() => {
               state.current.playing = true;
               setNotice(null);

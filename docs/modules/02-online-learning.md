@@ -137,7 +137,6 @@ Speed (0.75×–2×), quality, resume where you left off, next lesson, notes bes
 | **Quizzes and assignments** | Pending, submitted, graded, with feedback |
 | **Fees** | Plan, paid, due, Pay now (Razorpay), receipts |
 | **Certificates** | Download, share the verification link |
-| **My kit** | Items received and pending |
 | **ID card** | The card: photo, name, admission number, valid until |
 | **Profile** | Photo, details (some fields locked, change by request), password, language |
 | **My devices** | Signed-in devices, sign out |

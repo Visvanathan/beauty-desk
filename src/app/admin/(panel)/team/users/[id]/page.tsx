@@ -25,7 +25,7 @@ export default async function EditAdminPage({ params }: PageProps<"/admin/team/u
     <>
       <PageHeader breadcrumbs={[{ label: "Team", href: "/admin/team/users" }, { label: "Staff", href: "/admin/team/users" }, { label: admin.name }, { label: "Edit" }]} title="Edit staff member" />
       <AdminForm
-        admin={{ id: admin.id, name: admin.name, email: admin.email, phone: admin.phone, roleId: admin.roleId, isActive: admin.isActive, branchIds: admin.branches.map((b) => b.branchId) }}
+        admin={{ id: admin.id, name: admin.name, email: admin.email, phone: admin.phone, roleId: admin.roleId, isActive: admin.isActive, branchIds: admin.branches.map((b) => b.branchId), photo: admin.photo, showOnSite: admin.showOnSite, siteBio: admin.siteBio }}
         roles={roles}
         branches={branches}
       />

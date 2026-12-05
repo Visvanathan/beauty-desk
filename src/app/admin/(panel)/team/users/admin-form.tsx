@@ -2,11 +2,12 @@
 
 import { useActionState } from "react";
 import { saveAdmin } from "@/modules/team/team-actions";
-import { UserCircleIcon } from "@heroicons/react/24/outline";
-import { Button, ButtonLink, Card, Checkbox, Field, Input, Select } from "@/components/ui";
+import { GlobeAltIcon, UserCircleIcon } from "@heroicons/react/24/outline";
+import { Button, ButtonLink, Card, Checkbox, Field, Input, Select, Textarea } from "@/components/ui";
 import { FormStatus } from "@/components/form-status";
+import { ImageInput } from "@/components/image-input";
 
-type AdminData = { id: number; name: string; email: string; phone: string | null; roleId: number; isActive: boolean; branchIds: number[] };
+type AdminData = { id: number; name: string; email: string; phone: string | null; roleId: number; isActive: boolean; branchIds: number[]; photo: string | null; showOnSite: boolean; siteBio: string | null };
 
 export function AdminForm({ admin, roles, branches }: { admin?: AdminData; roles: { id: number; name: string }[]; branches: { id: number; name: string }[] }) {
   const [state, action, pending] = useActionState(saveAdmin.bind(null, admin?.id ?? null), undefined);
@@ -60,6 +61,17 @@ export function AdminForm({ admin, roles, branches }: { admin?: AdminData; roles
         <div className="mt-5">
           <Checkbox name="isActive" label="Active" help="Switched-off staff can't sign in." defaultChecked={admin?.isActive ?? true} />
           {e?.isActive && <p className="mt-1 text-xs text-red-600">{e.isActive[0]}</p>}
+        </div>
+      </Card>
+      <Card icon={GlobeAltIcon} title="On the website" description="For staff who take appointments: clients see them on the Services page.">
+        <div className="space-y-5">
+          <Checkbox name="showOnSite" label="Show on the website" help="Listed under “Meet our team” on the Services page, with the photo and bio below." defaultChecked={admin?.showOnSite ?? false} />
+          <Field label="Photo" error={e?.photo} help="A square face photo works best. Also used on the trainers page if they teach.">
+            <ImageInput name="photo" current={admin?.photo} />
+          </Field>
+          <Field label="Short bio" htmlFor="siteBio" error={e?.siteBio} help="One or two lines, e.g. what they specialise in. Up to 300 characters.">
+            <Textarea id="siteBio" name="siteBio" maxLength={300} defaultValue={admin?.siteBio ?? ""} />
+          </Field>
         </div>
       </Card>
       <div className="flex gap-3">

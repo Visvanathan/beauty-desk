@@ -23,6 +23,7 @@ const FEATURES = [
 /** Sign-in for students and parlour clients (?as=client). */
 export default async function StudentLoginPage({ searchParams }: PageProps<"/login">) {
   const [settings, params] = await Promise.all([getSettings(), searchParams]);
+  // regular clients sign in to see their appointments and bills; new customers book as guests at /book
   const asClient = params.as === "client" && settings.feature_parlour;
   const otp = otpDriver() !== null;
   const switchHref = (client: boolean) => `/login${client ? "?as=client" : ""}`;
@@ -38,25 +39,25 @@ export default async function StudentLoginPage({ searchParams }: PageProps<"/log
         </div>
 
         <div className="mx-auto my-auto w-full max-w-md py-12">
-          <p className="text-xs font-bold uppercase tracking-[.22em] text-primary">{asClient ? "Salon clients" : "Student portal"}</p>
+          <p className="text-xs font-bold uppercase tracking-[.22em] text-primary">{asClient ? "Clients" : "Student portal"}</p>
           <h1 className="mt-4 font-serif text-5xl font-semibold leading-tight text-secondary">Welcome back.</h1>
           <p className="mt-3 text-[15px] leading-7 text-muted">
             {asClient
-              ? "Log in with your phone number to see your bookings and offers."
+              ? "Log in with your phone number to see your appointments and bills."
               : "Log in with the phone number you gave at admission, or your student ID and password."}
           </p>
 
           {settings.feature_parlour && (
             <div className="mt-8 grid grid-cols-2 rounded-full border border-line bg-card p-1 text-sm font-semibold">
               <Link href={switchHref(false)} className={!asClient ? "rounded-full bg-secondary py-2.5 text-center text-white" : "py-2.5 text-center text-muted hover:text-secondary"}>Student</Link>
-              <Link href={switchHref(true)} className={asClient ? "rounded-full bg-secondary py-2.5 text-center text-white" : "py-2.5 text-center text-muted hover:text-secondary"}>Salon client</Link>
+              <Link href={switchHref(true)} className={asClient ? "rounded-full bg-secondary py-2.5 text-center text-white" : "py-2.5 text-center text-muted hover:text-secondary"}>Client</Link>
             </div>
           )}
 
           {asClient ? <ClientLoginForm otp={otp} /> : <StudentLoginForm otp={otp} next={typeof params.next === "string" && /^\/portal(\/[\w\-/]*)?$/.test(params.next) ? params.next : ""} />}
 
           <p className="mt-10 text-center text-sm text-muted">
-            {asClient ? "First visit? The code creates your account." : "New student? Ask the front desk to set up your portal login."}
+            {asClient ? <>New here? <Link href="/book" className="font-semibold text-primary hover:underline">Book without logging in</Link>.</> : "New student? Ask the front desk to set up your portal login."}
           </p>
         </div>
 

@@ -17,6 +17,8 @@ import { sendWhatsApp } from "@/modules/whatsapp/send";
 import { FeeError, recordRefund } from "@/modules/fees/service";
 import { startUpload, markUploaded, deleteVideo } from "@/modules/video/service";
 import { VideoError } from "@/modules/video/provider";
+import { razorpayConfigured, RazorpayError, refundPayment } from "@/modules/payments/razorpay";
+import { slugify } from "@/modules/courses/slug";
 import { completeLesson } from "./service";
 import { lessonPercents } from "./progress";
 import { extendAccess, LESSON_KINDS, parseAssignment, refundAllowed, rubricScore, type LessonKindKey } from "./rules";
@@ -324,6 +326,32 @@ export async function toggleQuestion(questionId: number): Promise<FormState> {
 
 // ───────────── Assignments ─────────────
 
+/**
+ * The trainer's marked-up copy of a submitted photo (drawn on in the browser, saved as a JPEG).
+ * Kept beside the original, private, and shown to the student with the feedback.
+ */
+export async function saveMarkup(submissionId: number, index: number, fd: FormData): Promise<FormState> {
+  const me = await requireStaff("learning.edit");
+  const sub = await db.assignmentSubmission.findUnique({ where: { id: submissionId }, select: { id: true, enrolmentId: true, files: true, markups: true } });
+  if (!sub) return { error: "Submission not found." };
+  const files = (Array.isArray(sub.files) ? sub.files : []) as { name?: string; type?: string }[];
+  if (!files[index] || files[index].type === "video") return { error: "Only photos can be marked up." };
+  const file = fd.get("file");
+  if (!isFile(file)) return { error: "Nothing to save." };
+  let url: string;
+  try {
+    url = await saveUpload(file, `private/assignments/${sub.enrolmentId}`, { types: { "image/jpeg": "jpg", "image/png": "png" }, maxMb: 10 });
+  } catch (e) {
+    if (e instanceof UploadError) return { error: e.message };
+    throw e;
+  }
+  const markups = { ...((sub.markups ?? {}) as Record<string, { url: string; name: string }>), [String(index)]: { url, name: `marked-up-${files[index].name ?? `photo-${index + 1}`}`.replace(/\.[a-z0-9]+$/i, "") + ".jpg" } };
+  await db.assignmentSubmission.update({ where: { id: sub.id }, data: { markups } });
+  await audit({ staffId: me.id, action: "learning.submission_marked_up", entity: "assignment_submission", entityId: sub.id, changes: { index } });
+  revalidatePath(`/admin/learning/assignments/${sub.id}`);
+  return { ok: "Mark-up saved. The student sees it with your feedback." };
+}
+
 export async function gradeSubmission(submissionId: number, _s: FormState, fd: FormData): Promise<FormState> {
   const me = await requireStaff("learning.edit");
   const sub = await db.assignmentSubmission.findUnique({ where: { id: submissionId }, include: { lesson: true, enrolment: { include: { student: true } } } });
@@ -404,41 +432,146 @@ export async function toggleCoupon(couponId: number): Promise<FormState> {
   return { ok: c.isActive ? "Coupon switched off." : "Coupon switched on." };
 }
 
+// ───────────── Bundles ─────────────
+
+const BundleSchema = z.object({
+  name: z.string().trim().min(3, "Name the bundle").max(160),
+  slug: z.string().trim().max(180).optional(),
+  description: z.string().trim().max(2000).optional().transform((v) => v || null),
+  image: z.string().trim().max(255).optional().transform((v) => v || null),
+  price: z.coerce.number().min(1, "Enter the bundle price").max(1_000_000),
+  mrp: z.string().trim().optional().transform((v) => (v ? Number(v) : null)),
+  gstRate: z.coerce.number().min(0).max(28),
+  sortOrder: z.coerce.number().int().min(0).max(9999).optional().default(0),
+});
+
+/** Several online courses sold together at one price (docs § 3 Bundles). */
+export async function saveBundle(bundleId: number | null, _s: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireStaff("learning.edit");
+  const parsed = BundleSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  const d = parsed.data;
+  const ids = [...new Set(fd.getAll("courseIds").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const courses = await db.course.count({ where: { id: { in: ids }, mode: { in: ["ONLINE", "HYBRID"] } } });
+  if (ids.length < 2 || courses !== ids.length) return { errors: { courseIds: ["Tick at least two online courses"] } };
+  if (d.image && !/^(https:\/\/|\/)/.test(d.image)) return { errors: { image: ["A link starting with https:// or /"] } };
+  const slug = slugify(d.slug || d.name).slice(0, 180);
+  if (!slug) return { errors: { slug: ["Enter a web address"] } };
+  const clash = await db.bundle.findFirst({ where: { slug, ...(bundleId && { NOT: { id: bundleId } }) }, select: { id: true } });
+  if (clash) return { errors: { slug: ["Another bundle uses this web address"] } };
+  const data = { ...d, slug, courseIds: ids, gstInclusive: fd.get("gstInclusive") === "on", isActive: fd.get("isActive") === "on" };
+  const b = bundleId ? await db.bundle.update({ where: { id: bundleId }, data }) : await db.bundle.create({ data });
+  await audit({ staffId: me.id, action: bundleId ? "learning.bundle_updated" : "learning.bundle_created", entity: "bundle", entityId: b.id, changes: { name: b.name, price: d.price, courseIds: ids } });
+  revalidatePath("/admin/learning/bundles");
+  revalidatePath("/courses", "layout");
+  return { ok: bundleId ? "Bundle saved." : "Bundle created." };
+}
+
+export async function toggleBundle(bundleId: number): Promise<FormState> {
+  await requireStaff("learning.edit");
+  const b = await db.bundle.findUnique({ where: { id: bundleId } });
+  if (!b) return { error: "Not found." };
+  await db.bundle.update({ where: { id: b.id }, data: { isActive: !b.isActive } });
+  revalidatePath("/admin/learning/bundles");
+  revalidatePath("/courses", "layout");
+  return { ok: b.isActive ? "Bundle taken off sale." : "Bundle on sale." };
+}
+
+// ───────────── Announcements ─────────────
+
+const AnnouncementSchema = z.object({
+  title: z.string().trim().min(3, "Give it a title").max(160),
+  body: z.string().trim().min(3, "Write the announcement").max(4000),
+  audience: z.string().regex(/^(all|course:\d+|batch:\d+)$/, "Choose who sees it"),
+  endsAt: z.string().optional().transform((v) => (v && isIsoDate(v) ? new Date(`${v}T23:59:59Z`) : null)),
+});
+
+/** A notice in the student portal for everyone, one course or one batch (docs § 5 Home). */
+export async function saveAnnouncement(id: number | null, _s: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireStaff("learning.edit");
+  const parsed = AnnouncementSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  const d = parsed.data;
+  const [kind, ref] = d.audience.split(":");
+  const publish = fd.get("publish") === "on";
+  const existing = id ? await db.announcement.findUnique({ where: { id }, select: { publishedAt: true } }) : null;
+  const data = {
+    title: d.title,
+    body: d.body,
+    endsAt: d.endsAt,
+    courseId: kind === "course" ? Number(ref) : null,
+    batchId: kind === "batch" ? Number(ref) : null,
+    publishedAt: publish ? (existing?.publishedAt ?? new Date()) : null,
+  };
+  const a = id ? await db.announcement.update({ where: { id }, data }) : await db.announcement.create({ data: { ...data, createdById: me.id } });
+  await audit({ staffId: me.id, action: id ? "learning.announcement_updated" : "learning.announcement_created", entity: "announcement", entityId: a.id, changes: { title: a.title, audience: d.audience, published: publish } });
+  revalidatePath("/admin/learning/announcements");
+  revalidatePath("/portal", "layout");
+  return { ok: publish ? "Published in the student portal." : "Saved as a draft." };
+}
+
+export async function deleteAnnouncement(id: number): Promise<FormState> {
+  const me = await requireStaff("learning.edit");
+  await db.announcement.deleteMany({ where: { id } });
+  await audit({ staffId: me.id, action: "learning.announcement_deleted", entity: "announcement", entityId: id });
+  revalidatePath("/admin/learning/announcements");
+  revalidatePath("/portal", "layout");
+  return { ok: "Deleted." };
+}
+
 // ───────────── Orders and refunds ─────────────
 
 /**
  * Refund an online purchase (docs § 3): within the window and under the watched % (Owners may
  * override with a reason). Records the refund note, removes access and marks the order refunded.
- * The money itself is refunded in the Razorpay dashboard (no refund API in v1).
+ * With "through Razorpay" ticked the money goes back by the refund API first; otherwise it is
+ * refunded in the Razorpay dashboard and recorded here.
  */
 export async function refundOrder(orderId: number, _s: FormState, fd: FormData): Promise<FormState> {
   const me = await requireStaff("fees.delete");
   const order = await db.onlineOrder.findUnique({ where: { id: orderId } });
   if (!order || order.status !== "PAID" || !order.studentId || !order.enrolmentId || !order.paidAt) return { error: "Only paid orders can be refunded." };
+  const enrolmentIds = order.enrolmentIds.length ? order.enrolmentIds : [order.enrolmentId];
   const settings = await getSettings();
-  const pct = (await lessonPercents([{ id: order.enrolmentId, courseId: order.courseId }])).get(order.enrolmentId) ?? 0;
+  const enrolments = await db.enrolment.findMany({ where: { id: { in: enrolmentIds } }, select: { id: true, courseId: true } });
+  // a bundle counts the course the student has gone furthest in
+  const pct = Math.max(0, ...[...(await lessonPercents(enrolments)).values()].map((v) => v ?? 0));
   const check = refundAllowed({ paidAt: order.paidAt, now: new Date(), windowDays: Math.round(Number(settings.learning_refund_days)) || 0, watchedPercent: pct, maxWatchedPercent: Math.round(Number(settings.learning_refund_max_percent)) || 0 });
   const reason = str(fd, "reason", 300);
   if (reason.length < 5) return { errors: { reason: ["Give a reason"] } };
   if (!check.ok && !me.role.isOwner) return { error: `${check.reason} Only an Owner can refund outside the policy.` };
   const amount = toNumber(order.total);
+
+  // the money back through Razorpay first, so access is never removed without the refund going through
+  let razorpayRefundId: string | null = null;
+  if (amount > 0 && fd.get("viaRazorpay") === "on") {
+    if (!order.paymentId || !razorpayConfigured()) return { error: "This order has no Razorpay payment to refund. Untick the Razorpay option and refund it another way." };
+    try {
+      razorpayRefundId = (await refundPayment(order.paymentId, amount, { order: order.reference, reason: reason.slice(0, 200) })).id;
+    } catch (e) {
+      if (e instanceof RazorpayError) return { error: `Razorpay: ${e.message}` };
+      throw e;
+    }
+  }
+  const reference = razorpayRefundId ?? (str(fd, "reference", 120) || order.paymentId);
   try {
     const refund = await db.$transaction(async (tx) => {
-      const r = amount > 0 ? await recordRefund(tx, { studentId: order.studentId!, enrolmentId: order.enrolmentId, amount, mode: "RAZORPAY", reference: str(fd, "reference", 120) || order.paymentId, reason: check.ok ? reason : `${reason} (outside policy: ${check.reason})`, fromCredit: false, staffId: me.id }) : null;
+      const r = amount > 0 ? await recordRefund(tx, { studentId: order.studentId!, enrolmentId: order.enrolmentId, amount, mode: "RAZORPAY", reference, razorpayRefundId, reason: check.ok ? reason : `${reason} (outside policy: ${check.reason})`, fromCredit: false, staffId: me.id }) : null;
       const now = new Date();
-      await tx.enrolment.update({ where: { id: order.enrolmentId! }, data: { status: "DROPPED", accessRevokedAt: now } });
-      await tx.feePlan.updateMany({ where: { enrolmentId: order.enrolmentId! }, data: { status: "CLOSED" } });
+      await tx.enrolment.updateMany({ where: { id: { in: enrolmentIds } }, data: { status: "DROPPED", accessRevokedAt: now } });
+      await tx.feePlan.updateMany({ where: { enrolmentId: { in: enrolmentIds } }, data: { status: "CLOSED" } });
       await tx.onlineOrder.update({ where: { id: order.id }, data: { status: "REFUNDED", refundedAt: now } });
       return r;
     });
-    await audit({ staffId: me.id, action: "learning.order_refunded", entity: "online_order", entityId: order.id, changes: { reference: order.reference, amount, ...(refund && { refund: refund.number }), ...(!check.ok && { override: check.reason }) } });
+    await audit({ staffId: me.id, action: "learning.order_refunded", entity: "online_order", entityId: order.id, changes: { reference: order.reference, amount, ...(refund && { refund: refund.number }), ...(razorpayRefundId && { razorpayRefundId }), ...(!check.ok && { override: check.reason }) } });
   } catch (e) {
-    if (e instanceof FeeError) return { error: e.message };
+    if (razorpayRefundId) console.error("[learning] Razorpay refunded but recording failed", order.reference, razorpayRefundId, e);
+    if (e instanceof FeeError) return { error: razorpayRefundId ? `Razorpay refunded the money (${razorpayRefundId}) but recording it failed: ${e.message}` : e.message };
     throw e;
   }
   revalidatePath("/admin/learning/orders");
   revalidatePath("/admin/fees", "layout");
-  return { ok: "Refund recorded and access removed. Refund the money in the Razorpay dashboard if you haven't." };
+  return { ok: razorpayRefundId ? `Refunded through Razorpay (${razorpayRefundId}) and access removed.` : "Refund recorded and access removed. Refund the money in the Razorpay dashboard if you haven't." };
 }
 
 // ───────────── Student access ─────────────

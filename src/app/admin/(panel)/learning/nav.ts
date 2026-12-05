@@ -6,7 +6,10 @@ const LEARNING_NAV: ClusterItem[] = [
   { label: "Students", href: "/admin/learning/students", icon: "cap" },
   { label: "Assignments", href: "/admin/learning/assignments", icon: "approve" },
   { label: "Reviews", href: "/admin/learning/reviews", icon: "star" },
+  { label: "Announcements", href: "/admin/learning/announcements", icon: "megaphone" },
+  { label: "Analytics", href: "/admin/learning/analytics", icon: "chart" },
   { label: "Sales", href: "/admin/learning/orders", icon: "receipt" },
+  { label: "Bundles", href: "/admin/learning/bundles", icon: "stack" },
   { label: "Coupons", href: "/admin/learning/coupons", icon: "ticket" },
 ];
 

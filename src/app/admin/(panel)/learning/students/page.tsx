@@ -8,6 +8,7 @@ import { can, requireStaff } from "@/modules/team/access";
 import { whenLabel } from "@/modules/crm/rules";
 import { extendEnrolment, resetDevices, setAccess } from "@/modules/learning/admin-actions";
 import { lessonPercents } from "@/modules/learning/progress";
+import { pausedForFees } from "@/modules/learning/service";
 import { ACCESS_LABELS, accessState, formatDuration } from "@/modules/learning/rules";
 import { Badge, Checkbox, Field, Input, PageHeader, Table } from "@/components/ui";
 import { ActionModal } from "@/components/admin/action-modal";
@@ -17,7 +18,7 @@ import { learningNav } from "../nav";
 
 export const metadata: Metadata = { title: "Online learners" };
 
-const TONE = { active: "green", expired: "amber", revoked: "red", not_online: "gray", inactive: "gray" } as const;
+const TONE = { active: "green", expired: "amber", revoked: "red", not_online: "gray", inactive: "gray", paused: "amber" } as const;
 
 /** Online learners (docs/modules/02-online-learning.md § 6, § 11): progress, last active, watch time; extend, remove access, reset devices. */
 export default async function LearnersPage({ searchParams }: PageProps<"/admin/learning/students">) {
@@ -46,7 +47,7 @@ export default async function LearnersPage({ searchParams }: PageProps<"/admin/l
     db.enrolment.count({ where }),
     getSettings().then((s) => s.timezone),
   ]);
-  const percents = await lessonPercents(rows.map((r) => ({ id: r.id, courseId: r.courseId })));
+  const [percents, paused] = await Promise.all([lessonPercents(rows.map((r) => ({ id: r.id, courseId: r.courseId }))), pausedForFees(rows)]);
   const watch = new Map((await db.lessonProgress.groupBy({ by: ["enrolmentId"], where: { enrolmentId: { in: rows.map((r) => r.id) } }, _sum: { watchedSec: true } })).map((g) => [g.enrolmentId, g._sum.watchedSec ?? 0]));
   const quiz = new Map((await db.quizAttempt.groupBy({ by: ["enrolmentId"], where: { enrolmentId: { in: rows.map((r) => r.id) }, submittedAt: { not: null } }, _avg: { score: true } })).map((g) => [g.enrolmentId, g._avg.score]));
   const now = new Date();
@@ -64,7 +65,7 @@ export default async function LearnersPage({ searchParams }: PageProps<"/admin/l
           footer={total > perPage ? <TablePagination page={page} perPage={perPage} total={total} href={(p) => `/admin/learning/students?page=${p.page}${q ? `&q=${encodeURIComponent(q)}` : ""}`} /> : undefined}
         >
           {rows.map((e) => {
-            const state = accessState({ ...e, onlineForOffline: e.course.onlineForOffline }, now);
+            const state = accessState({ ...e, onlineForOffline: e.course.onlineForOffline, feesOverdue: paused.has(e.id) }, now);
             const pct = percents.get(e.id) ?? 0;
             const avg = quiz.get(e.id);
             return (

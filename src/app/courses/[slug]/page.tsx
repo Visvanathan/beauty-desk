@@ -6,7 +6,7 @@ import { StarIcon } from "@heroicons/react/24/solid";
 import { db } from "@/lib/db";
 import { formatINR, toNumber } from "@/lib/money";
 import { siteUrl } from "@/lib/site-url";
-import { averageRating, formatDuration, LESSON_KINDS } from "@/modules/learning/rules";
+import { averageRating, bundleSaving, formatDuration, LESSON_KINDS } from "@/modules/learning/rules";
 import { onlinePrice } from "@/modules/learning/checkout";
 import { getSettings } from "@/modules/settings/service";
 import { courseImage } from "@/content/site";
@@ -42,6 +42,14 @@ export default async function CoursePage({ params }: Props) {
   const price = onlinePrice(course);
   const mrp = toNumber(course.mrp);
   const lessonCount = course.sections.reduce((n, sec) => n + sec.lessons.length, 0);
+  const free = price <= 0;
+  // bundles with this course, for "save with a bundle"
+  const bundleRows = await db.bundle.findMany({ where: { isActive: true, courseIds: { has: course.id } }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 3 });
+  const bundleCourses = bundleRows.length ? await db.course.findMany({ where: { id: { in: bundleRows.flatMap((b) => b.courseIds) } }, select: { id: true, name: true, fee: true, registrationFee: true } }) : [];
+  const bundles = bundleRows.map((b) => {
+    const list = b.courseIds.map((id) => bundleCourses.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
+    return { ...b, list, saving: bundleSaving(list.reduce((a, c) => a + onlinePrice(c), 0), toNumber(b.price)) };
+  });
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Course",
@@ -49,7 +57,7 @@ export default async function CoursePage({ params }: Props) {
     description: course.summary || course.description || course.name,
     provider: { "@type": "Organization", name: settings.academy_name, sameAs: await siteUrl() },
     ...(rating !== null && { aggregateRating: { "@type": "AggregateRating", ratingValue: rating, reviewCount: course.reviews.length } }),
-    offers: { "@type": "Offer", category: "Paid", price, priceCurrency: "INR" },
+    offers: { "@type": "Offer", category: price > 0 ? "Paid" : "Free", price, priceCurrency: "INR" },
     hasCourseInstance: { "@type": "CourseInstance", courseMode: course.mode === "OFFLINE" ? "Onsite" : course.mode === "ONLINE" ? "Online" : "Blended" },
   };
   const highlights = Array.isArray(course.highlights) ? course.highlights.filter((item): item is string => typeof item === "string") : [];
@@ -189,9 +197,9 @@ export default async function CoursePage({ params }: Props) {
           <p className="text-sm text-muted">{checkout ? "Online price" : "Course fee"}</p>
           {checkout ? (
             <>
-              <p className="mt-1 font-serif text-5xl font-semibold text-secondary">{formatINR(price)}</p>
-              {mrp > price && <p className="mt-1 text-sm text-muted"><s>{formatINR(mrp)}</s> · save {Math.round(((mrp - price) / mrp) * 100)}%</p>}
-              <p className="mt-2 text-xs text-muted">{toNumber(course.gstRate) > 0 ? (course.gstInclusive ? `Includes ${toNumber(course.gstRate)}% GST · ` : `+ ${toNumber(course.gstRate)}% GST · `) : ""}{course.accessDays ? `${course.accessDays} days access` : "Lifetime access"}</p>
+              <p className="mt-1 font-serif text-5xl font-semibold text-secondary">{free ? "Free" : formatINR(price)}</p>
+              {!free && mrp > price && <p className="mt-1 text-sm text-muted"><s>{formatINR(mrp)}</s> · save {Math.round(((mrp - price) / mrp) * 100)}%</p>}
+              <p className="mt-2 text-xs text-muted">{!free && toNumber(course.gstRate) > 0 ? (course.gstInclusive ? `Includes ${toNumber(course.gstRate)}% GST · ` : `+ ${toNumber(course.gstRate)}% GST · `) : ""}{course.accessDays ? `${course.accessDays} days access` : "Lifetime access"}</p>
             </>
           ) : (
             <>
@@ -205,8 +213,20 @@ export default async function CoursePage({ params }: Props) {
             <li className="flex gap-3"><CheckCircleIcon className="size-5 text-primary" />Free demo class before you join</li>
             <li className="flex gap-3"><CheckCircleIcon className="size-5 text-primary" />Weekday and weekend batches</li>
           </ul>
-          <Link href={actionHref} className={`${btn} mt-7 w-full`}>{checkout ? (lessonCount ? "Buy now" : "Enrol now") : "Enquire about this course"} <ArrowRightIcon className="size-4" /></Link>
+          <Link href={actionHref} className={`${btn} mt-7 w-full`}>{checkout ? (free ? "Enrol free" : lessonCount ? "Buy now" : "Enrol now") : "Enquire about this course"} <ArrowRightIcon className="size-4" /></Link>
           <Link href={`/enquiry?course=${course.id}`} className="mt-3 block text-center text-sm font-semibold text-primary hover:underline">{checkout ? "Have a question first?" : "Book a free demo"}</Link>
+          {checkout && bundles.length > 0 && (
+            <div className="mt-6 space-y-3 border-t border-line pt-6">
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Save with a bundle</p>
+              {bundles.map((b) => (
+                <Link key={b.id} href={`/checkout/bundle/${b.slug}`} className="block rounded-2xl border border-line p-4 transition hover:border-primary">
+                  <p className="font-semibold text-secondary">{b.name}</p>
+                  <p className="mt-1 text-xs text-muted">{b.list.map((c) => c.name).join(" + ")}</p>
+                  <p className="mt-2 text-sm"><b className="text-secondary">{formatINR(b.price)}</b>{b.saving && <span className="text-muted"> · save {b.saving.percent}%</span>}</p>
+                </Link>
+              ))}
+            </div>
+          )}
         </aside>
       </div>
     </PublicShell>

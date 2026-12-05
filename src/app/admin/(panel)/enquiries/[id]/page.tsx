@@ -74,7 +74,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/adm
     ...(lead.phone ? [{ altPhone: lead.phone }] : []),
     ...(lead.altPhone ? [{ phone: lead.altPhone }] : []),
   ];
-  const dupes = dupeOr.length && canEdit ? await db.lead.findMany({ where: { id: { not: lead.id }, OR: dupeOr, ...leadWhere(me) }, select: { id: true, name: true, phone: true, stage: { select: { name: true } } }, take: 5 }) : [];
+  const dupes = dupeOr.length && canEdit ? await db.lead.findMany({ where: { AND: [{ id: { not: lead.id }, OR: dupeOr }, leadWhere(me)] }, select: { id: true, name: true, phone: true, stage: { select: { name: true } } }, take: 5 }) : [];
 
   // on a New lead, logging a call suggests the next stage
   const openStages = o.stages.open;
@@ -107,6 +107,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/adm
             {canEdit && <LogCallButton lead={{ id: lead.id, name: lead.name, stageId: lead.stageId, temperature: lead.temperature, nextStageId: nextStage }} stages={o.stageOptions} lostReasons={o.lostReasons} allowWon={bridal} />}
             {canEdit && (!lead.stage.isWon || bridal) && <ChangeStageButton leadId={lead.id} stages={o.stageOptions} lostReasons={o.lostReasons} currentStageId={lead.stageId} allowWon={bridal} />}
             {canConvert && !lead.stage.isWon && <ButtonLink href={`/admin/admissions/new?lead=${lead.id}`} icon={UserPlusIcon}>Convert to admission</ButtonLink>}
+            {bridal && o.settings.feature_parlour && can(me, "parlour.edit") && !lead.stage.isWon && !lead.stage.isLost && <ButtonLink href={`/admin/parlour/book?lead=${lead.id}`} icon={CalendarDaysIcon}>Book appointment</ButtonLink>}
             {canEdit && (
               <Dropdown label="More">
                 {o.canAssign && <AssignButton leadIds={[lead.id]} staff={o.staff} currentOwnerId={lead.ownerId} menuItem />}

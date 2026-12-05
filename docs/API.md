@@ -50,7 +50,7 @@ Rate limits (copied `rate-limit.ts`): `sendOtp` 3 per 10 minutes per phone and 1
 | `/portal/quizzes/[id]`, `/portal/assignments/[id]` | Take quiz, submit assignment |
 | `/portal/timetable`, `/portal/attendance`, `/portal/leave` | |
 | `/portal/fees`, `/portal/fees/pay/[instalmentId]` | Fees and Pay now |
-| `/portal/certificates`, `/portal/kit`, `/portal/id-card` | |
+| `/portal/certificates`, `/portal/id-card` | |
 | `/portal/profile`, `/portal/devices`, `/portal/refer` | |
 
 ## 4. Admin panel
@@ -71,8 +71,6 @@ Rate limits (copied `rate-limit.ts`): `sendOtp` 3 per 10 minutes per phone and 1
 | Certificates | `/admin/certificates`, `/admin/certificates/templates/[id]` |
 | Online learning | `/admin/learning/courses/[id]` (content builder), `/admin/learning/grading`, `/admin/learning/quizzes`, `/admin/learning/reviews`, `/admin/learning/sales` |
 | Trainers | `/admin/trainers`, `/admin/trainers/[id]`, `/admin/trainers/payouts` |
-| Inventory | `/admin/inventory/items`, `/admin/inventory/kits`, `/admin/inventory/issue`, `/admin/inventory/stock`, `/admin/inventory/transfers`, `/admin/inventory/counts`, `/admin/inventory/sales` |
-| Purchases | `/admin/purchases/suppliers`, `/admin/purchases/orders`, `/admin/purchases/receive`, `/admin/purchases/bills` |
 | Expenses | `/admin/expenses`, `/admin/expenses/recurring` |
 | Parlour | `/admin/parlour/calendar`, `/admin/parlour/queue`, `/admin/parlour/bills/new`, `/admin/parlour/bills`, `/admin/parlour/bills/[id]`, `/admin/parlour/clients`, `/admin/parlour/clients/[id]`, `/admin/parlour/services`, `/admin/parlour/packages`, `/admin/parlour/vouchers`, `/admin/parlour/bridal`, `/admin/parlour/stylists`, `/admin/parlour/commissions`, `/admin/parlour/clinic`, `/admin/parlour/feedback` |
 | Reports | `/admin/reports`, `/admin/reports/[report]` |
@@ -108,7 +106,7 @@ Rate limits (copied `rate-limit.ts`): `sendOtp` 3 per 10 minutes per phone and 1
 | `/api/app/device` | `POST` / `DELETE` | Register / remove FCM token |
 | `/api/app/logout` | `POST` | Revoke this token |
 | `/api/app/dashboard` | `GET` | Role dashboard numbers |
-| `/api/app/today` | `GET` | Today's classes, follow-ups, dues, kits |
+| `/api/app/today` | `GET` | Today's classes, follow-ups, dues |
 | `/api/app/classes/[id]` | `GET` | Session with register |
 | `/api/app/classes/[id]/attendance` | `POST` | Open / close register, manual marks |
 | `/api/app/leads` | `GET` / `POST` | List (own or all), quick add |
@@ -116,7 +114,6 @@ Rate limits (copied `rate-limit.ts`): `sendOtp` 3 per 10 minutes per phone and 1
 | `/api/app/students` | `GET` | Search |
 | `/api/app/students/[id]` | `GET` | Summary |
 | `/api/app/fees/[studentId]` | `GET` / `POST` | Dues; record a payment; send payment link |
-| `/api/app/kits/[enrolmentId]` | `GET` / `POST` | Kit status; issue items |
 | `/api/app/assessments/[batchId]` | `GET` / `POST` | Marks grid |
 | `/api/app/grading` | `GET` / `POST` | Assignment grading queue |
 | `/api/app/parlour/appointments` | `GET` / `POST` | Stylist's or branch calendar; book |

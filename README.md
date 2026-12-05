@@ -2,11 +2,11 @@
 
 **Your beauty academy and parlour, run from one desk.** Ready-made management software for beauty, makeup, hair and nail academies and parlours.
 
-One system for enquiries, admissions, students, courses, batches, trainers, attendance, fees, certificates, online course sales, makeup kits and stock, and a founder dashboard. Each academy gets its own installation. Name, logo, colours, courses, fees and rules are all changed from the admin panel, with no code changes.
+One system for enquiries, admissions, students, courses, batches, trainers, attendance, fees, certificates, online course sales, a parlour, and a founder dashboard. Each academy gets its own installation. Name, logo, colours, courses, fees and rules are all changed from the admin panel, with no code changes.
 
-**Sign-in:** staff use the web dashboard with their academy email and password. Students sign in to their portal with a phone code or password. Nothing on the site is signed in to by scanning a code.
+**Sign-in:** staff use the web dashboard with their academy email and password. Students sign in to their portal with a phone code or password. Regular appointment clients sign in with a phone code to see their appointments and bills. Nothing on the site is signed in to by scanning a code.
 
-> **Status:** Phases 1–8 are built (see the [build plan](#build-plan)); the rest is planned. This README is the feature list and the build plan. It is built on the same stack and the same patterns as **the E-Commerce project** (`../E-Commerce`), and large parts are copied from it (sign-in, roles, settings, Razorpay, WhatsApp sending, worker, mobile app API, AI assistant). The database is seeded with **dummy data for a general beauty academy**, not one particular business.
+> **Status:** Phases 1–9 and a lean Phase 13 (appointments) are built (see the [build plan](#build-plan)); Phases 12, 14 and 15 are planned. This README is the feature list and the build plan. It is built on the same stack and the same patterns as **the E-Commerce project** (`../E-Commerce`), and large parts are copied from it (sign-in, roles, settings, Razorpay, WhatsApp sending, worker, mobile app API, AI assistant). The database is seeded with **dummy data for a general beauty academy**, not one particular business.
 
 ---
 
@@ -18,7 +18,6 @@ One system for enquiries, admissions, students, courses, batches, trainers, atte
 | [docs/modules/01-academy-management.md](docs/modules/01-academy-management.md) | Branches, courses, batches, trainers, admissions, students, attendance, fees, certificates |
 | [docs/modules/02-online-learning.md](docs/modules/02-online-learning.md) | Course catalogue, online payments, recorded lessons, student portal, quizzes, practical assignments, completion certificates |
 | [docs/modules/03-enquiries-crm.md](docs/modules/03-enquiries-crm.md) | Website, phone and walk-in enquiries, lead pipeline, follow-ups, counsellors, conversion to admission |
-| [docs/modules/04-inventory-operations.md](docs/modules/04-inventory-operations.md) | Makeup kits, products, consumables, stock, suppliers, purchases, distribution to students and classes |
 | [docs/modules/05-founder-dashboard.md](docs/modules/05-founder-dashboard.md) | Admissions, revenue, pending fees, course performance, expenses, reports, daily summary |
 | [docs/modules/06-parlour-salon.md](docs/modules/06-parlour-salon.md) | Parlour side: services, clients, appointments, billing, packages and memberships, stylist commissions, bridal bookings, student clinic |
 | [docs/DATABASE.md](docs/DATABASE.md) | Every table, grouped by area, with key fields and rules |
@@ -84,7 +83,7 @@ Both kinds of student use the same student portal and the same certificate verif
 - **Certificate and receipt verification** use a public link printed on the document.
 
 ### 1. Academy management (Direct Course, offline training)
-- **Branches** (one or more), each with its own classrooms, stock, receipts series and staff
+- **Branches** (one or more), each with its own classrooms, receipts series and staff
 - **Courses:** offline, online or hybrid. Category, level, duration, syllabus (modules and topics), fee, GST, kit included, certificate template, attendance and assessment rules for the certificate.
 - **Batches:** course, branch, classroom, trainers, days and times, start and end date, capacity. Class sessions are made automatically from the timetable, skipping holidays. Reschedule or cancel one session.
 - **Trainers:** profile, specialisations, courses they can teach, timetable, attendance, pay type (salary, per session or per batch) and a payout report
@@ -99,7 +98,7 @@ Both kinds of student use the same student portal and the same certificate verif
 - **Public website:** home, course catalogue, course pages (curriculum, trainer, preview lessons, reviews, FAQ), about, contact, gallery of student work, policies. SEO and schema for courses.
 - **Buy a course online** with Razorpay, coupons and GST invoice. Free courses and lead-magnet mini-courses.
 - **Student portal** (works as an installable phone app, PWA): my courses, lessons, progress, notes, quizzes, assignments, certificates, fees and receipts, timetable, attendance
-- **Recorded lessons:** video (protected streaming, watermark with the student's name and phone), PDF notes, product lists. Drip release by day. Resume where you left off.
+- **Recorded lessons:** video (protected streaming, watermark with the student's name and phone), PDF notes. Drip release by day. Resume where you left off.
 - **Quizzes:** multiple choice, pass mark, attempts limit
 - **Practical assignments:** student uploads photos or a short video of a look; the trainer grades it with comments
 - **Live classes:** Zoom or Google Meet link on the timetable, with attendance
@@ -116,14 +115,8 @@ Both kinds of student use the same student portal and the same certificate verif
 - **Convert to admission** with the form pre-filled
 - **Reports:** leads by source, conversion by source and counsellor, lost reasons, response time
 
-### 4. Inventory and operations
-- **Items:** makeup kit items, beauty products, consumables (cotton, wipes, disposable applicators), tools and equipment. Brand, SKU, unit, cost, selling price, reorder level, expiry tracking.
-- **Kits:** a kit is a list of items. Each course says which kit it includes.
-- **Stock per branch:** stock in, stock out, transfers between branches, adjustments with a reason, stock count
-- **Suppliers and purchases:** purchase orders, receiving goods (full or part), supplier bills, payments to suppliers
-- **Distribution:** kit issue to students (part issue and pending items tracked), consumables used per class or batch, sale of products to students at the desk
-- **Alerts:** low stock, items nearing expiry, kits not yet issued for a running batch
-- **Reports:** stock value, movement history, kit cost per student, consumables cost per batch
+### 4. Products and stock: not included
+The academy and parlour don't sell beauty products, so there is no inventory, stock, suppliers, purchases or desk sales. A course can still carry a kit fee as one line of its fee.
 
 ### 5. Founder dashboard
 - **Today and this month:** enquiries, admissions, fees collected, online sales, pending and overdue fees, classes running, attendance %
@@ -131,29 +124,27 @@ Both kinds of student use the same student portal and the same certificate verif
 - **Revenue:** collected vs expected, by course and branch, online vs offline, GST
 - **Pending fees:** who owes what, ageing (0–30, 31–60, 60+ days), one-tap reminder
 - **Course performance:** fill rate per batch, completion rate, drop-outs, average assessment score, revenue and margin per course
-- **Expenses:** rent, salaries, trainer payouts, marketing, kit purchases, utilities. Profit for the month.
+- **Expenses:** rent, salaries, trainer payouts, marketing, utilities. Profit for the month.
 - **Trainers:** classes taken, student attendance and scores, payout due
 - **Reports** with filters and CSV / PDF export, and a **daily summary on WhatsApp** to the founder at night
 - **AI assistant:** ask Claude or ChatGPT "how many admissions this month?" or "who has fees overdue?" (read-only)
 - **Parlour numbers** sit next to the academy's: service revenue, stylist sales, client retention, package liability
 
-### 6. Parlour (salon)
-For academies that also run a parlour, or parlours on their own. Switch it off if not needed.
-- **Services menu:** categories, duration, price by stylist level or hair length, GST, combos, consumables used per service (taken from stock automatically), patch test rules, rebook-after days
-- **Clients:** phone-first profile, skin and hair type, allergies (red flag on every booking), patch tests, before/after photos, full visit history and spend
-- **Appointments:** calendar by stylist or station, desk and phone booking, **online booking page**, walk-in queue, free-slot finder, WhatsApp reminders with confirm / reschedule, deposits, no-show tracking
-- **Billing (POS):** services, products, packages and vouchers on one bill; discounts with role limits; split payment; **UPI payment with the exact amount**; tips; GST invoice on WhatsApp or a thermal printer; credit notes
-- **Packages, memberships, prepaid wallet, gift vouchers and loyalty points,** with the amount owed to clients tracked
-- **Stylists and commissions:** levels, skills, shifts, commission rules by service and level, target slabs, product commission, monthly payout statements
-- **Bridal and event bookings:** quote PDF, trial, advance by Razorpay, event days on the calendar, on-location travel, checklist and kit check-out
-- **Student clinic:** students do real services under a trainer at a lower clinic price; it counts towards their practical assessments and hours
-- **Client marketing:** rebooking reminders, birthday and anniversary offers, win-back of lapsed clients, feedback after every visit with Google review link for happy clients
+### 6. Appointments (parlour)
+For academies that also run a parlour, or parlours on their own. Switch it off if not needed. In the admin panel it is called **Appointments**, and the people who do the work are **Staff**.
+- **Services:** name, price and duration (the duration sets the appointment's end time)
+- **Appointments:** one day's list, book by phone (new clients are added on the spot), pick a staff member or "Any", double bookings of the same staff refused, cancel, no-show
+- **Bills:** from an appointment or a walk-in, extra services, a discount within the role's limit, paid by cash, UPI or card; print in **A5 or 80 mm** (thermal). No GST on bills.
+- **Clients:** list and profile with visit and bill history
+- **Stylist login:** a Stylist sees only their own appointments, with no billing or client details
+- **Website:** **guest booking** at `/book` and a **regular-client login** (phone code) with My appointments and My bills; every booking request lands in Enquiries (Appointments pipeline), and "Book appointment" on the enquiry books it and marks the enquiry won. Staff ticked "Show on the website" appear under **Meet our team** on the Services page, with a photo and short bio.
+- **Not included** (in the spec, left out to keep it simple): packages, memberships, wallet, gift vouchers, loyalty, commissions and payouts, shifts and stations, walk-in queue, WhatsApp reminders, student clinic, client marketing. Spec: [06-parlour-salon.md](docs/modules/06-parlour-salon.md).
 
 ### Common
-- **Roles and permissions:** Owner, Manager, Counsellor, Front desk, Accountant, Trainer, Store keeper, Stylist, Receptionist, plus custom roles. A grid of sections × abilities, as in the E-Commerce project.
+- **Roles and permissions:** Owner, Manager, Counsellor, Front desk, Accountant, Trainer, Stylist, Receptionist, plus custom roles. A grid of sections × abilities, as in the E-Commerce project.
 - **Emails, WhatsApp messages and phone alerts** for every key event, each switchable in Settings
 - **Mobile app API** (`/api/app/*`) for an Expo app for staff and trainers
-- **Feature switches:** hide online learning, inventory, the parlour, WhatsApp or the AI assistant for a business that doesn't use them. A parlour with no academy can switch off the academy areas.
+- **Feature switches:** hide online learning, the parlour, WhatsApp or the AI assistant for a business that doesn't use them. A parlour with no academy can switch off the academy areas.
 - **Two languages:** English plus one optional second language (for example Tamil or Hindi) on the public site and student portal
 - **Audit log** of sensitive actions: fee edits, discounts, refunds, deletions, permission changes
 
@@ -167,9 +158,9 @@ For academies that also run a parlour, or parlours on their own. Switch it off i
 | Customers sign in with email and password | Staff sign in to the **web dashboard** by email and password. Students sign in by **phone OTP** or password. |
 | Mobile app only pairs the owner's account | A separate staff app will be paired from the web dashboard; there is no code-based sign-in anywhere on the site |
 | Orders, delivery, courier | Admissions, timetable, attendance, certificates (no courier) |
-| Catalog of products for sale | Course catalogue for sale, plus a separate stock list for kits and consumables |
+| Catalog of products for sale | Course catalogue for sale (no products are sold) |
 | Quote requests | Enquiries with a full pipeline and follow-ups |
-| One kind of sale | Course fees, online sales, parlour services, packages, memberships and product sales, each its own revenue stream |
+| One kind of sale | Course fees, online sales, parlour services, packages and memberships, each its own revenue stream |
 
 ---
 
@@ -193,7 +184,7 @@ src/
 │   ├── attendance/  fees/  payments/  assessments/  certificates/
 │   ├── learning/  video/  quizzes/  assignments/  storefront/  coupons/
 │   ├── crm/  whatsapp/
-│   ├── inventory/  purchases/  expenses/
+│   ├── expenses/
 │   ├── parlour/  clients/  packages/  commissions/
 │   ├── insights/  reports/  notifications/  mobile/  ai/  audit/
 ├── components/             shared UI
@@ -224,12 +215,12 @@ Each phase ends with working screens, seeded demo data and tests for its busines
 - [x] **Phase 6, fees and payments:** a **fee plan with instalments** per enrolment, made from the frozen fee terms at admission (existing enrolments were backfilled by the migration); **first payment at admission** with its receipt; **discounts above the role's limit wait for approval** (the admission is a draft that takes no seat; the approver can give the amount asked, less, or none); **collect fee** screen (search by name, phone or admission number), allocation to the oldest instalment first or chosen by hand, **overpayment kept as credit** and usable as a payment mode; **receipts** numbered per branch and financial year (`MAIN/R/26-27/00042`) with the GST break-up (CGST + SGST, or IGST for another state), balance left, next due date and a **verification link** (`/verify/receipt/<code>`); **void** with a reason (number kept, marked VOID); **refunds** with their own numbered note, from fees paid or from credit, with the refund policy shown; **late fee** (none / once / per day with a cap, never for students on hold, waivable with a reason); **dues list** with ageing and a WhatsApp reminder per row; **payments list** with totals per mode and CSV export; **cash book and day close** (the desk counts, the accountant confirms, differences logged); **Razorpay payment links** from the fee page, the portal's **Pay now** and reminders, recorded by the return URL or the **webhook** (`/api/webhooks/razorpay`); **WhatsApp fee reminders** (-3, 0, 3, 7, 15 days, off until switched on) and receipts by email / WhatsApp; **course upgrade** with the fee difference as a new instalment; transfers and upgrades recorded in `enrolment_changes`; **fee page in the student portal**; Fees tab on the student profile, fee column and "fees overdue" filter on the students list. Settings → Fees. Seed: fee plans and 10 demo payments. Like the slip and ID card, receipts and refund notes are print pages (print or save as PDF), not generated PDF files. *Moved to later phases:* custom plans typed by the desk, referral rewards, Razorpay refunds through the API (refund in the Razorpay dashboard, then record it), bulk reminders from the dues list, the dashboard's fee widgets (Phase 12).
 - [x] **Phase 7, attendance:** a register screen for each class session, manual marks with checks (enrolled, within the class window), leave requests (approve/decline, desk recording), attendance % and absent / low-attendance alerts from `/api/cron/attendance`. Unit tests for the rules in `tests/unit/attendance.test.ts`.
 - [x] **Phase 8, assessments and certificates:** **assessment plan per course** (theory marks, or practical scored on a rubric; module, max, pass mark, weight) in the course editor; **marks grid per batch** (`/admin/batches/<id>/assessments`, phone friendly, absent, remarks, before/after photos) with the weighted % and **grade from the bands** in Settings → Certificates; **template designer** (A4 background, drag fields, font / size / colour / alignment, founder signature; trainer signature on the trainer profile); **eligibility** per course rule (attendance %, assessments passed, fees paid; online lessons once Phase 9 exists) shown with ticks on the batch list, the student's Certificates tab and the portal; **issue one or bulk for a batch** (eligible only; Owner / Manager can override with a reason, logged); numbered per branch and financial year (`MAIN/BMK/26-27/00012`) with the student, course and trainer frozen; **revoke** and **reissue** (new number linked to the old); printed / handed-over tracking; public **`/verify/<code>`** page (genuine, revoked or replaced) where the student views and saves the certificate; link sent by email / WhatsApp. Certificates are print pages (print or save as PDF), like receipts. Unit tests in `tests/unit/certificates.test.ts`.
-- [ ] **Phase 9, online learning:** public course catalogue and course pages, online checkout with Razorpay and coupons, video provider interface (Bunny Stream and local drivers), lesson player with watermark and progress, drip release, notes, quizzes, practical assignments with trainer grading, completion certificates, access expiry, device limit, reviews.
-- [ ] **Phase 10, inventory and operations:** items, kits, stock per branch, stock movements, transfers, stock count, suppliers, purchase orders, receiving, supplier bills and payments, kit issue, consumables per batch, desk sales, low stock and expiry alerts.
+- [x] **Phase 9, online learning:** **content builder** per course (sections and lessons: video, PDF, text, quiz, assignment, live class; free previews; drip by days after start or a fixed date; lessons in order or free); **video provider interface** (`VIDEO_PROVIDER`: **local** chunked uploads streamed by signed, session-bound range URLs, or **Bunny Stream** with tus upload from the browser, signed embeds and a status webhook); **course pages** with the curriculum, free preview lessons, rating and approved reviews, online price / MRP / GST / access period and Course JSON-LD; **online checkout** (`/checkout/<slug>`) with a phone code, **coupons** (percent or amount, limits, dates, per-phone use), GST inclusive or added (CGST + SGST or IGST), Razorpay payment link, and a free order fulfilled at once; payment creates the student, enrolment, fee plan and receipt (the receipt is the tax invoice) and moves a matching enquiry to Admitted, recorded by the return URL or the webhook, once only; **student portal → My courses** with the **lesson player** (moving watermark with name and phone, speed, keyboard keys, resume, 90% watched = complete, one video at a time), PDF and text lessons, live class join; **quizzes** (question bank, random draw, shuffle, time limit, attempts, pass mark, answers shown after); **practical assignments** (photo / video upload, rubric grading by the trainer, approve or redo, optional WhatsApp); **online certificates** issued by themselves when every required lesson is done (and the fee rule met), once only; **access expiry** (days or lifetime, extend, revoke), **device limit** (oldest sessions signed out), unusual-use flag; **reviews** at 50% with moderation; **orders** list with refunds inside the policy (days and % watched; Owner can override); WhatsApp welcome, inactive and expiry nudges. Settings → Online learning. Then completed: **timestamped notes** beside each lesson (tap the time to jump back), **announcements** to everyone, a course or a batch on the portal home and My courses, a **Continue learning** card on the portal home, **bundles** (several courses at one price, `/checkout/bundle/<slug>`, an enrolment, fee plan and certificate per course), **gift purchases** (the payer confirms their phone, the course goes to the learner's phone; the payer's browser is never signed in), **free mini-courses** as lead magnets (a ₹0 course shows Enrol free; signing up makes an enquiry at the first stage), a **tax invoice** per paid order in its own series (`MAIN/INV/26-27/00001`, CGST + SGST or IGST per line; print page for staff and in the portal), **refunds through the Razorpay API** from Online learning → Sales, **learning analytics** (sales by course with bundles shared out, completion funnel, the lesson where students stop, average watch % and time watched), **mark-up on submitted photos** (the trainer draws on the photo; the student sees it with the feedback), and **pausing online lessons while a classroom / hybrid student's fees are overdue** (Settings → Online learning, off by default). An online payment now pays only its own order's fee plans, never older dues of the same student. Seed: lessons and quizzes for the two online / hybrid demo courses, coupons `WELCOME10` and `DEMO100` (100% off, to try checkout without Razorpay), the free mini-course `/courses/free-everyday-makeup`, the bundle `/checkout/bundle/makeup-skin-starter` and a welcome announcement. Unit tests in `tests/unit/learning.test.ts`.
+- ~~**Phase 10, inventory and operations**~~ **removed:** no beauty products are sold, so there are no items, stock, suppliers, purchases or desk sales. Phase numbers below are kept so references stay valid.
 - ~~**Phase 11, Instagram and WhatsApp**~~ **removed:** no Instagram or Facebook, no WhatsApp inbox and no automations. WhatsApp only sends templates (phone codes, fee reminders, receipts, attendance alerts), already built in Phases 2, 6 and 7. Phase numbers below are kept so references stay valid.
 - [ ] **Phase 12, founder dashboard and reports:** expenses with categories and bills, trainer payouts, dashboard widgets, every report in [05-founder-dashboard.md](docs/modules/05-founder-dashboard.md), CSV / PDF export, daily WhatsApp summary.
-- [ ] **Phase 13, parlour:** services menu, clients and beauty profiles, stylists and shifts, appointment calendar with the free-slot finder, online booking page, walk-in queue, POS billing with UPI payment and thermal print, consumables from stock, packages, memberships, wallet, gift vouchers, loyalty, commissions and payouts, bridal pipeline and event bookings, student clinic, rebooking / birthday / win-back messages, feedback, parlour reports and dashboard widgets. Spec: [06-parlour-salon.md](docs/modules/06-parlour-salon.md).
-- [ ] **Phase 14, mobile app API and AI assistant:** `/api/app/*` for staff, trainers and stylists (dashboard, today's classes and appointments, attendance, leads and follow-ups, fee collection, billing, kit issue, push alerts). AI assistant at `/mcp/academy`, copied from the E-Commerce project with academy tools.
+- [x] **Phase 13, appointments (lean):** **services** (price, duration), **appointments** by day with staff, clash check, cancel and no-show; **bills** from an appointment or walk-in with a discount within the role's limit, cash / UPI / card, printed in A5 or 80 mm (bill number `P-<id>`, no GST); **clients** with their history; the **Stylist** role sees only their own appointments; **guest booking** at `/book` and **regular-client login** with My appointments and My bills, both tracked in Enquiries (Appointments pipeline), where "Book appointment" books it and marks the enquiry won; staff shown on the website (**Meet our team** on `/services`, photo and bio from Team → Staff). Seed: 11 services, 8 clients, a week of billed appointments and the next few days' bookings. Unit tests in `tests/unit/parlour.test.ts`. *Left out on purpose:* GST on bills, packages, memberships, wallet, vouchers, loyalty, commissions, shifts, walk-in queue, reminders, student clinic and client marketing ([06-parlour-salon.md](docs/modules/06-parlour-salon.md) keeps the full spec).
+- [ ] **Phase 14, mobile app API and AI assistant:** `/api/app/*` for staff, trainers and stylists (dashboard, today's classes and appointments, attendance, leads and follow-ups, fee collection, billing, push alerts). AI assistant at `/mcp/academy`, copied from the E-Commerce project with academy tools.
 - [ ] **Phase 15, tests and deployment:** Playwright tests (sign-in, admission to receipt, online purchase to first lesson, manual attendance, online booking to paid bill), GitHub Actions, PM2 config and `docs/DEPLOYMENT.md` adapted from the E-Commerce project.
 
 ---
@@ -272,6 +263,12 @@ Attendance runs from `/api/cron/attendance` every 10 minutes. It closes register
 */10 * * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-academy.example/api/cron/attendance > /dev/null
 ```
 
+Online learning runs from `/api/cron/learning` every 10–15 minutes. It cancels unpaid checkouts after an hour, polls Bunny for videos still encoding, flags student accounts signed in from many IP addresses, sends the inactive and access-expiring nudges (once each, if switched on in Settings → Online learning), and issues any online certificate that is due but was missed:
+
+```bash
+*/10 * * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-academy.example/api/cron/learning > /dev/null
+```
+
 ### Online fee payments (Razorpay)
 
 Put `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `.env` (test keys first). Payment links then appear on the student's Fees tab and the portal shows **Pay now**. In the Razorpay dashboard add the webhook `{APP_URL}/api/webhooks/razorpay` with the events `payment_link.paid`, `payment_link.cancelled` and `payment_link.expired`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`. The student's return from Razorpay records the payment too, so the webhook is the safety net for a closed tab.
@@ -283,7 +280,7 @@ With `DEMO_MODE=true` in `.env` (after `npm run db:seed:demo`), the staff sign-i
 | Role | Email | Password |
 |---|---|---|
 | Owner | `DEMO_ADMIN_EMAIL` (only shown when set) | `DEMO_ADMIN_PASSWORD` from `.env` |
-| Manager, Counsellor, Front desk, Accountant, Trainer, Store keeper, Receptionist, Stylist | `manager@`, `counsellor@`, `desk@`, `accounts@`, `trainer@`, `stores@`, `reception@`, `stylist@example.com` | `demo12345` |
+| Manager, Counsellor, Front desk, Accountant, Trainer, Receptionist, Stylist | `manager@`, `counsellor@`, `desk@`, `accounts@`, `trainer@`, `reception@`, `stylist@example.com` | `demo12345` |
 
 **Leave `DEMO_MODE` and `ALLOW_DEMO` blank for a real academy.** Nothing about the demo is shown then, and the demo seed should not be run. The demo Owner uses only `DEMO_ADMIN_*`, never the real `ADMIN_*` credentials.
 

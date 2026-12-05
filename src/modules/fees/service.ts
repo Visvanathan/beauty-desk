@@ -290,7 +290,7 @@ export async function voidReceipt(tx: Tx, receiptId: number, reason: string, sta
 }
 
 /** A refund with its own number. From credit: the credit balance goes down too. */
-export async function recordRefund(tx: Tx, input: { studentId: number; enrolmentId: number | null; amount: number; mode: PaymentMode; reference: string | null; reason: string; fromCredit: boolean; staffId: number }) {
+export async function recordRefund(tx: Tx, input: { studentId: number; enrolmentId: number | null; amount: number; mode: PaymentMode; reference: string | null; reason: string; fromCredit: boolean; staffId: number; razorpayRefundId?: string | null }) {
   await lockStudent(tx, input.studentId);
   const tz = (await getSettings()).timezone;
   const student = await tx.student.findUniqueOrThrow({ where: { id: input.studentId }, include: { branch: true } });
@@ -308,6 +308,7 @@ export async function recordRefund(tx: Tx, input: { studentId: number; enrolment
       reason: input.reason.slice(0, 300),
       fromCredit: input.fromCredit,
       approvedById: input.staffId,
+      razorpayRefundId: input.razorpayRefundId ?? null,
     },
   });
   if (input.fromCredit) await tx.studentCredit.create({ data: { studentId: student.id, amount: -round2(input.amount), source: "REFUNDED", refundId: refund.id, createdById: input.staffId } });
