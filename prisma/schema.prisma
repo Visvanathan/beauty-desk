@@ -61,6 +61,9 @@ model Staff {
   leadTasks           LeadTask[]           @relation("LeadTaskAssignee")
   admissions          Admission[]          @relation("AdmissionCounsellor")
   parlourAppointments ParlourAppointment[] @relation("ParlourStylist")
+  appPairingCodes     AppPairingCode[]
+  oauthCodes          OAuthCode[]
+  oauthTokens         OAuthToken[]
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 
@@ -155,6 +158,74 @@ model Session {
   @@index([clientId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// One-time code from Admin → Profile → Staff app (2 minutes). The app swaps it for a staff
+/// session with method APP; only a SHA-256 hash of the code is stored.
+model AppPairingCode {
+  id        Int       @id @default(autoincrement())
+  staffId   Int
+  staff     Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique @db.Char(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([staffId])
+  @@map("app_pairing_codes")
+}
+
+// ───────────────────────── AI assistant (OAuth for /mcp/academy) ─────────────────────────
+
+/// An AI app (Claude, ChatGPT) that registered itself to connect to the AI assistant.
+model OAuthClient {
+  id           String       @id @db.VarChar(64)
+  name         String       @db.VarChar(191)
+  /// exact redirect URIs the app registered
+  redirectUris Json
+  codes        OAuthCode[]
+  tokens       OAuthToken[]
+  createdAt    DateTime     @default(now())
+
+  @@map("oauth_clients")
+}
+
+/// One-time authorization code a staff member approved on /admin/oauth/authorize (10 minutes). Hash only.
+model OAuthCode {
+  id            Int         @id @default(autoincrement())
+  codeHash      String      @unique @db.Char(64)
+  clientId      String      @db.VarChar(64)
+  client        OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  staffId       Int
+  staff         Staff       @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  redirectUri   String      @db.VarChar(1000)
+  codeChallenge String      @db.VarChar(128)
+  expiresAt     DateTime
+  createdAt     DateTime    @default(now())
+
+  @@index([clientId])
+  @@index([staffId])
+  @@map("oauth_codes")
+}
+
+/// Access token (1 hour) and refresh token (30 days) of a connected AI app. Hashes only.
+model OAuthToken {
+  id               Int         @id @default(autoincrement())
+  clientId         String      @db.VarChar(64)
+  client           OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  staffId          Int
+  staff            Staff       @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  accessHash       String      @unique @db.Char(64)
+  accessExpiresAt  DateTime
+  refreshHash      String      @unique @db.Char(64)
+  refreshExpiresAt DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime?
+  createdAt        DateTime    @default(now())
+
+  @@index([clientId])
+  @@index([staffId])
+  @@map("oauth_tokens")
 }
 
 // ───────────────────────── Settings, numbers, audit ─────────────────────────

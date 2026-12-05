@@ -97,32 +97,30 @@ Rate limits (copied `rate-limit.ts`): `sendOtp` 3 per 10 minutes per phone and 1
 
 ## 7. Mobile app API (staff app)
 
-`/api/app/*`, adapted from the E-Commerce project. Bearer token from app pairing; every endpoint checks the staff member's role permissions and branches. JSON in and out; Zod schemas shared with the Server Actions.
+`/api/app/*`, adapted from the E-Commerce project. The app is paired from Admin → Profile → Staff app (a one-time code for 2 minutes) and then sends `Authorization: Bearer <token>`: a staff session with method `APP`, shown in My devices, kept signed in for 60 days after it was last used. Every endpoint checks the role's permissions, branches and "own records only"; writes go through the dashboard's own Server Actions, so the same rules, audit log and messages apply. JSON in and out; times are ISO strings, money is rupees.
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/app/pair` | `POST` | `{ code, device }` → `{ token, staff }` |
-| `/api/app/me` | `GET` | Profile, role, permissions, branches |
-| `/api/app/device` | `POST` / `DELETE` | Register / remove FCM token |
-| `/api/app/logout` | `POST` | Revoke this token |
-| `/api/app/dashboard` | `GET` | Role dashboard numbers |
-| `/api/app/today` | `GET` | Today's classes, follow-ups, dues |
-| `/api/app/classes/[id]` | `GET` | Session with register |
-| `/api/app/classes/[id]/attendance` | `POST` | Open / close register, manual marks |
-| `/api/app/leads` | `GET` / `POST` | List (own or all), quick add |
-| `/api/app/leads/[id]` | `GET` / `PATCH` | Details, stage, follow-up, call outcome |
-| `/api/app/students` | `GET` | Search |
-| `/api/app/students/[id]` | `GET` | Summary |
-| `/api/app/fees/[studentId]` | `GET` / `POST` | Dues; record a payment; send payment link |
-| `/api/app/assessments/[batchId]` | `GET` / `POST` | Marks grid |
-| `/api/app/grading` | `GET` / `POST` | Assignment grading queue |
-| `/api/app/parlour/appointments` | `GET` / `POST` | Stylist's or branch calendar; book |
-| `/api/app/parlour/appointments/[id]` | `PATCH` | Confirm or decline a request, no-show, cancel |
-| `/api/app/parlour/clients/[id]` | `GET` | Client card: history, packages, membership |
-| `/api/app/parlour/bills` | `POST` | Create and close a bill |
-| `/api/app/notifications` | `GET` | The bell |
+| `/api/app/pair` | `POST` | `{ code, device }` → `{ token, user }` |
+| `/api/app/me` | `GET` | Profile, role, permissions, branches, academy, features on |
+| `/api/app/logout` | `POST` | End this app session |
+| `/api/app/today` | `GET` | Home for a day (`?date=`): classes, my follow-ups, appointments, unread count |
+| `/api/app/dashboard` | `GET` | Founder dashboard numbers (`?period=`), needs "Dashboard money" |
+| `/api/app/classes/[id]` | `GET` | Class with its register |
+| `/api/app/classes/[id]/attendance` | `POST` | `start`, `mark`, `all_present`, `close` |
+| `/api/app/leads` | `GET` / `POST` | List (`?q=`, `?stage=`, `?mine=1`, `?page=`); quick add |
+| `/api/app/leads/options` | `GET` | Stages, sources, courses, call outcomes, follow-up picks, lost reasons |
+| `/api/app/leads/[id]` | `GET` / `PATCH` | Details with tasks and activity; `stage`, `call`, `note` |
+| `/api/app/students` | `GET` | Search (`?q=` name, phone, admission number) |
+| `/api/app/students/[id]` | `GET` | Card: courses with attendance %, fee balance (with "Fees") |
+| `/api/app/students/[id]/fees` | `GET` / `POST` | Open instalments, credit, modes; collect a payment → receipt |
+| `/api/app/appointments` | `GET` / `POST` | A day's appointments and waiting website requests; book |
+| `/api/app/appointments/options` | `GET` | Services and staff for the booking form |
+| `/api/app/appointments/[id]` | `PATCH` | `confirm`, `decline`, `cancel`, `no_show` |
+| `/api/app/bills` | `POST` | Bill an appointment or a walk-in (services; packages and memberships are sold on the dashboard) |
+| `/api/app/notifications` | `GET` / `POST` | The bell; mark one or all read |
 
-Errors: `401` bad or revoked token, `403` permission, `422` validation `{ error, fieldErrors }`, `429` rate limit.
+Errors: `401` missing, expired or ended session (`{ message }`), `403` the role doesn't allow it, `404` not found or outside the staff member's branches, `422` `{ message, errors }` with field errors. No push service: the app polls the bell (no background tasks).
 
 ## 8. AI assistant
 
@@ -130,4 +128,4 @@ Errors: `401` bad or revoked token, `403` permission, `422` validation `{ error,
 |---|---|
 | `/mcp/academy` | MCP server (read-only tools listed in [05-founder-dashboard.md § 11](modules/05-founder-dashboard.md#11-ai-assistant)) |
 | `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource` | Discovery (copied) |
-| `/oauth/register`, `/oauth/authorize`, `/oauth/token` | OAuth 2.1 with PKCE and dynamic client registration (copied) |
+| `/oauth/register`, `/admin/oauth/authorize`, `/oauth/token`, `/oauth/revoke` | OAuth 2.1 with PKCE and dynamic client registration (copied); only staff whose role has "AI assistant" |

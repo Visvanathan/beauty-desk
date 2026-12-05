@@ -4,6 +4,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import type { SessionKind, SignInMethod } from "@/generated/prisma/enums";
 import { hashToken, newToken } from "./tokens";
+import { appToken } from "./app-token";
 import { getSettings } from "@/modules/settings/service";
 import { sessionsToEnd } from "@/modules/learning/rules";
 
@@ -103,15 +104,40 @@ async function enforceDeviceLimit(studentId: number, keepId: number) {
 
 /** The session row behind the cookie, or null when missing / expired. */
 export async function readSession(kind: Kind) {
-  const token = (await cookies()).get(SESSION_COOKIE[kind])?.value;
+  // inside /api/app/* the staff app's bearer token stands in for the cookie
+  const fromApp = kind === "STAFF" ? appToken() : undefined;
+  const token = fromApp ?? (await cookies()).get(SESSION_COOKIE[kind])?.value;
   if (!token) return null;
   const session = await db.session.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!session || session.kind !== kind || session.expiresAt < new Date()) return null;
-  // last seen, at most once a minute (the devices list)
+  // app sessions only work through the app API, browser sessions only through the cookie
+  if ((session.method === "APP") !== !!fromApp) return null;
+  // last seen, at most once a minute (the devices list); an app in use stays signed in
   if (Date.now() - session.lastSeenAt.getTime() > 60_000) {
-    await db.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
+    const data = { lastSeenAt: new Date(), ...(fromApp && { expiresAt: new Date(Date.now() + APP_SESSION_DAYS * 86_400_000) }) };
+    await db.session.update({ where: { id: session.id }, data }).catch(() => {});
   }
   return session;
+}
+
+/** The staff app stays signed in this long after it was last used. */
+export const APP_SESSION_DAYS = 60;
+
+/** A staff session for the paired staff app. Returns the bearer token once; only its hash is stored. */
+export async function createAppSession(staffId: number, device: string, ip: string | null): Promise<string> {
+  const token = newToken();
+  await db.session.create({
+    data: {
+      tokenHash: hashToken(token),
+      kind: "STAFF",
+      staffId,
+      method: "APP",
+      deviceLabel: device.slice(0, 120),
+      ip,
+      expiresAt: new Date(Date.now() + APP_SESSION_DAYS * 86_400_000),
+    },
+  });
+  return token;
 }
 
 /** End the current session and clear its cookie. */
