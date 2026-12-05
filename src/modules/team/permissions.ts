@@ -66,8 +66,8 @@ export const SECTIONS = {
     abilities: { view: null, edit: "Add & edit", delete: null },
   },
   parlour: {
-    label: "Appointments",
-    help: "Appointments, services and bills",
+    label: "Bookings",
+    help: "Bookings, services and bills",
     abilities: { view: null, edit: "Book & bill", delete: "Credit notes" },
   },
   expenses: {

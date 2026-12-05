@@ -99,7 +99,7 @@ A trainer is a staff member with a trainer profile.
 | Online live link | Zoom / Meet for online-live batches |
 
 ### Class sessions
-- Made automatically from the timetable for the next 30 days (worker job), skipping branch holidays. Each has date, start, end, classroom, trainer and the syllabus topic planned.
+- Made automatically from the timetable for the next 30 days, skipping branch holidays. Each has date, start, end, classroom, trainer and the syllabus topic planned.
 - **Reschedule** one session (new date / time / trainer / room) or **cancel** it (with reason). Students get a WhatsApp message. Setting: add a make-up session at the end automatically.
 - **Clash check** on save: same classroom or same trainer at the same time shows a warning.
 - **Topic covered** recorded by the trainer after class (planned topic is pre-filled).
@@ -125,7 +125,7 @@ A trainer is a staff member with a trainer profile.
 |---|---|
 | **Personal** | Full name, phone (WhatsApp), alternate phone, email (optional), date of birth, gender, photo (take with webcam or upload), address, city, state, pincode |
 | **ID proof** | Type (Aadhaar, PAN, Voter ID, Passport, Driving licence), number, file. **Aadhaar: only the last 4 digits are stored and shown** (masked), and the file is private. |
-| **Background** | Education, occupation, prior beauty experience, goals (job, own salon, freelance, personal) |
+| **Background** | Education, occupation, prior beauty experience, goals (job, own studio, freelance, personal) |
 | **Guardian / emergency contact** | Name, relation, phone. Guardian alerts on or off. |
 | **Course** | Course, batch, start date, fee plan, discount (amount or %, reason, approval if above limit), kit (included / buy separately / own) |
 | **Documents** | Checklist from Settings (photo, ID proof, education certificate…), uploaded now or marked "to collect" |
@@ -227,7 +227,7 @@ Total                   ₹53,000
 - A refund note PDF with its own number.
 
 ### Late fee (optional)
-Rule in Settings: none, fixed amount once after N days, or per day capped at a maximum. Added by the worker. Can be waived (reason, logged).
+Rule in Settings: none, fixed amount once after N days, or per day capped at a maximum. Added by the daily fees schedule (`/api/cron/fees`). Can be waived (reason, logged).
 
 ### Reminders
 WhatsApp (and email): 3 days before, on the due date, and 3, 7 and 15 days after, each with the Razorpay link. Schedule and text in Settings. Stops as soon as the instalment is paid. Students on hold are skipped.
@@ -259,7 +259,7 @@ The student's **Certificates** tab shows each rule with a tick or what is missin
 
 ### Issue
 - **One student** or **bulk for a batch** (only eligible students are included; the rest listed with reasons). Owner or Manager can issue despite a missing rule with a reason (logged).
-- Number from the series; PDF made by the worker; sent on WhatsApp and email; downloadable from the portal.
+- Number from the series; printable page (print or save as PDF); sent on WhatsApp and email; downloadable from the portal.
 - **Revoke** (with reason) → the verify page shows **Revoked**. Reissue makes a new number and links the old one.
 - **Public verify page** `/verify/<code>`.
 - Optional **printed certificate tracking:** printed, handed over (date, to whom).

@@ -31,7 +31,7 @@ export default async function ParlourBillPrintPage({ params, searchParams }: Pag
         @media print { .no-print { display: none !important; } body { background: #fff !important; } .sheet { box-shadow: none !important; margin: 0 !important; } }
       `}</style>
       <div className="no-print sticky top-0 z-10 flex flex-wrap items-center justify-center gap-3 bg-gray-900 px-4 py-3 text-sm text-white">
-        <a href="/admin/parlour" className="rounded-md px-2 py-1 hover:bg-white/10">← Appointments</a>
+        <a href="/admin/bookings" className="rounded-md px-2 py-1 hover:bg-white/10">← Bookings</a>
         <span className="font-semibold">Bill {billNumber(b.id)}</span>
         <a href="?size=a5" className={tab(!thermal)}>A5</a>
         <a href="?size=80mm" className={tab(thermal)}>80 mm</a>

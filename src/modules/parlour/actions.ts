@@ -13,7 +13,6 @@ import type { FormState } from "@/modules/team/schemas";
 import { audit } from "@/modules/audit/log";
 import { getSettings } from "@/modules/settings/service";
 import { normalisePhone } from "@/modules/crm/rules";
-import { getStages } from "@/modules/crm/service";
 import { parlourStylists } from "./service";
 import { billTotals, LINE_KINDS, overlaps, PAY_MODES, PLAN_KINDS, validUntil, voucherCode, type BillLine } from "./rules";
 
@@ -67,7 +66,7 @@ export async function saveService(serviceId: number | null, _s: FormState, fd: F
   const s = serviceId ? await db.parlourService.update({ where: { id: serviceId }, data }) : await db.parlourService.create({ data });
   if (image !== undefined && old?.image && old.image !== image) await deleteUpload(old.image);
   await audit({ staffId: me.id, action: serviceId ? "parlour.service_updated" : "parlour.service_created", entity: "parlour_service", entityId: s.id, changes: { ...parsed.data, ...(image !== undefined && { image: image ? "changed" : "removed" }) } });
-  revalidatePath("/admin/parlour", "layout");
+  revalidatePath("/admin/bookings", "layout");
   revalidatePath("/services");
   return { ok: serviceId ? "Service saved." : "Service added." };
 }
@@ -77,7 +76,7 @@ export async function toggleService(serviceId: number): Promise<FormState> {
   const s = await db.parlourService.findUnique({ where: { id: serviceId } });
   if (!s) return { error: "Not found." };
   await db.parlourService.update({ where: { id: s.id }, data: { isActive: !s.isActive } });
-  revalidatePath("/admin/parlour", "layout");
+  revalidatePath("/admin/bookings", "layout");
   revalidatePath("/services");
   return { ok: s.isActive ? "Service switched off." : "Service switched on." };
 }
@@ -111,28 +110,7 @@ export async function bookAppointment(_s: FormState, fd: FormData): Promise<Form
   const notes = String(fd.get("notes") ?? "").trim().slice(0, 500) || null;
   const a = await db.parlourAppointment.create({ data: { clientId: client.id, serviceId: service.id, stylistId, startsAt, endsAt, notes } });
   await audit({ staffId: me.id, action: "parlour.appointment_booked", entity: "parlour_appointment", entityId: a.id, clientId: client.id });
-  revalidatePath("/admin/parlour");
-
-  // booked from an enquiry: mark it won, as an admission does for academy enquiries
-  const leadId = Number(fd.get("leadId")) || null;
-  if (leadId) {
-    const lead = await db.lead.findFirst({ where: { id: leadId, type: "PARLOUR" }, include: { stage: true } });
-    const { won } = await getStages("PARLOUR");
-    if (lead) {
-      const now = new Date();
-      await db.lead.update({
-        where: { id: lead.id },
-        data: {
-          lastActivityAt: now,
-          ...(won && !lead.stage.isWon && { stageId: won.id, stageChangedAt: now, nextFollowUpAt: null, lostReason: null, lostNote: null }),
-          ...(!lead.firstContactedAt && { firstContactedAt: now }),
-          activities: { create: { kind: "STAGE", staffId: me.id, body: `Appointment booked: ${service.name} on ${date} at ${time}.`, meta: { from: lead.stage.name, to: won?.name ?? lead.stage.name, appointmentId: a.id } } },
-        },
-      });
-      revalidatePath(`/admin/enquiries/${lead.id}`);
-    }
-    redirect(`/admin/parlour?date=${date}`);
-  }
+  revalidatePath("/admin/bookings");
   return { ok: "Appointment booked." };
 }
 
@@ -142,8 +120,19 @@ export async function setAppointmentStatus(appointmentId: number, status: "CANCE
   if (!a || a.status !== "BOOKED") return { error: "Only a booked appointment can be changed." };
   await db.parlourAppointment.update({ where: { id: a.id }, data: { status } });
   await audit({ staffId: me.id, action: status === "CANCELLED" ? "parlour.appointment_cancelled" : "parlour.appointment_no_show", entity: "parlour_appointment", entityId: a.id, clientId: a.clientId });
-  revalidatePath("/admin/parlour");
+  revalidatePath("/admin/bookings");
   return { ok: "Saved." };
+}
+
+/** A request from the website Book form: Confirm makes it a booked appointment, Decline cancels it. */
+export async function answerRequest(appointmentId: number, confirm: boolean): Promise<FormState> {
+  const me = await requireStaff("parlour.edit");
+  const a = await db.parlourAppointment.findUnique({ where: { id: appointmentId } });
+  if (!a || a.status !== "REQUESTED") return { error: "This request was already answered." };
+  await db.parlourAppointment.update({ where: { id: a.id }, data: { status: confirm ? "BOOKED" : "CANCELLED" } });
+  await audit({ staffId: me.id, action: confirm ? "parlour.request_confirmed" : "parlour.request_declined", entity: "parlour_appointment", entityId: a.id, clientId: a.clientId });
+  revalidatePath("/admin/bookings");
+  return { ok: confirm ? "Confirmed." : "Declined." };
 }
 
 
@@ -178,7 +167,7 @@ export async function savePlan(planId: number | null, kind: keyof typeof PLAN_KI
   const p = planId ? await db.parlourPlan.update({ where: { id: planId }, data }) : await db.parlourPlan.create({ data: { ...data, kind } });
   if (image !== undefined && old?.image && old.image !== image) await deleteUpload(old.image);
   await audit({ staffId: me.id, action: planId ? "parlour.plan_updated" : "parlour.plan_created", entity: "parlour_plan", entityId: p.id, changes: { ...parsed.data, ...extra, ...(image !== undefined && { image: image ? "changed" : "removed" }) } });
-  revalidatePath("/admin/parlour", "layout");
+  revalidatePath("/admin/bookings", "layout");
   revalidatePath("/services");
   return { ok: planId ? "Saved." : `${PLAN_KINDS[kind]} added.` };
 }
@@ -188,7 +177,7 @@ export async function togglePlan(planId: number): Promise<FormState> {
   const p = await db.parlourPlan.findUnique({ where: { id: planId } });
   if (!p) return { error: "Not found." };
   await db.parlourPlan.update({ where: { id: p.id }, data: { isActive: !p.isActive } });
-  revalidatePath("/admin/parlour", "layout");
+  revalidatePath("/admin/bookings", "layout");
   revalidatePath("/services");
   return { ok: p.isActive ? "Stopped selling it. Clients who bought it keep it." : "On sale again." };
 }
@@ -337,6 +326,6 @@ export async function createBill(_s: FormState, fd: FormData): Promise<FormState
     throw e;
   }
   await audit({ staffId: me.id, action: "parlour.bill_created", entity: "parlour_bill", entityId: billId, clientId, changes: { total: t.total, voucherUsed: t.voucherUsed, mode } });
-  revalidatePath("/admin/parlour", "layout");
+  revalidatePath("/admin/bookings", "layout");
   redirect(`/admin/print/parlour-bill/${billId}`);
 }

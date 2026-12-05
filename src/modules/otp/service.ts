@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { channelOn } from "@/lib/channels";
 import { getSettings } from "@/modules/settings/service";
 import { waCredentials, otpTemplate } from "@/modules/whatsapp/config";
 import { sendWhatsApp } from "@/modules/whatsapp/send";
@@ -8,7 +9,7 @@ import { OTP_MESSAGES, OTP_RULES, checkCode, cleanCode, hashCode, makeCode } fro
 /**
  * Phone codes (docs/ARCHITECTURE.md § OTP). OTP_DRIVER in .env picks the channel:
  *   whatsapp  the authentication template (WHATSAPP_OTP_TEMPLATE) on the WhatsApp number
- *   msg91     SMS through MSG91 (MSG91_AUTH_KEY, MSG91_OTP_TEMPLATE_ID with an ##OTP## variable)
+ *   msg91     SMS through MSG91 (MSG91_AUTH_KEY, MSG91_OTP_TEMPLATE_ID with an ##OTP## variable); SMS_ENABLED=false switches it off
  *   console   prints the code in the server log: development only, ignored in production
  * Blank = no channel, and every feature that asks for a code works without one.
  */
@@ -17,7 +18,7 @@ export type OtpDriver = "whatsapp" | "msg91" | "console";
 export function otpDriver(): OtpDriver | null {
   const driver = (process.env.OTP_DRIVER ?? "").trim().toLowerCase();
   if (driver === "whatsapp") return waCredentials() ? "whatsapp" : null;
-  if (driver === "msg91") return process.env.MSG91_AUTH_KEY && process.env.MSG91_OTP_TEMPLATE_ID ? "msg91" : null;
+  if (driver === "msg91") return channelOn("SMS_ENABLED") && process.env.MSG91_AUTH_KEY && process.env.MSG91_OTP_TEMPLATE_ID ? "msg91" : null;
   if (driver === "console") return process.env.NODE_ENV === "production" ? null : "console";
   return null;
 }

@@ -4,7 +4,7 @@ import { ArrowDownTrayIcon, CheckBadgeIcon, ClockIcon, FunnelIcon, XCircleIcon }
 import { formatDay } from "@/lib/dates";
 import { getSettings } from "@/modules/settings/service";
 import { requireStaff } from "@/modules/team/access";
-import { pipelineFromParam } from "@/modules/crm/labels";
+import { BRIDAL_PIPELINE_ON, pipelineFromParam } from "@/modules/crm/labels";
 import { RANGE_PRESETS, formatMinutes, reportRange, type BreakdownRow } from "@/modules/crm/report-math";
 import { enquiryReport } from "@/modules/crm/reports";
 import { ButtonLink, Card, Input, PageHeader, Select, cx } from "@/components/ui";
@@ -78,7 +78,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/en
         actions={<ButtonLink href={`/admin/enquiries/reports/export?${qs({})}`} variant="secondary" icon={ArrowDownTrayIcon}>Export CSV</ButtonLink>}
       />
       <ClusterLayout items={enquiriesNav(me)}>
-        {settings.feature_parlour && <PipelineSwitch current={pipeline} href={(p) => `/admin/enquiries/reports?${new URLSearchParams({ range: range.preset, ...(p === "PARLOUR" && { pipeline: "bridal" }) })}`} />}
+        {BRIDAL_PIPELINE_ON && settings.feature_parlour && <PipelineSwitch current={pipeline} href={(p) => `/admin/enquiries/reports?${new URLSearchParams({ range: range.preset, ...(p === "PARLOUR" && { pipeline: "bridal" }) })}`} />}
         <form className="flex flex-wrap items-end gap-2 text-sm">
           {bridal && <input type="hidden" name="pipeline" value="bridal" />}
           <Select name="range" defaultValue={range.preset} aria-label="Period" className="w-auto">

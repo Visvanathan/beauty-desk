@@ -6,7 +6,7 @@ import { runCrmSchedule } from "@/modules/crm/schedule";
  * The enquiry schedule: the counsellors' morning list and old-code clean-up.
  * Call it every 15 minutes with the CRON_SECRET from .env (README → Schedule):
  *   curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-site/api/cron/crm
- * The background worker (BullMQ) replaces this in a later phase; until then any cron works.
+ * Any cron (or uptime pinger) that can send the header works.
  */
 async function run(req: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();

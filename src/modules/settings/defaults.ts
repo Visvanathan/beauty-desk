@@ -18,10 +18,10 @@ export const SETTING_DEFAULTS = {
   store_font: "mukta",
   since: null as number | null,
   owner_name: "",
-  mobile: "+91 90000 00000",
+  mobile: "+91 73587 20104",
   office_phone: "",
   whatsapp: "919000000000",
-  email: "hello@example.com",
+  email: "info@branzia.app",
   gstin: "",
   address: "12, Main Road, Demo City, Tamil Nadu 600001",
   map_url: "",
@@ -185,6 +185,12 @@ export const SETTING_DEFAULTS = {
   /** gift vouchers sold on a bill can be used for this many days */
   parlour_voucher_days: 365,
   /** the message offered on the Marketing page; {name} becomes the client's first name */
+  /** online booking calendar: first and last start time, slot length (minutes), weekdays closed (0 = Sunday), how far ahead */
+  book_open_time: "10:00",
+  book_last_time: "19:00",
+  book_slot_minutes: "30",
+  book_closed_days: [] as string[],
+  book_days_ahead: 60,
   parlour_marketing_message: "Hi {name}, we miss you at the salon! Come back this month and get 15% off any service. Reply to book.",
 
   // ── Features (switch whole areas on or off) ──

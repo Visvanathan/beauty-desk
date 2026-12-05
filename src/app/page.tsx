@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRightIcon, CheckIcon, PlusIcon, StarIcon } from "@heroicons/react/24/solid";
+import { ArrowRightIcon, PlusIcon, StarIcon } from "@heroicons/react/24/solid";
+import { dateOnly, formatDay, todayIso } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { getSettings } from "@/modules/settings/service";
-import { HOME, IMAGES } from "@/content/site";
+import { HOME, SITE_IMAGES } from "@/content/site";
 import { btn, btnOutline, container, CourseCard, Eyebrow, Photo, PublicShell, SectionHead } from "@/components/public-site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings();
   return { title: `${settings.academy_name} · Professional beauty courses`, description: settings.tagline };
 }
+
+const gold = "text-[#e6c27f]";
 
 const stars = (
   <span className="flex gap-0.5 text-amber-500" aria-label="5 out of 5">
@@ -26,75 +30,57 @@ export default async function HomePage() {
     select: { id: true, name: true, slug: true, summary: true, durationValue: true, durationUnit: true, fee: true, image: true, level: true, category: { select: { name: true } } },
   });
 
+  const batches = await db.batch.findMany({
+    where: { status: { in: ["PLANNED", "OPEN"] }, startDate: { gte: dateOnly(todayIso(settings.timezone)) }, course: { status: "PUBLISHED" } },
+    orderBy: { startDate: "asc" },
+    take: 4,
+    select: { id: true, name: true, startDate: true, capacity: true, course: { select: { name: true, slug: true } }, _count: { select: { enrolments: { where: { status: { in: ["ACTIVE", "ON_HOLD"] } } } } } },
+  });
+
   return (
     <PublicShell settings={settings} cta>
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute -left-40 top-20 size-[32rem] rounded-full bg-accent/60 blur-3xl" />
-        <div className={`${container} relative grid items-center gap-14 py-14 lg:grid-cols-[1.05fr_.95fr] lg:py-24`}>
-          <div>
-            <Eyebrow>{HOME.eyebrow}</Eyebrow>
-            <h1 className="mt-6 font-serif text-[clamp(3.2rem,7vw,5.75rem)] font-semibold leading-[.95] tracking-tight text-secondary">
-              {HOME.title[0]}<br /><em className="font-medium text-primary">{HOME.title[1]}</em>
+      {/* Hero: one full-width static photo (SITE_IMAGES.hero) with the headline over it */}
+      <section className="relative isolate flex min-h-[calc(100svh-104px)] flex-col justify-end overflow-hidden bg-secondary lg:min-h-[46rem]">
+        {/* Mobile: the photo fills the top and the text sits below it. Desktop: the photo fills the section. */}
+        <div className="absolute inset-x-0 top-0 -z-10 h-[58%] lg:inset-0 lg:h-full">
+          <Image
+            src={SITE_IMAGES.hero}
+            alt="A bride in traditional bridal makeup and jewellery"
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-[60%_center]"
+          />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-secondary via-secondary/30 to-transparent lg:bg-gradient-to-r lg:from-secondary/95 lg:via-secondary/55 lg:to-transparent" />
+        </div>
+        <div className={`${container} flex flex-1 items-end pb-12 pt-[52svh] lg:items-center lg:py-24`}>
+          <div className="max-w-xl">
+            <p className={`inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[.24em] ${gold}`}>
+              <span className="h-px w-8 bg-current" />{HOME.eyebrow}
+            </p>
+            <h1 className="mt-6 font-serif text-[clamp(3rem,6.5vw,5.5rem)] font-semibold leading-[.95] tracking-tight text-white">
+              {HOME.title[0]}<br /><em className={`font-medium ${gold}`}>{HOME.title[1]}</em>
             </h1>
-            <p className="mt-7 max-w-xl text-lg leading-8 text-muted">{HOME.intro}</p>
+            <p className="mt-7 max-w-lg text-lg leading-8 text-white/80">{HOME.intro}</p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Link href="/courses" className={btn}>Explore courses <ArrowRightIcon className="size-4" /></Link>
-              <Link href="/enquiry" className={btnOutline}>Book a free demo</Link>
+              <Link href="/enquiry" className="inline-flex items-center justify-center gap-2 rounded-full border border-white/40 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white hover:text-secondary">Book a free demo</Link>
             </div>
-            <div className="mt-10 flex items-center gap-4">
-              <div className="flex -space-x-3">
-                {["P", "A", "M", "R"].map((l, i) => (
-                  <span key={l} className={`grid size-10 place-items-center rounded-full border-2 border-surface text-sm font-semibold text-secondary ${["bg-[#ead4c5]", "bg-[#d8dccb]", "bg-[#e8c2b0]", "bg-[#d9cfe0]"][i]}`}>{l}</span>
-                ))}
-              </div>
-              <div>
-                {stars}
-                <p className="mt-1 text-sm text-muted">Loved by 2,500+ graduates</p>
-              </div>
-            </div>
-          </div>
-          <div className="relative mx-auto w-full max-w-lg">
-            <Photo src={IMAGES.hero} className="aspect-[4/5] rounded-t-[999px] rounded-b-[2rem] shadow-pop" />
-            <div className="absolute -left-4 bottom-10 rounded-2xl bg-card p-4 shadow-lift sm:-left-10">
-              <p className="font-serif text-3xl font-semibold text-secondary">12</p>
-              <p className="text-xs font-medium text-muted">students per batch, max</p>
-            </div>
-            <div className="absolute -right-3 top-12 flex items-center gap-3 rounded-2xl bg-card p-4 shadow-lift sm:-right-8">
-              <span className="grid size-10 place-items-center rounded-full bg-accent text-primary"><CheckIcon className="size-5" /></span>
-              <p className="text-sm leading-5 text-secondary"><b>Pro kit included</b><br /><span className="text-muted">with career courses</span></p>
+            <div className="mt-9 flex items-center gap-3 text-sm text-white/75">
+              {stars}<span>Loved by 2,500+ graduates</span>
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Stats */}
-      <section className="border-y border-line bg-card">
-        <dl className={`${container} grid grid-cols-2 gap-8 py-10 lg:grid-cols-4`}>
-          {HOME.stats.map((s) => (
-            <div key={s.label} className="text-center lg:text-left">
-              <dt className="sr-only">{s.label}</dt>
-              <dd className="font-serif text-4xl font-semibold text-secondary sm:text-5xl">{s.value}</dd>
-              <dd className="mt-1 text-sm text-muted">{s.label}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      {/* Crafts */}
-      <section className={`${container} py-20 lg:py-28`}>
-        <SectionHead eyebrow="What you can learn" title={<>Four crafts. <em className="text-primary">One studio.</em></>} intro="Start with one discipline or combine them into a complete beauty career. Every programme mixes technique, product knowledge and client care." />
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {HOME.crafts.map((c) => (
-            <Link key={c.title} href="/courses" className="group">
-              <Photo src={c.image} shade className="aspect-[3/4] rounded-3xl transition duration-500 group-hover:shadow-lift">
-                <div className="absolute inset-x-0 bottom-0 p-6 text-white">
-                  <h3 className="font-serif text-2xl font-semibold">{c.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-white/85">{c.text}</p>
-                </div>
-              </Photo>
-            </Link>
-          ))}
+        <div className="border-t border-white/15 bg-secondary/40 backdrop-blur-sm">
+          <dl className={`${container} grid grid-cols-2 gap-6 py-7 lg:grid-cols-4`}>
+            {HOME.stats.map((s) => (
+              <div key={s.label}>
+                <dt className="sr-only">{s.label}</dt>
+                <dd className={`font-serif text-3xl font-semibold sm:text-4xl ${gold}`}>{s.value}</dd>
+                <dd className="mt-1 text-xs font-medium uppercase tracking-wider text-white/70">{s.label}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
@@ -114,9 +100,45 @@ export default async function HomePage() {
         </section>
       )}
 
+      {/* Upcoming batches (Admin → Batches: planned or open, starting from today) */}
+      {batches.length > 0 && (
+        <section className={`${container} py-20 lg:py-28`}>
+          <SectionHead
+            eyebrow="Upcoming batches"
+            title={<>Your seat is <em className="text-primary">waiting.</em></>}
+            intro="Batches stay small, so seats go quickly. Reserve yours with a free demo class."
+            action={<Link href="/enquiry" className={btn}>Reserve a seat <ArrowRightIcon className="size-4" /></Link>}
+          />
+          <ul className="divide-y divide-line border-y border-line">
+            {batches.map((b) => {
+              const left = Math.max(0, b.capacity - b._count.enrolments);
+              const timing = /weekend/i.test(b.name) ? "Weekend batch" : /weekday/i.test(b.name) ? "Weekday batch" : "Batch";
+              return (
+                <li key={b.id}>
+                  <Link href={`/courses/${b.course.slug}`} className="group grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2 py-6 sm:grid-cols-[auto_1fr_auto_auto]">
+                    <span className="row-span-2 grid w-20 place-items-center rounded-2xl bg-accent py-3 text-center sm:row-span-1">
+                      <span className="font-serif text-3xl font-semibold leading-none text-secondary">{b.startDate.getUTCDate()}</span>
+                      <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-primary">{b.startDate.toLocaleString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" })}</span>
+                    </span>
+                    <span>
+                      <span className="block font-serif text-2xl font-semibold text-secondary transition group-hover:text-primary">{b.course.name}</span>
+                      <span className="text-sm text-muted">{timing} · starts {formatDay(b.startDate, { weekday: true })}</span>
+                    </span>
+                    <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${left <= 3 ? "bg-primary/10 text-primary" : "bg-card text-secondary ring-1 ring-line"}`}>
+                      {left === 0 ? "Batch full" : `${left} seat${left === 1 ? "" : "s"} left`}
+                    </span>
+                    <ArrowRightIcon className="hidden size-5 text-secondary transition group-hover:translate-x-1 group-hover:text-primary sm:block" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {/* Why us */}
       <section className={`${container} grid items-center gap-14 py-20 lg:grid-cols-2 lg:py-28`}>
-        <Photo src={IMAGES.studio} className="aspect-[5/4] rounded-[2rem]" />
+        <Photo src={SITE_IMAGES.studio} className="aspect-[5/4] rounded-[2rem]" />
         <div>
           <Eyebrow>Why students choose us</Eyebrow>
           <h2 className="mt-4 font-serif text-4xl font-semibold leading-[1.05] text-secondary sm:text-5xl">Confidence comes from <em className="text-primary">doing.</em></h2>

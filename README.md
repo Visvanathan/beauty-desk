@@ -4,9 +4,9 @@
 
 One system for enquiries, admissions, students, courses, batches, trainers, attendance, fees, certificates, online course sales, a parlour, and a founder dashboard. Each academy gets its own installation. Name, logo, colours, courses, fees and rules are all changed from the admin panel, with no code changes.
 
-**Sign-in:** staff use the web dashboard with their academy email and password. Students sign in to their portal with a phone code or password. Regular appointment clients sign in with a phone code to see their appointments and bills. Nothing on the site is signed in to by scanning a code.
+**Sign-in:** staff use the web dashboard with their academy email and password. Students sign in to their portal with a phone code or password. Regular clients sign in with their phone number and a password given at the front desk (or a phone code, once SMS or WhatsApp is set up) to see their appointments and bills. Nothing on the site is signed in to by scanning a code.
 
-> **Status:** Phases 1–9 and a lean Phase 13 (appointments) are built (see the [build plan](#build-plan)); Phases 12, 14 and 15 are planned. This README is the feature list and the build plan. It is built on the same stack and the same patterns as **the E-Commerce project** (`../E-Commerce`), and large parts are copied from it (sign-in, roles, settings, Razorpay, WhatsApp sending, worker, mobile app API, AI assistant). The database is seeded with **dummy data for a general beauty academy**, not one particular business.
+> **Status:** Phases 1–9 and a lean Phase 13 (bookings) are built (see the [build plan](#build-plan)); Phases 12, 14 and 15 are planned. This README is the feature list and the build plan. It is built on the same stack and the same patterns as **the E-Commerce project** (`../E-Commerce`), and large parts are copied from it (sign-in, roles, settings, Razorpay, WhatsApp sending, mobile app API, AI assistant). The database is seeded with **dummy data for a general beauty academy**, not one particular business.
 
 ---
 
@@ -19,7 +19,7 @@ One system for enquiries, admissions, students, courses, batches, trainers, atte
 | [docs/modules/02-online-learning.md](docs/modules/02-online-learning.md) | Course catalogue, online payments, recorded lessons, student portal, quizzes, practical assignments, completion certificates |
 | [docs/modules/03-enquiries-crm.md](docs/modules/03-enquiries-crm.md) | Website, phone and walk-in enquiries, lead pipeline, follow-ups, counsellors, conversion to admission |
 | [docs/modules/05-founder-dashboard.md](docs/modules/05-founder-dashboard.md) | Admissions, revenue, pending fees, course performance, expenses, reports, daily summary |
-| [docs/modules/06-parlour-salon.md](docs/modules/06-parlour-salon.md) | Parlour side: services, clients, appointments, billing with GST, packages, memberships, gift vouchers, client marketing, bridal bookings |
+| [docs/modules/06-parlour-salon.md](docs/modules/06-parlour-salon.md) | Bookings: services, clients, appointments, website booking, billing with GST, packages, memberships, gift vouchers, client marketing |
 | [docs/DATABASE.md](docs/DATABASE.md) | Every table, grouped by area, with key fields and rules |
 | [docs/API.md](docs/API.md) | Routes: public pages, student portal, admin panel, mobile app API, webhooks |
 
@@ -41,15 +41,15 @@ Same as the E-Commerce project.
 | Emails | Nodemailer (any SMTP server) with branded HTML templates |
 | WhatsApp | WhatsApp Cloud API, outgoing templates only: phone codes, fee reminders, receipts, attendance alerts (copied from the E-Commerce project) |
 | PDFs | `@react-pdf/renderer`: fee receipts, certificates, ID cards, reports |
-| Background jobs and schedules | BullMQ + Redis, run by a separate worker process |
+| Scheduled work | `/api/cron/*` routes called by the server's crontab (no queue, no Redis, no second process) |
 | Phone alerts | Firebase Cloud Messaging (FCM) |
 | Charts | Recharts |
 | AI assistant | MCP server (`@modelcontextprotocol/sdk`), read-only |
 | File storage | Local disk (`storage/uploads`), private files served only after a permission check |
 | Tests | Vitest (unit) and Playwright (browser) |
-| Hosting | VPS with PM2 (website + worker), nginx and HTTPS. Vercel only for a public demo. |
+| Hosting | VPS with PM2 (website), nginx and HTTPS. Vercel only for a public demo. |
 
-**Architecture:** a modular monolith, like the E-Commerce project. One Next.js app, each business area in its own module under `src/modules`, and a background worker as the only second process.
+**Architecture:** a modular monolith, like the E-Commerce project. One Next.js app, each business area in its own module under `src/modules`. There is no second process: scheduled work runs from cron routes in the same app.
 
 ---
 
@@ -76,7 +76,7 @@ Both kinds of student use the same student portal and the same certificate verif
 
 ### 0. Sign-in and devices
 - **The web dashboard is the primary screen.** Staff sign in to the admin panel with their academy email and password. The dashboard is not a mobile-first app and is never opened from a phone.
-- **Students and clients** sign in with a one-time code sent to their phone, or with a student password. No second device is needed.
+- **Students** sign in with a one-time code sent to their phone, or with a student password. **Booking clients** sign in with their phone number and the password staff set on their client profile, or a phone code when SMS or WhatsApp is set up. No second device is needed.
 - **Mobile app pairing (planned):** after signing in to the web dashboard, a staff member pairs the separate staff app from the dashboard. The app is for daily staff work (classes, attendance, follow-ups); it does not open the admin dashboard.
 - **Signed-in devices list** for every user, with **sign out this device** and **sign out everywhere**. Online students can be limited to 2 devices so logins aren't shared.
 - **ID cards** carry a photo and validity dates (PDF, ready to print).
@@ -95,7 +95,8 @@ Both kinds of student use the same student portal and the same certificate verif
 - **Certificates:** template designer (background image and field positions), automatic numbering, rules (attendance %, assessment pass, fees cleared), bulk generate for a batch, PDF with a verification link, send on WhatsApp and email
 
 ### 2. Online Learning and course sales
-- **Public website:** home, course catalogue, course pages (curriculum, trainer, preview lessons, reviews, FAQ), about, contact, gallery of student work, policies. SEO and schema for courses.
+- **Public website:** home (with upcoming batches), course catalogue, course pages (curriculum, trainer, preview lessons, reviews, FAQ), trainers, about, contact (with a Google map), policies. When Bookings is on, a **Services** page (each service card books that service) and a services half in the gallery. SEO and schema for courses.
+- **Photos:** brand photos (home hero, studio, about story, login panel) are files in `public/images/site/`; swap one by replacing the file with one of the same name. Every other photo (courses, services, packages, trainers, service staff) is uploaded in the admin panel, and the **gallery** is built from those uploads.
 - **Buy a course online** with Razorpay, coupons and GST invoice. Free courses and lead-magnet mini-courses.
 - **Student portal** (works as an installable phone app, PWA): my courses, lessons, progress, notes, quizzes, assignments, certificates, fees and receipts, timetable, attendance
 - **Recorded lessons:** video (protected streaming, watermark with the student's name and phone), PDF notes. Drip release by day. Resume where you left off.
@@ -107,7 +108,8 @@ Both kinds of student use the same student portal and the same certificate verif
 - **Reviews and ratings** after completion
 
 ### 3. Enquiry and customer management (CRM)
-- **One list of every enquiry**, from the website form, phone calls, walk-ins, referrals and CSV import
+Enquiries are for **courses only**. Booking requests from the website go straight into Bookings (area 6), not into Enquiries.
+- **One list of every enquiry**, from the website form (`/enquiry`), phone calls, walk-ins, referrals and CSV import
 - **Duplicate check** by phone number: a returning person joins their existing lead
 - **Pipeline:** New → Contacted → Interested → Visit / demo booked → Visited → Negotiating → Admitted or Lost (with a reason). Board and list views.
 - **Counsellors:** assign by hand or round robin; each sees their own leads
@@ -130,14 +132,15 @@ The academy and parlour don't sell beauty products, so there is no inventory, st
 - **AI assistant:** ask Claude or ChatGPT "how many admissions this month?" or "who has fees overdue?" (read-only)
 - **Parlour numbers** sit next to the academy's: service revenue, stylist sales, client retention, package liability
 
-### 6. Appointments (parlour)
-For academies that also run a parlour, or parlours on their own. Switch it off if not needed. In the admin panel it is called **Appointments**, and the people who do the work are **Staff**.
-- **Services:** name, price and duration (the duration sets the appointment's end time)
-- **Appointments:** one day's list, book by phone (new clients are added on the spot), pick a staff member or "Any", double bookings of the same staff refused, cancel, no-show
-- **Bills:** from an appointment or a walk-in, extra services, a discount within the role's limit, paid by cash, UPI or card; print in **A5 or 80 mm** (thermal). **GST** is optional (Settings → Appointments: rate, and whether prices include it); a bill with GST prints as a tax invoice with CGST and SGST.
-- **Clients:** list and profile with visit and bill history
+### 6. Bookings
+For academies that also offer beauty services to clients, or service businesses on their own. Switch it off if not needed (Settings → Features). In the admin panel it is called **Bookings** (`/admin/bookings`; old `/admin/parlour` links redirect there), and the people who do the work are **Staff**.
+- **Services:** name, price, offer price, duration (the duration sets the appointment's end time) and a photo
+- **Bookings:** **requests from the website** at the top, each with **Confirm** or **Decline**; then one day's list: book by phone (new clients are added on the spot), pick a staff member or "Any", double bookings of the same staff refused, cancel, no-show
+- **Bills:** from an appointment or a walk-in, extra services, a discount within the role's limit, paid by cash, UPI or card; print in **A5 or 80 mm** (thermal). **GST** is optional (Settings → Bookings: rate, and whether prices include it); a bill with GST prints as a tax invoice with CGST and SGST.
+- **Clients:** list and profile with visit and bill history; staff can set a **password** for a regular client's website login
 - **Stylist login:** a Stylist sees only their own appointments, with no billing or client details
-- **Website:** **guest booking** at `/book` and a **regular-client login** (phone code) with My appointments and My bills; every booking request lands in Enquiries (Appointments pipeline), and "Book appointment" on the enquiry books it and marks the enquiry won. Staff ticked "Show on the website" appear under **Meet our team** on the Services page, with a photo and short bio.
+- **Website booking** at `/book` (or from a service card on `/services`): the client picks a service, a day on the calendar and one of the times offered. Times come from Settings → Bookings → **Online booking** (first and last time, every 15 / 30 / 60 minutes, closed weekdays, how many days ahead); today's past times are hidden. Guests type their name and phone (a new client is made by phone); signed-in clients don't. The request waits in Bookings as **Requested** until staff confirm it. **Regular-client login** (`/login?as=client`) shows My appointments and My bills.
+- **Meet our team:** staff ticked "Show on the website" appear on the Services page, with a photo and short bio.
 - **Packages and memberships:** a package is a number of sessions of one service (e.g. 6 facials for ₹4,500); a membership gives a % off every service (e.g. ₹2,000 a year for 15% off). Both are sold on a bill and valid for a set number of days. On the client's next bill the membership discount is taken automatically and "Use 1 session" takes a package session at ₹0.
 - **Gift vouchers:** sold on a bill for any amount; the code is printed on the bill. Anyone with the code can pay with it until the balance or the date runs out.
 - **Client marketing:** pick a group (not seen for 30–180 days, membership ending soon, package sessions left, everyone) and a message; each client's row opens WhatsApp with the message ready to send. Nothing is sent automatically.
@@ -146,7 +149,8 @@ For academies that also run a parlour, or parlours on their own. Switch it off i
 - **Roles and permissions:** Owner, Manager, Counsellor, Front desk, Accountant, Trainer, Stylist, Receptionist, plus custom roles. A grid of sections × abilities, as in the E-Commerce project.
 - **Emails, WhatsApp messages and phone alerts** for every key event, each switchable in Settings
 - **Mobile app API** (`/api/app/*`) for an Expo app for staff and trainers
-- **Feature switches:** hide online learning, the parlour, WhatsApp or the AI assistant for a business that doesn't use them. A parlour with no academy can switch off the academy areas.
+- **Feature switches:** hide online learning, Bookings, WhatsApp or the AI assistant for a business that doesn't use them. A business with no academy can switch off the academy areas.
+- **Channel switches** in `.env`: `MAIL_ENABLED`, `WHATSAPP_ENABLED` and `SMS_ENABLED` (`false` switches that channel off everywhere, even with its keys filled in)
 - **Two languages:** English plus one optional second language (for example Tamil or Hindi) on the public site and student portal
 - **Audit log** of sensitive actions: fee edits, discounts, refunds, deletions, permission changes
 
@@ -173,7 +177,7 @@ src/
 │   ├── (site)/             public website: home, courses, course page, checkout, enquiry, gallery, about, contact, policies
 │   ├── verify/             public certificate and receipt verification
 │   ├── portal/             student portal (PWA): courses, lessons, attendance, fees, certificates
-│   ├── book/               parlour online booking and manage booking
+│   ├── services/  book/    services page and online booking
 │   ├── login/              student sign-in: phone OTP, password
 │   ├── admin/              admin panel (staff and trainers)
 │   ├── api/
@@ -187,20 +191,23 @@ src/
 │   ├── learning/  video/  quizzes/  assignments/  storefront/  coupons/
 │   ├── crm/  whatsapp/
 │   ├── expenses/
-│   ├── parlour/
+│   ├── parlour/  clients/  bookings, bills, packages; booking clients
 │   ├── insights/  reports/  notifications/  mobile/  ai/  audit/
 ├── components/             shared UI
-├── lib/                    db (prisma), auth, storage, money, dates, i18n
-└── worker/                 BullMQ worker and schedules
+├── content/                site text and static brand photo paths (site.ts)
+├── lib/                    db (prisma), auth, storage, money, dates, mail, channel switches, i18n
+public/images/
+├── site/                   brand photos (replace a file to change it)
+└── demo/                   photos for the demo courses, services and staff
 prisma/
 ├── schema.prisma
-├── migrations/
+├── migrations/             includes *_demo_photos (fills only empty photo fields on demo records)
 └── seed/                   dummy academy data
 tests/
 ├── unit/                   Vitest: business rules
 └── e2e/                    Playwright: sign-in, admission, fee payment, course purchase
 docs/                       these documents
-ecosystem.config.cjs        PM2: website + worker
+ecosystem.config.cjs        PM2: website
 ```
 
 ---
@@ -212,7 +219,7 @@ Each phase ends with working screens, seeded demo data and tests for its busines
 - [x] **Phase 1, foundation:** new Next.js 16 app with the E-Commerce project setup (Prisma 7, Tailwind 4, Zod, ESLint, Vitest). Copy and adapt `lib/auth`, `lib/db`, `lib/storage`, `lib/mail`, `lib/rate-limit`, `lib/crypto`, settings, team (staff, roles, permissions grid), admin layout and navigation, profile, audit log. Branches and the academy settings page. Seed: Owner admin, roles, one branch.
 - [x] **Phase 2, sign-in and sessions:** email + password sign-in for **staff** on the web dashboard; phone OTP and password sign-in for **students**; phone-code sign-in for **parlour clients** (`/login`, `/login?as=client`). **My devices** in Admin → Profile and the portal (sign out one or everywhere else). Settings → **Sign-in** (student sign-in options, session length). Parlour **clients** table (early) with phone-code sign-in and a client home in the portal. Rate limits, audit events, clean-up in the 15-minute schedule. **The admin panel is never opened from the mobile app**; a separate staff app is paired from the dashboard later (Phase 14). *Moved to their phases:* staff phone OTP (when asked for), mobile app pairing (Phase 14), IP → city (`GEOIP_DB_PATH`).
 - [x] **Phase 3, courses and timetable:** course categories, courses (syllabus, fee, GST, kit link, certificate rules), trainers, classrooms, holidays, batches with timetable and automatic class sessions, reschedule and cancel. Seed: 8 demo courses (bridal makeup, HD makeup, hairstyling, nail art, skin care, saree draping, self-makeup, pro makeup artist diploma) with batches.
-- [x] **Phase 4, enquiries (CRM, manual part):** leads, website enquiry form (`/enquiry`), pipeline board and list, counsellor assignment (round robin, by branch or manual; away dates), follow-ups with today's list, tasks, notes and call log, duplicate check and merge, lost reasons with a "try again on" date. Settings → Enquiries for stages, sources, lost reasons and the form text. Seed: 120 demo leads, a second counsellor. Then completed: **CSV import** (column mapping, skip or update duplicates, up to 2,000 rows a file), **convert to admission**, **CRM reports** (funnel, by source / counsellor / course, lost reasons, first-response time, CSV export), the **bridal & events pipeline** (its own stages, event date, venue, quote and advance; public form at `/enquiry/bridal`), an **optional phone code on the enquiry form** (WhatsApp, MSG91 or console; off until switched on), and the counsellors' morning list. Seed: 12 demo bridal enquiries.
+- [x] **Phase 4, enquiries (CRM, manual part):** leads, website enquiry form (`/enquiry`), pipeline board and list, counsellor assignment (round robin, by branch or manual; away dates), follow-ups with today's list, tasks, notes and call log, duplicate check and merge, lost reasons with a "try again on" date. Settings → Enquiries for stages, sources, lost reasons and the form text. Seed: 120 demo leads, a second counsellor. Then completed: **CSV import** (column mapping, skip or update duplicates, up to 2,000 rows a file), **convert to admission**, **CRM reports** (funnel, by source / counsellor / course, lost reasons, first-response time, CSV export), the **bridal & events pipeline** (its own stages, event date, venue, quote and advance; public form at `/enquiry/bridal`), an **optional phone code on the enquiry form** (WhatsApp, MSG91 or console; off until switched on), and the counsellors' morning list. *Later switched off:* the bridal & events pipeline and `/enquiry/bridal` are gone from the site; Enquiries is for courses only and booking requests come in through `/book` into Bookings (the pipeline code stays behind `BRIDAL_PIPELINE_ON` in `src/modules/crm/labels.ts`, off). The demo bridal enquiries are no longer seeded.
 - [x] **Phase 5, admissions and students:** admission form (from a lead or walk-in) with fee plan, kit and a discount within the role's limit, admission number per branch and financial year; **photo and ID proof** (only the last 4 kept, shown masked); **documents checklist** from Settings → Admissions (uploaded or "to collect", verify, private files for staff only); **consent** (terms and refund policy in full, signature on screen or on paper, terms version recorded); students list with status and "documents to collect" filters; **student profile** with Overview, Documents, Timeline and Portal & ID card tabs; **status changes** (on hold with return date, completed, dropped with reason, alumni; enrolments follow, sessions end); **batch transfer** within the same course; **admission slip** (A4 / A5, with timetable and fee due dates); **ID card** (credit-card size, front and back, reissue revokes the old card); student **portal sign-in by phone + code** (password kept as a fallback), ID card in the portal, sign out. Seed: 16 demo students from the admitted enquiries. *Moved to later phases:* receipt and first payment (Phase 6), upgrade with fee difference and make-up classes (Phase 6 / 7), bulk ID card printing and the remaining list filters (fee status, attendance) once fees and attendance exist, draft admissions.
 - [x] **Phase 6, fees and payments:** a **fee plan with instalments** per enrolment, made from the frozen fee terms at admission (existing enrolments were backfilled by the migration); **first payment at admission** with its receipt; **discounts above the role's limit wait for approval** (the admission is a draft that takes no seat; the approver can give the amount asked, less, or none); **collect fee** screen (search by name, phone or admission number), allocation to the oldest instalment first or chosen by hand, **overpayment kept as credit** and usable as a payment mode; **receipts** numbered per branch and financial year (`MAIN/R/26-27/00042`) with the GST break-up (CGST + SGST, or IGST for another state), balance left, next due date and a **verification link** (`/verify/receipt/<code>`); **void** with a reason (number kept, marked VOID); **refunds** with their own numbered note, from fees paid or from credit, with the refund policy shown; **late fee** (none / once / per day with a cap, never for students on hold, waivable with a reason); **dues list** with ageing and a WhatsApp reminder per row; **payments list** with totals per mode and CSV export; **cash book and day close** (the desk counts, the accountant confirms, differences logged); **Razorpay payment links** from the fee page, the portal's **Pay now** and reminders, recorded by the return URL or the **webhook** (`/api/webhooks/razorpay`); **WhatsApp fee reminders** (-3, 0, 3, 7, 15 days, off until switched on) and receipts by email / WhatsApp; **course upgrade** with the fee difference as a new instalment; transfers and upgrades recorded in `enrolment_changes`; **fee page in the student portal**; Fees tab on the student profile, fee column and "fees overdue" filter on the students list. Settings → Fees. Seed: fee plans and 10 demo payments. Like the slip and ID card, receipts and refund notes are print pages (print or save as PDF), not generated PDF files. *Moved to later phases:* custom plans typed by the desk, referral rewards, Razorpay refunds through the API (refund in the Razorpay dashboard, then record it), bulk reminders from the dues list, the dashboard's fee widgets (Phase 12).
 - [x] **Phase 7, attendance:** a register screen for each class session, manual marks with checks (enrolled, within the class window), leave requests (approve/decline, desk recording), attendance % and absent / low-attendance alerts from `/api/cron/attendance`. Unit tests for the rules in `tests/unit/attendance.test.ts`.
@@ -221,7 +228,7 @@ Each phase ends with working screens, seeded demo data and tests for its busines
 - ~~**Phase 10, inventory and operations**~~ **removed:** no beauty products are sold, so there are no items, stock, suppliers, purchases or desk sales. Phase numbers below are kept so references stay valid.
 - ~~**Phase 11, Instagram and WhatsApp**~~ **removed:** no Instagram or Facebook, no WhatsApp inbox and no automations. WhatsApp only sends templates (phone codes, fee reminders, receipts, attendance alerts), already built in Phases 2, 6 and 7. Phase numbers below are kept so references stay valid.
 - [ ] **Phase 12, founder dashboard and reports:** expenses with categories and bills, trainer payouts, dashboard widgets, every report in [05-founder-dashboard.md](docs/modules/05-founder-dashboard.md), CSV / PDF export, daily WhatsApp summary.
-- [x] **Phase 13, appointments (lean):** **services** (price, duration), **appointments** by day with staff, clash check, cancel and no-show; **bills** from an appointment or walk-in with a discount within the role's limit, cash / UPI / card, printed in A5 or 80 mm (bill number `P-<id>`, no GST); **clients** with their history; the **Stylist** role sees only their own appointments; **guest booking** at `/book` and **regular-client login** with My appointments and My bills, both tracked in Enquiries (Appointments pipeline), where "Book appointment" books it and marks the enquiry won; staff shown on the website (**Meet our team** on `/services`, photo and bio from Team → Staff). Seed: 11 services, 8 clients, a week of billed appointments and the next few days' bookings. Unit tests in `tests/unit/parlour.test.ts`. Then added: **GST on bills** (optional), **packages**, **memberships**, **gift vouchers** and **client marketing** (Appointments → Packages and → Marketing; Settings → Appointments).
+- [x] **Phase 13, bookings (lean):** **services** (price, offer price, duration, photo), **appointments** by day with staff, clash check, cancel and no-show; **bills** from an appointment or walk-in with a discount within the role's limit, cash / UPI / card, printed in A5 or 80 mm (bill number `P-<id>`); **clients** with their history and an optional login password; the **Stylist** role sees only their own appointments; **regular-client login** with My appointments and My bills; staff shown on the website (**Meet our team** on `/services`, photo and bio from Team → Staff). Then added: **GST on bills** (optional), **packages**, **memberships**, **gift vouchers** and **client marketing** (Bookings → Packages and → Marketing; Settings → Bookings). Then changed: the admin area is renamed **Bookings** (`/admin/bookings`, old `/admin/parlour` links redirect); **website booking** at `/book` now has a calendar with set times (Settings → Bookings → Online booking) and saves a **Requested** appointment straight into Bookings, where staff confirm or decline it (it no longer goes through Enquiries). Seed: 11 services, 8 clients, a week of billed appointments, the next few days' bookings, 3 website requests waiting, and demo photos for courses, services, plans, the bundle and staff (`public/images/demo/`). Unit tests in `tests/unit/parlour.test.ts`.
 - [ ] **Phase 14, mobile app API and AI assistant:** `/api/app/*` for staff, trainers and stylists (dashboard, today's classes and appointments, attendance, leads and follow-ups, fee collection, billing, push alerts). AI assistant at `/mcp/academy`, copied from the E-Commerce project with academy tools.
 - [ ] **Phase 15, tests and deployment:** Playwright tests (sign-in, admission to receipt, online purchase to first lesson, manual attendance, online booking to paid bill), GitHub Actions, PM2 config and `docs/DEPLOYMENT.md` adapted from the E-Commerce project.
 
@@ -241,7 +248,9 @@ npm run dev                   # website: http://localhost:3000, admin: /admin, s
 
 **Deploying:** `npm run build` builds without touching the database; run `npm run db:deploy` once (or on every release) before starting. `npm run build:deploy` does both in one step. Uploaded files live on local disk unless `UPLOAD_DIR` points at a mounted volume — a serverless host such as Vercel loses them between deploys, so use a persistent volume or object storage for a real academy. Behind a proxy set `TRUSTED_PROXY_HOPS` to the number of proxies you run.
 
-Background work (reminders, late fees, closing registers) runs from the `/api/cron/*` routes below — point the server's crontab at them. A separate BullMQ worker is planned for a later phase.
+**Switching channels off:** set `MAIL_ENABLED=false`, `WHATSAPP_ENABLED=false` or `SMS_ENABLED=false` in `.env` to stop that channel completely (blank or `true` leaves it on; it still needs its keys to send). Everything else keeps working.
+
+Background work (reminders, late fees, closing registers) runs from the `/api/cron/*` routes below — point the server's crontab at them. There is no queue or worker process; emails and WhatsApp messages are sent right after the action that triggers them.
 
 ### Schedule
 
@@ -251,7 +260,7 @@ The counsellors' morning list and the clean-up of old phone codes run from `/api
 */15 * * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-academy.example/api/cron/crm > /dev/null
 ```
 
-It is safe to call more often or from two servers: the morning list goes once a day. The BullMQ worker takes this over in a later phase.
+It is safe to call more often or from two servers: the morning list goes once a day.
 
 Fees run from `/api/cron/fees` once a day (late fees, WhatsApp fee reminders, expired payment links). 10 am suits reminders:
 
@@ -283,6 +292,7 @@ With `DEMO_MODE=true` in `.env` (after `npm run db:seed:demo`), the staff sign-i
 |---|---|---|
 | Owner | `DEMO_ADMIN_EMAIL` (only shown when set) | `DEMO_ADMIN_PASSWORD` from `.env` |
 | Manager, Counsellor, Front desk, Accountant, Trainer, Receptionist, Stylist | `manager@`, `counsellor@`, `desk@`, `accounts@`, `trainer@`, `reception@`, `stylist@example.com` | `demo12345` |
+| Booking client (website, `/login?as=client`) | phone `9000000101` (shown on the login page in demo mode) | `demo12345` |
 
 **Leave `DEMO_MODE` and `ALLOW_DEMO` blank for a real academy.** Nothing about the demo is shown then, and the demo seed should not be run. The demo Owner uses only `DEMO_ADMIN_*`, never the real `ADMIN_*` credentials.
 
@@ -298,5 +308,5 @@ These change the design. The docs assume the **default** in brackets until decid
 4. **Video hosting:** Bunny Stream account, or self-hosted? (Bunny Stream.)
 5. **GST:** is the academy GST-registered, and do all courses carry 18%? (Configurable per course; off by default.)
 6. **OTP channel:** WhatsApp authentication template, SMS (MSG91), or both? (WhatsApp first, SMS fallback.)
-7. **Placement and alumni:** job board, salon tie-ups? (Not in this plan; alumni is only a student status. Alumni can be hired as parlour stylists.)
-8. **Parlour:** does each academy branch have a parlour, and does the parlour need its own client app? (Parlour is a per-branch switch; clients use the same web portal as students.)
+7. **Placement and alumni:** job board, beauty business tie-ups? (Not in this plan; alumni is only a student status. Alumni can be hired as parlour stylists.)
+8. **Bookings:** does each academy branch take bookings, and do booking clients need their own app? (A per-branch "Takes bookings" switch; clients use the same web portal as students.)

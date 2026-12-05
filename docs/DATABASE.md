@@ -64,7 +64,7 @@ Sign-in is email + password for staff, phone OTP or password for students, and p
 | `batches` | courseId, branchId, classroomId, name, startDate, endDate, capacity, status, liveLink | |
 | `batch_trainers` | batchId, trainerId, role (LEAD / ASSISTANT) | |
 | `batch_slots` | batchId, weekday, startTime, endTime | Timetable |
-| `class_sessions` | batchId, date, startAt, endAt, classroomId, trainerId, topicId?, topicCovered, status (SCHEDULED / RESCHEDULED / CANCELLED / DONE), cancelReason, registerOpenedAt, registerClosedAt | Made by the worker |
+| `class_sessions` | batchId, date, startAt, endAt, classroomId, trainerId, topicId?, topicCovered, status (SCHEDULED / RESCHEDULED / CANCELLED / DONE), cancelReason, registerOpenedAt, registerClosedAt | Made from the timetable |
 
 ## CRM
 
@@ -166,7 +166,7 @@ Built (lean Phase 13): `parlour_services`, `parlour_appointments`, `parlour_bill
 | `clients` ✓ (early: name, phone, email, studentId?, blockedAt, lastSeenAt; made for client sign-in, the rest in Phase 13) | name, phone (unique, normalised), gender, dob, anniversary, email, photo, sourceId, tags, skinType, hairType, allergies, preferredStylistId, notes, studentId?, leadId?, photoConsent, whatsappConsent, noShowCount, firstVisitAt, lastVisitAt, lifetimeSpend |
 | `patch_tests` | clientId, product, result, testedAt, validUntil, staffId |
 | `client_photos` | clientId, appointmentId?, kind (BEFORE / AFTER), file |
-| `appointments` | branchId, clientId, startAt, endAt, status (BOOKED / CONFIRMED / CHECKED_IN / IN_SERVICE / DONE / CANCELLED / NO_SHOW), channel (DESK / PHONE / ONLINE / WALK_IN), isClinic, supervisorId?, depositPaymentId?, billId?, notes, cancelReason |
+| `appointments` | branchId, clientId, startAt, endAt, status (REQUESTED from the website Book form / BOOKED / CONFIRMED / CHECKED_IN / IN_SERVICE / DONE / CANCELLED / NO_SHOW), channel (DESK / PHONE / ONLINE / WALK_IN), isClinic, supervisorId?, depositPaymentId?, billId?, notes, cancelReason |
 | `appointment_services` | appointmentId, serviceId, stylistId?, studentEnrolmentId?, stationId, startAt, endAt, price |
 | `parlour_bills` | number, branchId, clientId?, appointmentId?, status (OPEN / PAID / VOID), subtotal, discount, discountReason, gst break-up, total, tip, invoicePdf, closedById, closedAt |
 | `bill_lines` | billId, kind (SERVICE / PACKAGE / MEMBERSHIP / VOUCHER), refId, stylistId?, qty, price, discount, gst, total |
@@ -207,4 +207,4 @@ Built (lean Phase 13): `parlour_services`, `parlour_appointments`, `parlour_bill
 ## Seed (dummy data)
 
 `npm run db:seed` = Owner, built-in roles, one branch, settings defaults, lead stages and sources, expense categories.
-`npm run db:seed:demo` adds: 2 branches, 6 classrooms, 6 trainers, 8 courses (with syllabus, fee plans, certificate templates), 10 batches (past, running, upcoming) with sessions and attendance, 120 leads across all sources and stages, 60 students with fees in every state, online course content with sample videos (local driver), quizzes and graded assignments, 6 months of expenses, a demo parlour (5 stylists, 40 services in 8 categories, 200 clients, 3 months of appointments and bills, packages, memberships, vouchers, a bridal pipeline and two clinic days). It prints the Owner password, a demo trainer, a demo stylist and a demo student phone (OTP printed to the console).
+`npm run db:seed:demo` adds: 2 branches, 6 classrooms, 6 trainers, 8 courses (with syllabus, fee plans, certificate templates), 10 batches (past, running, upcoming) with sessions and attendance, 120 leads across all sources and stages, 60 students with fees in every state, online course content with sample videos (local driver), quizzes and graded assignments, 6 months of expenses, a demo parlour (5 stylists, 40 services in 8 categories, 200 clients, 3 months of appointments and bills, packages, memberships, vouchers, booking requests from the website waiting to be confirmed, and photos from `public/images/demo/`). It prints the Owner password, a demo trainer, a demo stylist and a demo student phone (OTP printed to the console).

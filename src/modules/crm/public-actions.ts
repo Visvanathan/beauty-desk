@@ -5,7 +5,6 @@ import { db } from "@/lib/db";
 import { isIsoDate } from "@/lib/dates";
 import { requestIp } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/rate-limit";
-import { getSettings } from "@/modules/settings/service";
 import { enquiryOtpOn, sendOtp, verifyOtp } from "@/modules/otp/service";
 import { EVENT_TYPES } from "./labels";
 import { normalisePhone } from "./rules";
@@ -46,7 +45,7 @@ export async function sendEnquiryCode(phoneInput: string): Promise<{ ok?: boolea
 }
 
 /**
- * The public enquiry forms: /enquiry and the bridal form at /enquiry/bridal.
+ * The public course enquiry form at /enquiry. (Salon requests use /book and go to Bookings.)
  * Spam guards: a hidden honeypot field, a limit per IP address and per phone number, and (optional)
  * a one-time code to the phone. A phone that already enquired joins its lead.
  */
@@ -62,7 +61,7 @@ export async function submitEnquiry(_s: EnquiryState, fd: FormData): Promise<Enq
   const d = parsed.data;
   const phone = normalisePhone(d.phone)!;
   const bridal = fd.get("kind") === "bridal";
-  if (bridal && !(await getSettings()).feature_parlour) return { error: "Bridal enquiries aren't taken online. Please call us." };
+  if (bridal) return { error: "Please book a service on the Book page." }; // salon requests go through /book into Bookings, not Enquiries
 
   const otpOn = await enquiryOtpOn();
   if (otpOn) {

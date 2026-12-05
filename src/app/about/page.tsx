@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getSettings } from "@/modules/settings/service";
-import { ABOUT, HOME, IMAGES } from "@/content/site";
+import { ABOUT, HOME, SITE_IMAGES } from "@/content/site";
 import { Eyebrow, Photo, PublicCta, PublicSite } from "@/components/public-site";
 
 export const metadata: Metadata = { title: "About us", description: "Who we are and how we teach." };
@@ -10,7 +10,7 @@ export default async function AboutPage() {
   return (
     <PublicSite settings={settings} eyebrow="About the academy" title={ABOUT.title} intro={ABOUT.intro}>
       <section className="grid items-center gap-14 lg:grid-cols-2">
-        <Photo src={IMAGES.salon} className="aspect-[4/3] rounded-[2rem]" />
+        <Photo src={SITE_IMAGES.story} className="aspect-[4/3] rounded-[2rem]" />
         <div>
           <Eyebrow>Our story</Eyebrow>
           <h2 className="mt-4 font-serif text-4xl font-semibold leading-tight text-secondary">Taught by artists who still work with clients.</h2>

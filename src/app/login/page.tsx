@@ -5,7 +5,7 @@ import { getSettings } from "@/modules/settings/service";
 import { otpDriver } from "@/modules/otp/service";
 import { isDemoMode } from "@/lib/demo";
 import { DEMO_CLIENT } from "@/lib/demo-accounts";
-import { IMAGES } from "@/content/site";
+import { SITE_IMAGES } from "@/content/site";
 import { BrandStyle } from "@/components/brand-style";
 import { Wordmark } from "@/components/wordmark";
 import { StudentLoginForm } from "./student-login-form";
@@ -68,8 +68,8 @@ export default async function StudentLoginPage({ searchParams }: PageProps<"/log
         </p>
       </section>
 
-      <section className="relative hidden overflow-hidden lg:block">
-        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(20,16,13,.1), rgba(20,16,13,.75)), url("${IMAGES.brushes}")` }} />
+      <section className="relative hidden overflow-hidden bg-secondary lg:block">
+        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(20,16,13,.1), rgba(20,16,13,.75)), url("${SITE_IMAGES.login}")` }} />
         <div className="absolute inset-x-0 bottom-0 p-14 text-white">
           <h2 className="max-w-md font-serif text-5xl font-semibold leading-tight">Everything for your course, in one place.</h2>
           <ul className="mt-8 space-y-4">

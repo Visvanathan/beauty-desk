@@ -107,7 +107,6 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/adm
             {canEdit && <LogCallButton lead={{ id: lead.id, name: lead.name, stageId: lead.stageId, temperature: lead.temperature, nextStageId: nextStage }} stages={o.stageOptions} lostReasons={o.lostReasons} allowWon={bridal} />}
             {canEdit && (!lead.stage.isWon || bridal) && <ChangeStageButton leadId={lead.id} stages={o.stageOptions} lostReasons={o.lostReasons} currentStageId={lead.stageId} allowWon={bridal} />}
             {canConvert && !lead.stage.isWon && <ButtonLink href={`/admin/admissions/new?lead=${lead.id}`} icon={UserPlusIcon}>Convert to admission</ButtonLink>}
-            {bridal && o.settings.feature_parlour && can(me, "parlour.edit") && !lead.stage.isWon && !lead.stage.isLost && <ButtonLink href={`/admin/parlour/book?lead=${lead.id}`} icon={CalendarDaysIcon}>Book appointment</ButtonLink>}
             {canEdit && (
               <Dropdown label="More">
                 {o.canAssign && <AssignButton leadIds={[lead.id]} staff={o.staff} currentOwnerId={lead.ownerId} menuItem />}

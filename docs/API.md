@@ -14,13 +14,12 @@ Every URL the app serves. Pages use Server Components and Server Actions; JSON e
 | `/checkout/[courseSlug]` | Online checkout (phone OTP, coupon, Razorpay) |
 | `/checkout/thank-you/[orderId]` | After payment |
 | `/admission` | Online admission form for offline courses |
-| `/enquiry`, `/enquiry/bridal` | Enquiry forms |
+| `/enquiry` | Course enquiry form (booking requests use `/book`) |
 | `/trainers`, `/gallery`, `/about`, `/contact` | |
 | `/policies/[slug]` | Privacy, terms, refund, data deletion |
-| `/services` | Parlour services menu with prices |
-| `/book`, `/book/[appointmentId]` | Parlour online booking; manage, reschedule or cancel a booking |
-| `/feedback/[code]` | Feedback after a parlour visit |
-| `/voucher/[code]` | Gift voucher (buy online, view balance) |
+| `/services` | Services with prices and photos (each card books that service), Meet our team. Only when Bookings is on. |
+| `/book`, `/book?service=[id]` | Booking request: service, calendar day, offered time. Saved as a Requested appointment in Bookings. |
+| `/book/[appointmentId]`, `/feedback/[code]`, `/voucher/[code]` | Not built: manage a booking, feedback after a visit, gift voucher page |
 | `/verify`, `/verify/[code]` | Certificate verification (search + result) |
 | `/verify/receipt/[code]` | Receipt verification |
 | `/lang/[locale]` | Language switch (copied) |
@@ -31,6 +30,7 @@ Every URL the app serves. Pages use Server Components and Server Actions; JSON e
 | Route | Method | Purpose |
 |---|---|---|
 | `/login` | page | Student sign-in: phone OTP or password |
+| `/login?as=client` | page | Booking client sign-in: phone + password (set by staff), or phone code when SMS / WhatsApp is set up |
 | `/admin/login` | page | Staff sign-in: email + password (+ OTP if on) |
 | `/admin/forgot-password`, `/admin/reset-password` | page | Copied |
 
@@ -72,7 +72,7 @@ Rate limits (copied `rate-limit.ts`): `sendOtp` 3 per 10 minutes per phone and 1
 | Online learning | `/admin/learning/courses/[id]` (content builder), `/admin/learning/grading`, `/admin/learning/quizzes`, `/admin/learning/reviews`, `/admin/learning/sales` |
 | Trainers | `/admin/trainers`, `/admin/trainers/[id]`, `/admin/trainers/payouts` |
 | Expenses | `/admin/expenses`, `/admin/expenses/recurring` |
-| Parlour | `/admin/parlour/calendar`, `/admin/parlour/queue`, `/admin/parlour/bills/new`, `/admin/parlour/bills`, `/admin/parlour/bills/[id]`, `/admin/parlour/clients`, `/admin/parlour/clients/[id]`, `/admin/parlour/services`, `/admin/parlour/packages`, `/admin/parlour/vouchers`, `/admin/parlour/bridal`, `/admin/parlour/stylists`, `/admin/parlour/commissions`, `/admin/parlour/clinic`, `/admin/parlour/feedback` |
+| Bookings | `/admin/bookings` (website requests + one day's appointments, `?date=`), `/admin/bookings/bills`, `/admin/bookings/bills/new` (`?appointment=` or walk-in), `/admin/bookings/clients`, `/admin/bookings/clients/[id]`, `/admin/bookings/services`, `/admin/bookings/packages`, `/admin/bookings/marketing`; print `/admin/print/parlour-bill/[id]`; settings `/admin/settings/appointments`. Old `/admin/parlour/*` URLs redirect here (`next.config.ts`). |
 | Reports | `/admin/reports`, `/admin/reports/[report]` |
 | Settings | `/admin/settings/[group]` |
 | Team | `/admin/team/staff`, `/admin/team/roles`, `/admin/team/audit-log`, `/admin/team/security` |
@@ -117,11 +117,9 @@ Rate limits (copied `rate-limit.ts`): `sendOtp` 3 per 10 minutes per phone and 1
 | `/api/app/assessments/[batchId]` | `GET` / `POST` | Marks grid |
 | `/api/app/grading` | `GET` / `POST` | Assignment grading queue |
 | `/api/app/parlour/appointments` | `GET` / `POST` | Stylist's or branch calendar; book |
-| `/api/app/parlour/appointments/[id]` | `PATCH` | Check in, start, done, no-show, reschedule |
-| `/api/app/parlour/slots` | `GET` | Free slots for services, stylist and date |
-| `/api/app/parlour/clients/[id]` | `GET` | Client card: allergies, notes, packages, wallet, points |
+| `/api/app/parlour/appointments/[id]` | `PATCH` | Confirm or decline a request, no-show, cancel |
+| `/api/app/parlour/clients/[id]` | `GET` | Client card: history, packages, membership |
 | `/api/app/parlour/bills` | `POST` | Create and close a bill |
-| `/api/app/parlour/my-sales` | `GET` | Stylist's sales and commission this month |
 | `/api/app/notifications` | `GET` | The bell |
 
 Errors: `401` bad or revoked token, `403` permission, `422` validation `{ error, fieldErrors }`, `429` rate limit.

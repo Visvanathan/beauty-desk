@@ -1,21 +1,26 @@
 /**
  * Static website copy: everything on the public pages that isn't stored in the database.
  * Edit the words here; the pages pick them up. Contact details, the academy name and the
- * tagline still come from Admin → Settings, and courses come from Admin → Courses.
+ * tagline still come from Admin → Settings and courses from Admin → Courses.
+ *
+ * Photos are of two kinds:
+ *   • Static (below): brand photos for the hero, the story and the login page. Swap a photo by
+ *     replacing the file in public/images/site/ with one of the same name.
+ *   • Dynamic: course, service, plan, trainer and stylist photos, uploaded in the admin panel
+ *     (see src/lib/site-photos.ts).
  */
 
-const img = (id: string, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=80`;
-
-export const IMAGES = {
-  hero: img("photo-1522335789203-aabd1fc54bc9", 1400),
-  studio: img("photo-1560066984-138dadb4c035"),
-  makeup: img("photo-1487412947147-5cebf100ffc2"),
-  hair: img("photo-1562322140-8baeececf3df"),
-  nails: img("photo-1604654894610-df63bc536371"),
-  skin: img("photo-1570172619644-dfd03ed5d881"),
-  brushes: img("photo-1512496015851-a90fb38ba796"),
-  products: img("photo-1596462502278-27bfdc403348"),
-  salon: img("photo-1516975080664-ed2fc6a32937"),
+export const SITE_IMAGES = {
+  /** Home hero, the large arched photo. Portrait, 4:5. */
+  hero: "/images/site/hero.jpg",
+  /** Home hero, the small round photo of a class. Square. */
+  heroClass: "/images/site/hero-class.jpg",
+  /** Home "Why students choose us". Landscape. */
+  studio: "/images/site/studio.jpg",
+  /** About → "Our story". Landscape. */
+  story: "/images/site/story.jpg",
+  /** Student and client login page, the side panel. */
+  login: "/images/site/login.jpg",
 };
 
 export const ANNOUNCEMENT = "Admissions open for the next batch · Free demo class every Saturday";
@@ -38,12 +43,6 @@ export const HOME = {
     { value: "18", label: "Career courses" },
     { value: "90%", label: "Hours spent practising" },
     { value: "4.9★", label: "Average student rating" },
-  ],
-  crafts: [
-    { title: "Makeup artistry", text: "Everyday, editorial and bridal looks, from skin prep to the final setting spray.", image: IMAGES.makeup },
-    { title: "Hair styling", text: "Cutting, colouring, blow-drys and bridal updos, with salon-grade tools.", image: IMAGES.hair },
-    { title: "Skin & aesthetics", text: "Facials, skin analysis and clean-up routines grounded in skin science.", image: IMAGES.skin },
-    { title: "Nail art", text: "Gel, acrylic and extension work, plus the hygiene standards clients expect.", image: IMAGES.nails },
   ],
   pillars: [
     { title: "Practice from week one", text: "Most of your time is spent with a brush in your hand, not watching slides. Every module ends with work on a live model." },
@@ -87,19 +86,3 @@ export const ABOUT = {
   ],
 };
 
-/** Gallery, academy side: classes, practicals and student work. */
-export const GALLERY = [
-  { image: IMAGES.makeup, caption: "Bridal makeup practical" },
-  { image: IMAGES.hair, caption: "Hair styling class" },
-  { image: IMAGES.studio, caption: "Our training studio" },
-  { image: IMAGES.products, caption: "Product knowledge class" },
-  { image: IMAGES.brushes, caption: "Student kit and tools" },
-  { image: IMAGES.hero, caption: "Student portfolio shoot" },
-];
-
-/** Gallery, salon side: work done for clients. Shown only when Services is switched on. */
-export const SALON_GALLERY = [
-  { image: IMAGES.nails, caption: "Gel nail art" },
-  { image: IMAGES.skin, caption: "Facial and skin care" },
-  { image: IMAGES.salon, caption: "Our salon floor" },
-];

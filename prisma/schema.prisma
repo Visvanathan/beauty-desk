@@ -1416,6 +1416,8 @@ model ParlourService {
 }
 
 enum ParlourAppointmentStatus {
+  /// sent from the website Book form, waiting for staff to confirm
+  REQUESTED
   BOOKED
   /// billed
   DONE

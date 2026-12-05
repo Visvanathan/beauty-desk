@@ -8,7 +8,7 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   resolve: {
     alias: [
-      { find: /^server-only$/, replacement: here("./src/worker/empty.cjs") },
+      { find: /^server-only$/, replacement: here("./tests/support/server-only-stub.cjs") },
       { find: /^@\/lib\/db$/, replacement: here("./tests/support/db-stub.ts") },
       { find: /^@\//, replacement: here("./src/") },
     ],

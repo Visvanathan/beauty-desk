@@ -1,3 +1,4 @@
+import { BRIDAL_PIPELINE_ON } from "@/modules/crm/labels";
 import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 import { db } from "@/lib/db";
@@ -29,7 +30,7 @@ export default async function ImportPage() {
         description="Add leads from a spreadsheet: a college fest list, an old Excel sheet, leads from a partner. Numbers that already have a lead are never added twice."
       />
       <ClusterLayout items={enquiriesNav(me)}>
-        <ImportForm sources={sources} staff={staff.map((s) => ({ id: s.id, name: s.name }))} bridalOn={settings.feature_parlour} today={todayIso(settings.timezone)} />
+        <ImportForm sources={sources} staff={staff.map((s) => ({ id: s.id, name: s.name }))} bridalOn={BRIDAL_PIPELINE_ON && settings.feature_parlour} today={todayIso(settings.timezone)} />
       </ClusterLayout>
     </>
   );

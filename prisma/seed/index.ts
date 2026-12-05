@@ -5,6 +5,8 @@
  * Safe to run again: existing roles, staff and branches are kept.
  */
 import "dotenv/config";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { databaseAdapter } from "../../src/lib/db-config";
 import { hashPassword, randomPassword } from "../../src/lib/auth/tokens";
@@ -16,8 +18,7 @@ import { seedDemoStudents } from "./demo-students";
 import { seedDemoFees } from "./demo-fees";
 import { seedDemoCertificates } from "./demo-certificates";
 import { seedDemoLearning } from "./demo-learning";
-import { seedDemoClientPasswords, seedDemoParlour, seedDemoParlourPlans } from "./demo-parlour";
-import { seedDemoPhotos } from "./demo-photos";
+import { seedDemoBookingRequests, seedDemoClientPasswords, seedDemoParlour, seedDemoParlourPlans } from "./demo-parlour";
 
 const db = new PrismaClient({ adapter: databaseAdapter() });
 const withDemo = process.argv.includes("--demo");
@@ -84,6 +85,16 @@ async function seedDemoStaff() {
   if (made) console.log(`• ${made} demo staff created (one per role), password “${DEMO_PASSWORD}”: ${DEMO_STAFF.map((p) => p.email).join(", ")}`);
 }
 
+/** Demo photos (files in public/images/demo): re-run the *_demo_photos* migrations, now the demo records exist. */
+async function seedDemoPhotos() {
+  const dir = path.join(__dirname, "../migrations");
+  for (const name of readdirSync(dir).filter((n) => n.includes("_demo_photos")).sort()) {
+    const sql = readFileSync(path.join(dir, name, "migration.sql"), "utf8").replace(/^--.*$/gm, "");
+    for (const statement of sql.split(";").map((x) => x.trim()).filter(Boolean)) await db.$executeRawUnsafe(statement);
+  }
+  console.log("• Demo photos set on empty courses, services, plans, bundle and staff.");
+}
+
 async function main() {
   await seedRoles();
   await seedBranch();
@@ -99,8 +110,9 @@ async function main() {
     await seedDemoLearning(db);
     await seedDemoParlour(db);
     await seedDemoParlourPlans(db);
+    await seedDemoBookingRequests(db);
     await seedDemoClientPasswords(db);
-    await seedDemoPhotos(db);
+    await seedDemoPhotos();
   }
 }
 

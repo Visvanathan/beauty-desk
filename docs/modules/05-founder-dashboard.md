@@ -110,7 +110,7 @@ Sortable table plus a "best and worst 5" view.
 
 ### Expense entry
 - Date, branch, **category** (rent, salaries, trainer payouts, marketing / ads, kits, consumables, utilities, internet and software, repairs, events, travel, professional fees, taxes, other — editable), amount, GST, paid by (cash / bank / UPI / card), paid to, bill number, bill photo or PDF, notes
-- **Recurring expenses:** rent, salaries, software, set once with a monthly date; the worker creates them as "to confirm"
+- **Recurring expenses:** rent, salaries, software, set once with a monthly date; a daily schedule creates them as "to confirm"
 - **Automatic entries** (not typed twice): approved trainer payouts, refunds (shown separately)
 - **Ad spend per source** per month: entered here or under marketing; used for cost per lead and cost per admission
 
@@ -147,7 +147,7 @@ Every report: filters, sort, totals row, **CSV** and **PDF** export (exports log
 | Finance | Revenue by stream, expenses by category, profit by month and branch, trainer and stylist payouts |
 | Security | Sign-in log, audit log |
 
-Scheduled reports: any saved report can be emailed weekly or monthly to chosen staff (worker).
+Scheduled reports: any saved report can be emailed weekly or monthly to chosen staff (from a cron route).
 
 ---
 

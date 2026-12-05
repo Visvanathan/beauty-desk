@@ -89,6 +89,21 @@ export async function seedDemoParlour(db: PrismaClient) {
   }
 }
 
+/** A few requests from the website Book form waiting in Bookings → "Requests from the website". Skipped when any exist. */
+export async function seedDemoBookingRequests(db: PrismaClient) {
+  if ((await db.parlourAppointment.count({ where: { status: "REQUESTED" } })) > 0) return;
+  const services = await db.parlourService.findMany({ where: { name: { in: ["Hair spa", "Party makeup", "Classic facial"] } } });
+  if (!services.length) return;
+  const today = todayIso(TZ);
+  const guests = [{ name: "Keerthana Reddy", phone: "+919710063876" }, { name: "Nisha Varghese", phone: "+919710063877" }, { name: "Priya Shankar", phone: "+919710063878" }];
+  for (const [i, g] of guests.entries()) {
+    const client = await db.client.upsert({ where: { phone: g.phone }, update: {}, create: g });
+    const service = services[i % services.length];
+    const startsAt = zonedToUtc(addDays(today, i + 1), TIMES[i + 1], TZ);
+    await db.parlourAppointment.create({ data: { clientId: client.id, serviceId: service.id, startsAt, endsAt: new Date(startsAt.getTime() + service.durationMin * 60_000), status: "REQUESTED", notes: "Website" } });
+  }
+}
+
 /** Two packages and a membership to sell on a bill. Skipped when any exist. */
 export async function seedDemoParlourPlans(db: PrismaClient) {
   if ((await db.parlourPlan.count()) > 0) return;

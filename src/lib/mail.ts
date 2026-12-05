@@ -1,9 +1,10 @@
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
+import { channelOn } from "./channels";
 
 /**
  * Send one email through the SMTP server in .env (MAIL_HOST, MAIL_PORT, MAIL_USER,
- * MAIL_PASSWORD, MAIL_FROM). Without MAIL_HOST nothing is sent: in development the
+ * MAIL_PASSWORD, MAIL_FROM). MAIL_ENABLED=false switches email off. Without MAIL_HOST nothing is sent: in development the
  * message is printed to the server console instead, so links (e.g. password reset) can be tested.
  * The branded templates and the per-email on/off switches are in src/modules/notifications.
  */
@@ -33,6 +34,10 @@ export type Mail = {
 
 /** Returns false when the mail could not be sent (never throws, so a mail problem doesn't break the page). */
 export async function sendMail(mail: Mail): Promise<boolean> {
+  if (!channelOn("MAIL_ENABLED")) {
+    if (process.env.NODE_ENV !== "production") console.info(`[mail] switched off (MAIL_ENABLED); “${mail.subject}” not sent.`);
+    return false;
+  }
   const t = transporter();
   if (!t) {
     if (process.env.NODE_ENV !== "production") console.info(`\n[mail] To: ${[mail.to].flat().join(", ")}\nSubject: ${mail.subject}\n\n${mail.text}\n`);

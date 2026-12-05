@@ -64,8 +64,8 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
-    label: "Appointments",
-    items: [{ key: "parlour", label: "Appointments", href: "/admin/parlour", icon: CalendarDaysIcon, permission: "parlour.view", feature: "feature_parlour" }],
+    label: "Bookings",
+    items: [{ key: "parlour", label: "Bookings", href: "/admin/bookings", icon: CalendarDaysIcon, permission: "parlour.view", feature: "feature_parlour" }],
   },
   {
     label: "Account",

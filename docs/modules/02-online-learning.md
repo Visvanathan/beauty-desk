@@ -77,7 +77,7 @@ Built like the E-Commerce project's storefront (`(site)` route group, same SEO h
    - Tax invoice PDF (number series `INV`)
    - WhatsApp + email: invoice and "Start learning" link that signs them in on that phone
    - The thank-you page shows **Start learning**
-- Unpaid checkouts are cancelled after 60 minutes by the worker.
+- Unpaid checkouts are cancelled after 60 minutes by the learning schedule (`/api/cron/learning`).
 - **Bundles:** several courses at one price.
 - **Gift / pay for someone else:** optional (buyer's phone and learner's phone differ).
 - **Refund** within the policy window and if under X% watched (setting): from the admin, through Razorpay refund API, access removed.
@@ -150,7 +150,7 @@ Speed (0.75×–2×), quality, resume where you left off, next lesson, notes bes
 - **Course progress** = required lessons completed ÷ required lessons
 - Students see progress per course and per section
 - **Trainers / admin see:** per student (progress, last active, time watched, quiz scores, assignments) and per course (completion funnel, drop-off lesson, average watch %)
-- **Nudges** (worker): inactive for 7 days → WhatsApp "Continue where you left off"; access ending in 7 days → reminder
+- **Nudges** (learning schedule): inactive for 7 days → WhatsApp "Continue where you left off"; access ending in 7 days → reminder
 - Skipping ahead: allowed by default; setting "lessons in order" locks each lesson until the previous one is complete
 
 ---
@@ -180,7 +180,7 @@ Beauty skills are practical, so assignments are the core of online assessment.
 ## 9. Online certificates
 
 - Rules per course (from [01 § Certificates](01-academy-management.md#9-certificates)): required lessons done, quizzes passed, assignments approved, fees paid
-- Issued **automatically** by the worker the moment the last rule is met, using the course's template, with number and verification link
+- Issued **automatically** the moment the last rule is met, using the course's template, with number and verification link
 - WhatsApp + email with the PDF; download and **Share link** in the portal
 - Public verify page at `/verify/<code>` shows course mode ("Online") so verifiers know how it was earned
 

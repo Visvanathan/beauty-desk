@@ -193,11 +193,11 @@ export function SectionHead({ eyebrow, title, intro, action, center }: { eyebrow
   );
 }
 
-/** A photo as a CSS background, with a warm placeholder while it loads. */
+/** A photo as a CSS background, with a warm placeholder while it loads (dark when text sits on it and there's no photo). */
 export function Photo({ src, className, children, shade }: { src?: string | null; className?: string; children?: React.ReactNode; shade?: boolean }) {
   return (
     <div
-      className={cx("relative overflow-hidden bg-accent bg-cover bg-center", className)}
+      className={cx("relative overflow-hidden bg-cover bg-center", shade && !src ? "bg-secondary" : "bg-accent", className)}
       style={src ? { backgroundImage: `${shade ? "linear-gradient(180deg, transparent 40%, rgba(20,16,13,.55)), " : ""}url("${src}")` } : undefined}
     >
       {children}

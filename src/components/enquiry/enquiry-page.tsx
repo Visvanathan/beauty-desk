@@ -9,7 +9,7 @@ import { EnquiryForm } from "./enquiry-form";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-/** Public enquiry page, shared by /enquiry and /enquiry/bridal. */
+/** Public course enquiry page (/enquiry). */
 export async function EnquiryPage({
   searchParams,
   landing,

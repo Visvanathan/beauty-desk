@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyMapping, checkRow, csvCell, guessMapping, matchByName, parseCsv, splitList, toCsv } from "@/modules/crm/csv";
 import { breakdown, formatMinutes, funnel, median, reachedStep, reportRange, trendBuckets } from "@/modules/crm/report-math";
 import { stageChangeProblem } from "@/modules/crm/rules";
-import { pipelineFromParam } from "@/modules/crm/labels";
+import { BRIDAL_PIPELINE_ON, pipelineFromParam } from "@/modules/crm/labels";
 import { admissionNumber, batchHasRoom, discountProblem, feeBase, feeSnapshot, financialYear } from "@/modules/admissions/rules";
 import { checkCode, cleanCode, hashCode, makeCode, OTP_RULES } from "@/modules/otp/codes";
 
@@ -140,8 +140,8 @@ describe("bridal pipeline", () => {
     expect(stageChangeProblem({ to: TRIAL, wonByHand: true, nextFollowUpAt: NOW })).toMatch(/visit date/);
   });
 
-  it("reads the pipeline from the address", () => {
-    expect(pipelineFromParam("bridal")).toBe("PARLOUR");
+  it("reads the pipeline from the address (bridal only while BRIDAL_PIPELINE_ON)", () => {
+    expect(pipelineFromParam("bridal")).toBe(BRIDAL_PIPELINE_ON ? "PARLOUR" : "ACADEMY");
     expect(pipelineFromParam(undefined)).toBe("ACADEMY");
     expect(pipelineFromParam("anything")).toBe("ACADEMY");
   });

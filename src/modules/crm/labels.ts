@@ -74,11 +74,13 @@ export const DEFAULT_STAGES: { name: string; color: BadgeTone; isWon?: boolean; 
 /** The two pipelines: course enquiries, and bridal and event bookings for the parlour (docs/modules/06 § 8). */
 export const PIPELINES = {
   ACADEMY: { label: "Course enquiries", short: "Academy", param: "academy" },
-  PARLOUR: { label: "Appointments", short: "Appointments", param: "bridal" },
+  PARLOUR: { label: "Booking requests", short: "Booking requests", param: "bridal" },
 } as const;
 export type Pipeline = keyof typeof PIPELINES;
-/** "?pipeline=bridal" → PARLOUR; anything else → ACADEMY. */
-export const pipelineFromParam = (v: unknown): Pipeline => (v === "bridal" ? "PARLOUR" : "ACADEMY");
+/** Off: Enquiries is for courses only; salon requests come from the website Book form straight into Bookings. */
+export const BRIDAL_PIPELINE_ON = false;
+/** "?pipeline=bridal" → PARLOUR (only while the bridal pipeline is on); anything else → ACADEMY. */
+export const pipelineFromParam = (v: unknown): Pipeline => (BRIDAL_PIPELINE_ON && v === "bridal" ? "PARLOUR" : "ACADEMY");
 
 /** Starting bridal pipeline. Done is the won stage and is set by hand until parlour bookings arrive. */
 export const DEFAULT_BRIDAL_STAGES: typeof DEFAULT_STAGES = [

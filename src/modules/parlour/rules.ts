@@ -6,6 +6,7 @@ export const PAY_MODES = { CASH: "Cash", UPI: "UPI", CARD: "Card" } as const;
 export type PayMode = keyof typeof PAY_MODES;
 
 export const APPOINTMENT_STATUS = {
+  REQUESTED: { label: "Requested", tone: "amber" },
   BOOKED: { label: "Booked", tone: "blue" },
   DONE: { label: "Billed", tone: "green" },
   CANCELLED: { label: "Cancelled", tone: "gray" },

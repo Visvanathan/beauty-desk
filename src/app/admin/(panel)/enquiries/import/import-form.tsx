@@ -145,7 +145,7 @@ export function ImportForm({ sources, staff, bridalOn, today }: { sources: Optio
                 <Field label="Pipeline" htmlFor="imp-type">
                   <Select id="imp-type" value={opts.type} onChange={(e) => setOpts({ ...opts, type: e.target.value as "ACADEMY" | "PARLOUR" })}>
                     <option value="ACADEMY">Course enquiries</option>
-                    <option value="PARLOUR">Bridal & events</option>
+                    <option value="PARLOUR">Booking requests</option>
                   </Select>
                 </Field>
               )}

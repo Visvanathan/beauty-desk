@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSettings } from "@/modules/settings/service";
-import { GALLERY, SALON_GALLERY } from "@/content/site";
+import { getSitePhotos, type SitePhoto } from "@/lib/site-photos";
 import { Photo, PublicSite } from "@/components/public-site";
 
 export const metadata: Metadata = { title: "Gallery" };
 
 const SHAPES = ["aspect-[4/5]", "aspect-square", "aspect-[3/4]"];
 
-function Grid({ items }: { items: { image: string; caption: string }[] }) {
+function Grid({ items }: { items: SitePhoto[] }) {
+  if (items.length === 0) return <p className="text-muted">Photos coming soon.</p>;
   return (
     <div className="columns-1 gap-5 sm:columns-2 lg:columns-3">
       {items.map((g, i) => (
-        <figure key={g.caption} className="mb-5 break-inside-avoid">
+        <figure key={`${g.caption}-${i}`} className="mb-5 break-inside-avoid">
           <Photo src={g.image} shade className={`${SHAPES[i % 3]} rounded-3xl`}>
             <figcaption className="absolute bottom-0 left-0 p-5 text-sm font-semibold text-white">{g.caption}</figcaption>
           </Photo>
@@ -22,10 +23,11 @@ function Grid({ items }: { items: { image: string; caption: string }[] }) {
   );
 }
 
-/** Two clearly labelled halves: academy (classes and student work) and, when Services is on, salon (client work). */
+/** Two clearly labelled halves: academy (course photos from Admin → Courses) and, when Bookings is on, salon (service photos from Admin → Bookings). */
 export default async function GalleryPage() {
   const s = await getSettings();
   const salon = s.feature_parlour;
+  const photos = await getSitePhotos();
   return (
     <PublicSite
       settings={s}
@@ -46,7 +48,7 @@ export default async function GalleryPage() {
             <p className="mt-2 text-[15px] text-muted">Practicals, portfolio shoots and work by our students. <Link href="/courses" className="font-semibold text-primary hover:underline">See the courses</Link></p>
           </div>
         )}
-        <Grid items={GALLERY} />
+        <Grid items={photos.academy} />
       </section>
       {salon && (
         <section id="salon" className="mt-20 scroll-mt-28">
@@ -54,7 +56,7 @@ export default async function GalleryPage() {
             <h2 className="font-serif text-3xl font-semibold text-secondary">Salon: work for our clients</h2>
             <p className="mt-2 text-[15px] text-muted">Done by our salon team. <Link href="/services" className="font-semibold text-primary hover:underline">See services and book</Link></p>
           </div>
-          <Grid items={SALON_GALLERY} />
+          <Grid items={photos.salon} />
         </section>
       )}
     </PublicSite>

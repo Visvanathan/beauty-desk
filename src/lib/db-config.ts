@@ -20,7 +20,7 @@ export function databaseConfig(url = databaseUrl()) {
   };
 }
 
-/** The Prisma driver adapter for DATABASE_URL. Shared by the app, the worker and the seed. */
+/** The Prisma driver adapter for DATABASE_URL. Shared by the app and the seed. */
 export function databaseAdapter(url = databaseUrl()) {
   const { pool, options } = databaseConfig(url);
   return new PrismaPg(pool, options);

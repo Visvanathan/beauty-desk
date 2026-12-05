@@ -43,7 +43,7 @@ export default async function BranchesPage() {
                 <td>
                   <div className="flex flex-wrap gap-1">
                     {b.hasAcademy && <Badge tone="brand">Academy</Badge>}
-                    {b.hasParlour && <Badge tone="gray">Appointments</Badge>}
+                    {b.hasParlour && <Badge tone="gray">Bookings</Badge>}
                   </div>
                 </td>
                 <td className="text-gray-500">{b._count.staff}</td>

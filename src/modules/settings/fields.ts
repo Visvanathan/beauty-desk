@@ -26,6 +26,14 @@ export type SettingSection = {
   fields: SettingField[];
 };
 
+/** "06:00" … "22:30" for the booking time pickers */
+const HOURS = Array.from({ length: 33 }, (_, i) => {
+  const m = 360 + i * 30;
+  const v = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const h = Math.floor(m / 60) % 12 || 12;
+  return { value: v, label: `${h}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}` };
+});
+
 export type SettingPage = { id: string; title: string; href: string; sections: SettingSection[] };
 
 /** Every settings page, section and field. The forms and the save action are both driven by this list. */
@@ -100,7 +108,7 @@ export const SETTING_PAGES: SettingPage[] = [
         fields: [
           { key: "feature_academy", label: "Academy (courses, admissions, attendance, fees)", type: "bool" },
           { key: "feature_online_learning", label: "Online learning", type: "bool" },
-          { key: "feature_parlour", label: "Appointments", type: "bool" },
+          { key: "feature_parlour", label: "Bookings", type: "bool" },
           { key: "feature_multi_branch", label: "More than one branch", type: "bool", help: "Shows branch pickers and branch filters." },
           { key: "feature_whatsapp", label: "WhatsApp", type: "bool" },
           { key: "feature_ai_assistant", label: "AI assistant", type: "bool" },
@@ -168,7 +176,7 @@ export const SETTING_PAGES: SettingPage[] = [
   // Appointments: GST on bills, gift vouchers, the marketing message
   {
     id: "appointments",
-    title: "Appointments",
+    title: "Bookings",
     href: "/admin/settings/appointments",
     sections: [
       {
@@ -181,6 +189,18 @@ export const SETTING_PAGES: SettingPage[] = [
         ],
       },
       {
+        title: "Online booking",
+        description: "The times clients can pick on the website's Book page. Staff still confirm each request.",
+        icon: "calendar",
+        fields: [
+          { key: "book_open_time", label: "First time", type: "select", half: true, options: HOURS },
+          { key: "book_last_time", label: "Last time", type: "select", half: true, options: HOURS },
+          { key: "book_slot_minutes", label: "Times every", type: "select", half: true, options: [{ value: "15", label: "15 minutes" }, { value: "30", label: "30 minutes" }, { value: "60", label: "1 hour" }] },
+          { key: "book_days_ahead", label: "Bookable up to (days ahead)", type: "number", half: true },
+          { key: "book_closed_days", label: "Closed on", type: "multi", options: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((label, i) => ({ value: String(i), label })) },
+        ],
+      },
+      {
         title: "Gift vouchers",
         icon: "gift",
         column: "aside",
@@ -189,7 +209,7 @@ export const SETTING_PAGES: SettingPage[] = [
       {
         title: "Client marketing",
         icon: "chat",
-        fields: [{ key: "parlour_marketing_message", label: "Default message", type: "textarea", help: "Offered on Appointments → Marketing. {name} becomes the client's first name." }],
+        fields: [{ key: "parlour_marketing_message", label: "Default message", type: "textarea", help: "Offered on Bookings → Marketing. {name} becomes the client's first name." }],
       },
     ],
   },

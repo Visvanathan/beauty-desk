@@ -22,6 +22,6 @@ export async function setClientPassword(_s: ClientPasswordState, fd: FormData): 
   // a new password signs the client out everywhere
   await destroyAllSessions("CLIENT", client.id);
   await audit({ staffId: me.id, action: "client.password.reset", entity: "client", entityId: client.id });
-  revalidatePath(`/admin/parlour/clients/${client.id}`);
+  revalidatePath(`/admin/bookings/clients/${client.id}`);
   return { saved: true };
 }

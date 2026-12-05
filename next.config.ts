@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "10mb", // product photos and design uploads
     },
   },
+  async redirects() {
+    // the bookings section used to live at /admin/parlour; keep old bookmarks working
+    return [{ source: "/admin/parlour/:path*", destination: "/admin/bookings/:path*", permanent: true }];
+  },
   async headers() {
     return [
       // Baseline headers for every route. The payment pages and the admin panel deserve these even

@@ -22,7 +22,7 @@ Modules: `crm`.
 
 | Source | Captured how |
 |---|---|
-| **Website enquiry form** | Form on home, course pages, contact (`/enquiry`); bridal form at `/enquiry/bridal` |
+| **Website enquiry form** | Form on home, course pages, contact (`/enquiry`). Service and bridal requests use the Book form (`/book`) and go to Bookings, not here. |
 | **Free mini-course sign-up** | Phone code sign-up (Phase 9) |
 | **Phone call** | Counsellor adds it (quick add) |
 | **Walk-in** | Desk adds it |
@@ -40,7 +40,7 @@ Source names are editable. UTM parameters and the first page visited are saved w
 | Field | Notes |
 |---|---|
 | Name, phone (WhatsApp), alternate phone, email, city | Phone is the key: normalised to `+91XXXXXXXXXX` |
-| Type | **Academy** (course enquiry) or **Parlour** (bridal or event enquiry). Each type has its own pipeline; see [06-parlour-salon.md](06-parlour-salon.md#8-bridal-and-event-bookings). |
+| Type | **Academy** (course enquiry). The **Parlour** type and its bridal pipeline still exist in the database but are switched off (`BRIDAL_PIPELINE_ON` in `src/modules/crm/labels.ts`); booking requests are handled in Bookings, see [06-parlour-salon.md](06-parlour-salon.md#4-appointments). |
 | Courses interested in | One or more; mode preferred (online / classroom) |
 | Preferred branch, preferred batch timing | Weekday, weekend, evening |
 | Budget, start when | Optional |
@@ -81,7 +81,7 @@ New → Contacted → Interested → Visit / demo booked → Visited → Negotia
 ```
 
 - **Board view** (cards per stage, drag to move) and **list view** (filters, bulk actions)
-- **Parlour leads** use a separate **Bridal pipeline** (New → Quote sent → Trial booked → Advance paid → Confirmed → Done / Lost). Simple parlour questions ("price for keratin?") are answered and turned into a booking or client, not tracked as a deal.
+- **One pipeline, for courses.** The separate bridal pipeline (built in Phase 4) is switched off, along with its pipeline switch on the board, reports, import and Settings → Enquiries. Booking requests, bridal included, come in through `/book` as requested appointments in Bookings, and simple service questions ("price for keratin?") are answered and turned into a booking or client, not tracked as a lead.
 - Moving to **Visit / demo booked** asks for the date and time; the visit shows on the counsellor's morning list
 - Moving to **Lost** asks for a reason (fees too high, joined another academy, timing, location, not reachable, just asking, other) and optionally a "try again on" date that brings it back as a follow-up
 - **Admitted** is set only by a real admission or online purchase, never by hand

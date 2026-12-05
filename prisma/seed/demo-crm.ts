@@ -7,7 +7,7 @@ import type { PrismaClient } from "../../src/generated/prisma/client";
 import { hashPassword } from "../../src/lib/auth/tokens";
 import { DEMO_PASSWORD } from "../../src/lib/demo-accounts";
 import { addDays, todayIso, zonedToUtc } from "../../src/lib/dates";
-import { DEFAULT_BRIDAL_STAGES, DEFAULT_SOURCES, DEFAULT_STAGES, EVENT_TYPES } from "../../src/modules/crm/labels";
+import { DEFAULT_BRIDAL_STAGES, DEFAULT_SOURCES, DEFAULT_STAGES } from "../../src/modules/crm/labels";
 import { parseLines } from "../../src/modules/crm/rules";
 import { SETTING_DEFAULTS } from "../../src/modules/settings/defaults";
 
@@ -59,10 +59,7 @@ const SOURCE_MIX: [string, number][] = [["Instagram", 28], ["WhatsApp", 20], ["W
 export async function seedDemoCrm(db: PrismaClient) {
   await seedCrmBasics(db);
   if ((await db.lead.count({ where: { type: "ACADEMY" } })) > 0) {
-    // course leads are already there (an earlier demo seed): add only what later phases brought
-    const counsellors = await db.staff.findMany({ where: { email: { in: ["counsellor@example.com", "ritu.counsellor@example.com"] } }, select: { id: true } });
-    const sources = await db.leadSource.findMany();
-    await seedDemoBridal(db, counsellors.map((c) => c.id), (name) => sources.find((x) => x.name === name) ?? sources[0]);
+    // course leads are already there (an earlier demo seed)
     return;
   }
 
@@ -170,48 +167,5 @@ export async function seedDemoCrm(db: PrismaClient) {
 
   // the next round-robin lead goes to whoever didn't get the last one
   await db.counter.upsert({ where: { key: "crm:round_robin" }, update: { value: counsellorIds[0] ?? 0 }, create: { key: "crm:round_robin", value: counsellorIds[0] ?? 0 } });
-  await seedDemoBridal(db, counsellorIds, source);
   console.log(`• ${n} demo leads and a second counsellor (ritu.counsellor@example.com, password “${DEMO_PASSWORD}”).`);
-}
-
-/** A small bridal pipeline for the demo parlour: one or two leads in each stage. */
-async function seedDemoBridal(db: PrismaClient, ownerIds: number[], source: (name: string) => { id: number }) {
-  if ((await db.lead.count({ where: { type: "PARLOUR" } })) > 0) return;
-  const stages = await db.leadStage.findMany({ where: { pipeline: "PARLOUR" }, orderBy: { sortOrder: "asc" } });
-  const today = todayIso(TZ);
-  const at = (dayOffset: number, time: string) => zonedToUtc(addDays(today, dayOffset), time, TZ);
-  const PLACES = ["Sri Mahal, Anna Nagar", "At the parlour", "Hotel Grand, Guindy", "Temple hall, Mylapore", "Home visit, Tambaram"];
-  let n = 0;
-  for (const [i, stage] of stages.entries()) {
-    for (let k = 0; k < (stage.isWon || stage.isLost ? 1 : 2); k++) {
-      const name = `${pick(FIRST)} ${pick(LAST)}`;
-      const eventIn = stage.isWon ? -pick([5, 12, 20]) : pick([20, 35, 60, 90]);
-      const open = !stage.isWon && !stage.isLost;
-      const quote = 15000 + Math.floor(rand() * 8) * 2500;
-      await db.lead.create({
-        data: {
-          type: "PARLOUR",
-          name,
-          phone: `+9197${String(10000000 + n * 7919 + i * 131).slice(0, 8)}`,
-          sourceId: source(pick(["Instagram", "WhatsApp", "Referral", "Walk-in"])).id,
-          stageId: stage.id,
-          ownerId: ownerIds.length ? ownerIds[n % ownerIds.length] : null,
-          eventDate: new Date(`${addDays(today, eventIn)}T00:00:00Z`),
-          eventType: pick(EVENT_TYPES.slice(0, 4)),
-          eventPlace: pick(PLACES),
-          peopleCount: pick([1, 1, 2, 3, 5]),
-          quoteAmount: i >= 1 ? quote : null,
-          advanceAmount: i >= 3 && !stage.isLost ? Math.round(quote * 0.3) : null,
-          visitAt: stage.asksVisit ? at(pick([1, 2, 4]), "11:00") : null,
-          nextFollowUpAt: open ? at(pick([-1, 0, 1, 3]), "11:00") : null,
-          lostReason: stage.isLost ? "Fees too high" : null,
-          firstContactedAt: i > 0 ? at(-10, "12:00") : null,
-          createdAt: at(-pick([3, 8, 15, 25]), "10:00"),
-          activities: { create: [{ kind: "SYSTEM", body: "New bridal enquiry (demo)." }] },
-        },
-      });
-      n++;
-    }
-  }
-  console.log(`• ${n} demo bridal enquiries.`);
 }

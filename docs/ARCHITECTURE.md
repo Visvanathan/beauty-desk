@@ -39,7 +39,6 @@ Versions match the E-Commerce project's `package.json`.
 | Passwords and PINs | `bcryptjs` | 3 |
 | PDFs | `@react-pdf/renderer` | 4 |
 | Email | `nodemailer` | 10 |
-| Jobs | `bullmq`, `ioredis` | 6 |
 | Charts | `recharts` | latest |
 | AI assistant | `@modelcontextprotocol/sdk` | 1.x |
 | Running TS scripts | `tsx` | 4 |
@@ -93,7 +92,6 @@ src/
 │   ├── admin/                  admin shell, tables, filters, board view
 │   └── portal/                 student portal shell
 ├── lib/                        db, auth, storage, mail, crypto, rate-limit, search, money, dates, i18n
-├── worker/                     BullMQ worker, schedules and tasks
 └── proxy.ts                    request proxy (Next.js 16 replacement for middleware), as the E-Commerce project
 ```
 
@@ -159,7 +157,6 @@ Copy the file, then rename `Admin` → `Staff` and `Customer` → `Student` wher
 | `src/modules/mobile` | Adapt | Staff app endpoints for the academy |
 | `src/modules/ai` | Adapt | Academy tools |
 | `src/modules/insights` | Rewrite | Academy numbers |
-| `src/worker/*` | Adapt | New schedules |
 | `OtpCode`, `ApiToken`, `MobilePairingCode`, `DeviceToken`, `AdminNotification`, `Setting`, `Role` | Copy into the schema | Rename relations to `Staff` |
 | `ecosystem.config.cjs`, `docs/DEPLOYMENT.md`, `.github/workflows/test.yml` | Adapt | `ACADEMY` instead of `SHOP` |
 
@@ -303,7 +300,9 @@ WhatsApp messages are approved templates (utility category). Their names are typ
 
 ## 11. Background jobs
 
-`npm run worker`, as in the E-Commerce project. With `REDIS_URL` the website queues work for the worker (BullMQ); without Redis the website sends right after the response and the worker runs schedules on timers. `npm run worker -- --once` runs every schedule once.
+There is no queue, worker process or Redis (the E-Commerce project's BullMQ worker is not used). Emails and WhatsApp messages are sent right after the action that triggers them. Timed work runs from `/api/cron/*` routes that the server's crontab calls with `CRON_SECRET` (README → Schedule): `crm` every 15 min, `attendance` and `learning` every 10 min, `fees` daily. Each route is safe to call twice or from two servers.
+
+The table lists what is planned to run on a schedule; a job joins one of the cron routes when its feature is built.
 
 | Job | When |
 |---|---|
@@ -323,7 +322,6 @@ WhatsApp messages are approved templates (utility category). Their names are typ
 | Package, membership, wallet, voucher and points expiry | daily 1 am |
 | Founder daily summary | daily 9 pm |
 | Video processing status poll (if webhook missed) | every 5 min while any video is processing |
-| Emails, WhatsApp messages, push, PDFs, CSV imports | queued |
 
 ---
 
@@ -380,7 +378,6 @@ Shown in Team → Audit log with filters, and on each record's timeline.
 ```dotenv
 APP_URL=http://localhost:3000
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/beautydesk?schema=public"
-REDIS_URL="redis://localhost:6379"
 # Long random string: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 AUTH_SECRET=
 
@@ -438,12 +435,12 @@ AI_ASSISTANT_REDIRECT_ORIGINS=
 ## 16. Hosting
 
 Same as the E-Commerce project ([../E-Commerce/docs/DEPLOYMENT.md](../../E-Commerce/docs/DEPLOYMENT.md)):
-- Ubuntu 24.04 VPS, Node 22, PostgreSQL 17, Redis, nginx, Let's Encrypt
-- PM2 with `ecosystem.config.cjs`: `<academy>-web` and `<academy>-worker`
+- Ubuntu 24.04 VPS, Node 22, PostgreSQL 17, nginx, Let's Encrypt
+- PM2 with `ecosystem.config.cjs`: `<academy>-web`, plus crontab entries for the `/api/cron/*` routes
 - HTTPS is **required**: session cookies are `Secure`
 - nginx: `client_max_body_size 50m` for assignment videos and documents
 - Daily `pg_dump` and a copy of `storage/private`
-- Vercel only for a public demo (no worker, files lost on deploy)
+- Vercel only for a public demo (files lost on deploy)
 
 `docs/DEPLOYMENT.md` for the academy is written in Phase 15.
 

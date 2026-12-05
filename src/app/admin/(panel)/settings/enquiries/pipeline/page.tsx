@@ -1,3 +1,4 @@
+import { BRIDAL_PIPELINE_ON } from "@/modules/crm/labels";
 import type { Metadata } from "next";
 import { FunnelIcon, MegaphoneIcon, SparklesIcon } from "@heroicons/react/24/outline";
 import { getSettings } from "@/modules/settings/service";
@@ -31,7 +32,7 @@ export default async function PipelineSettingsPage() {
           </ul>
           {!readOnly && <div className="border-t border-gray-200"><AddStage /></div>}
         </Card>
-        {settings.feature_parlour && (
+        {BRIDAL_PIPELINE_ON && settings.feature_parlour && (
           <Card icon={SparklesIcon} title="Bridal & events stages" description="The pipeline for bridal and event bookings. Done is the won stage and is set by hand; stages that ask for a time ask for the trial date." bodyClassName="p-0">
             <ul className="divide-y divide-gray-950/5">{stages.filter((s) => s.pipeline === "PARLOUR").map(row)}</ul>
             {!readOnly && <div className="border-t border-gray-200"><AddStage pipeline="PARLOUR" /></div>}

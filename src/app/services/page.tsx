@@ -9,7 +9,7 @@ import { btn, btnOutline, Photo, PublicSite } from "@/components/public-site";
 
 export const metadata: Metadata = { title: "Beauty services" };
 
-/** Services, packages and memberships switched on in Admin → Appointments, with the photos uploaded there. */
+/** Services, packages and memberships switched on in Admin → Bookings, with the photos uploaded there. */
 export default async function ServicesPage() {
   const s = await getSettings();
   if (!s.feature_parlour) notFound();
@@ -84,7 +84,7 @@ export default async function ServicesPage() {
       )}
 
       <p className="mt-10 text-sm leading-6 text-muted">
-        Bridal and group bookings depend on the look, products and number of people. <Link href="/enquiry/bridal" className="font-semibold text-primary hover:underline">Enquire about bridal</Link> and we confirm a quote before you book.
+        Bridal and group bookings depend on the look, products and number of people. <Link href="/book" className="font-semibold text-primary hover:underline">Send a booking request</Link> with a note and we call you to confirm the quote.
       </p>
 
       {team.length > 0 && (

@@ -1,4 +1,5 @@
 import "server-only";
+import { BRIDAL_PIPELINE_ON } from "@/modules/crm/labels";
 import { db } from "@/lib/db";
 import { getSettings } from "@/modules/settings/service";
 import type { StaffWithRole } from "@/modules/team/access";
@@ -32,7 +33,7 @@ export async function enquiryOptions(me: StaffWithRole, pipeline: LeadType = "AC
     staff: staff.map((s) => ({ id: s.id, name: s.name })),
     pipeline,
     /** the bridal pipeline is offered only when the parlour is switched on */
-    bridalOn: settings.feature_parlour,
+    bridalOn: BRIDAL_PIPELINE_ON && settings.feature_parlour,
     stages,
     stageOptions: byType[pipeline],
     stageOptionsFor: (type: LeadType) => byType[type],
