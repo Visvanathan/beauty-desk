@@ -72,6 +72,7 @@ export async function sendOtp(phone: string, purpose: string): Promise<{ ok: tru
   }
   if (recent.length >= OTP_RULES.perHour) return { ok: false, error: "Too many codes for this number. Please try again in an hour, or call us." };
 
+  await deleteOldOtps(now);
   const code = makeCode();
   const row = await db.otpCode.create({
     data: { phone, purpose, codeHash: hashCode(phone, purpose, code), expiresAt: new Date(now.getTime() + OTP_RULES.ttlMinutes * 60_000) },
@@ -99,7 +100,7 @@ export async function verifyOtp(phone: string, purpose: string, typed: unknown):
   return OTP_MESSAGES[result];
 }
 
-/** Old codes are deleted after a day (run by the schedule). */
+/** Old codes are deleted after a day (done each time a new code is made). */
 export function deleteOldOtps(now = new Date()) {
   return db.otpCode.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 86_400_000) } } });
 }

@@ -4,7 +4,6 @@ import {
   arrivalStatus,
   attendanceSummary,
   changeProblem,
-  closeDue,
   closingMarks,
   inClassWindow,
   leaveCovers,
@@ -40,20 +39,6 @@ describe("register state", () => {
     expect(registerState(session, autoCfg, at("09:45"))).toBe("open");
     expect(registerState(session, autoCfg, at("11:30"))).toBe("open");
     expect(registerState(session, autoCfg, at("11:31"))).toBe("not_open");
-  });
-});
-
-describe("closing due registers", () => {
-  it("only closes a register that was opened or auto-opened", () => {
-    expect(closeDue(session, cfg, at("12:00"))).toBe(false);
-    expect(closeDue({ ...session, status: "CANCELLED" }, autoCfg, at("12:00"))).toBe(false);
-    expect(closeDue({ ...session, registerClosedAt: at("11:05") }, autoCfg, at("12:00"))).toBe(false);
-  });
-
-  it("waits for the auto-close gap after the end", () => {
-    const opened = { ...session, registerOpenedAt: at("10:00") };
-    expect(closeDue(opened, cfg, at("11:29"))).toBe(false);
-    expect(closeDue(opened, cfg, at("11:30"))).toBe(true);
   });
 });
 

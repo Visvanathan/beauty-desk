@@ -226,15 +226,15 @@ Total                   ₹53,000
 - From the fee page: amount, reason, mode, approval (needs `fees.refund`). Refund policy text from Settings is shown to the staff member.
 - A refund note PDF with its own number.
 
-### Late fee (optional)
-Rule in Settings: none, fixed amount once after N days, or per day capped at a maximum. Added by the daily fees schedule (`/api/cron/fees`). Can be waived (reason, logged).
+### Late fee
+Not added automatically (the app runs no scheduled tasks). Late fees already on an instalment still show and can be waived (reason, logged).
 
 ### Reminders
-WhatsApp (and email): 3 days before, on the due date, and 3, 7 and 15 days after, each with the Razorpay link. Schedule and text in Settings. Stops as soon as the instalment is paid. Students on hold are skipped.
+Sent by hand: a WhatsApp reminder with the Razorpay link from the dues list. No scheduled reminders.
 
 ### Fee screens
 - **Collect fee** (quick screen for the desk: search the student, see dues, take payment, print receipt)
-- **Dues list:** due today, this week, overdue, with ageing, filters and bulk reminder
+- **Dues list:** due today, this week, overdue, with ageing, filters and a reminder per row
 - **Payments list** and **cash book / day close**
 - **Refunds** and **discount approvals**
 
@@ -301,7 +301,6 @@ Every list: search, filters in the URL, paging, CSV export where the role allows
 - Clash check for classrooms and trainers
 - Fee plan building: percentages and amounts, rounding so parts add up exactly to the total, GST inclusive vs added, CGST/SGST vs IGST
 - Payment allocation to oldest instalment, overpayment credit, partial payments
-- Late fee: once vs per day with cap, waived, not on hold
 - Discount approval needed above the role's limit
 - Attendance % with leave counted or excused, cancelled sessions ignored, joined mid-batch
 - Certificate eligibility for each rule and the override

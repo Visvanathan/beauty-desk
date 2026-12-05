@@ -139,6 +139,7 @@ export type BuyerInput = { name: string; phone: string; email: string | null; st
  */
 export async function createOrder(p: Purchase, buyer: BuyerInput, couponCode: string | null): Promise<{ order: { id: number; reference: string }; redirect: string }> {
   const settings = await getSettings();
+  await cancelStaleOrders().catch((e) => console.error("[checkout] stale orders", e));
   const { coupon, discount, problem } = await applyCoupon(couponCode ?? "", p, buyer.phone);
   if (problem && couponCode) throw new CheckoutError(problem);
   const items = purchaseItems(p, discount);
@@ -184,7 +185,7 @@ export async function createOrder(p: Purchase, buyer: BuyerInput, couponCode: st
       reference: order.reference,
       description: `${name} (online ${p.kind === "bundle" ? "bundle" : "course"})${gift ? ` for ${buyer.name}` : ""}`.slice(0, 2000),
       customer: payer,
-      // Razorpay needs at least 15 minutes; the schedule cancels unpaid orders after an hour
+      // Razorpay needs at least 15 minutes; unpaid orders are cancelled after an hour, as the next checkout starts
       expiresAt: new Date(Math.max(order.expiresAt.getTime(), now.getTime() + 16 * 60_000)),
       callbackUrl: `${await siteUrl()}/pay/return`,
       notes: { order: order.reference, course: name.slice(0, 200), academy: settings.academy_name.slice(0, 200) },
@@ -361,7 +362,7 @@ export async function recordOrderPayment(razorpayLinkId: string, razorpayPayment
   }
 }
 
-/** Unpaid orders past their hour: cancelled, and their links cancelled at Razorpay. */
+/** Unpaid orders past their hour: cancelled, and their links cancelled at Razorpay. Run as each new checkout starts. */
 export async function cancelStaleOrders(now = new Date()) {
   const stale = await db.onlineOrder.findMany({ where: { status: "PENDING", expiresAt: { lt: now } }, select: { id: true, razorpayLinkId: true }, take: 200 });
   for (const o of stale) {

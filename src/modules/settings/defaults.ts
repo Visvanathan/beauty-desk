@@ -54,10 +54,6 @@ export const SETTING_DEFAULTS = {
   enquiry_ask_timing: true,
   /** ask for a one-time code sent to the phone before the form is accepted (optional; needs an OTP channel in .env) */
   enquiry_otp: false,
-  /** bell notification to each counsellor with today's follow-ups and visits (needs the schedule, see README) */
-  crm_morning_digest: true,
-  /** hour of the day (academy time) for the morning list */
-  crm_digest_hour: 9,
 
   // ── Admissions and students ──
   /** papers to collect at admission, one per line (uploaded or marked "to collect") */
@@ -90,17 +86,6 @@ export const SETTING_DEFAULTS = {
     "After the first week: no refund. A transfer to a later batch of the same course is allowed once.",
   ].join("\n"),
   receipt_footer: "This is a computer-generated receipt. Fees are subject to the academy's refund policy.",
-  /** none | once (fixed amount once, after the grace days) | per_day (per day after the grace days, up to the cap) */
-  late_fee_rule: "none",
-  late_fee_amount: 100,
-  late_fee_after_days: 5,
-  /** per-day rule only: the most one instalment can carry (0 = no cap) */
-  late_fee_cap: 1000,
-  /** WhatsApp fee reminders with a payment link (needs WhatsApp in .env and the schedule) */
-  fee_reminders: false,
-  /** days from the due date; negative = before */
-  fee_reminder_days: "-3, 0, 3, 7, 15",
-  fee_reminder_template: "fee_reminder",
   /** WhatsApp the receipt after every payment */
   fee_receipt_whatsapp: false,
   fee_receipt_template: "fee_receipt",
@@ -109,7 +94,7 @@ export const SETTING_DEFAULTS = {
   /** how long a payment link stays open (days) */
   payment_link_days: 7,
 
-  // ── WhatsApp (outgoing templates only: phone codes, fee reminders, receipts, attendance alerts) ──
+  // ── WhatsApp (outgoing templates only: phone codes, receipts, attendance alerts) ──
   /** language code of the templates in WhatsApp Manager, e.g. en, en_US, ta */
   wa_template_language: "en",
 
@@ -126,7 +111,7 @@ export const SETTING_DEFAULTS = {
   attendance_open_before_minutes: 15,
   /** open each register by itself at the start time (otherwise the trainer taps Start attendance) */
   attendance_auto_open: false,
-  /** the schedule closes open registers this many minutes after the class ends */
+  /** self-opened registers stop taking marks this many minutes after the class ends */
   attendance_auto_close_minutes: 30,
   /** approved leave is left out of the % (otherwise it counts as absent) */
   attendance_leave_excused: false,
@@ -159,11 +144,6 @@ export const SETTING_DEFAULTS = {
   learning_refund_days: 7,
   /** ...and only while the student has completed no more than this % of the course */
   learning_refund_max_percent: 20,
-  /** WhatsApp "continue where you left off" after this many days without learning (0 = off) */
-  learning_inactive_days: 7,
-  learning_nudges: false,
-  learning_nudge_template: "continue_learning",
-  learning_expiry_template: "access_ending",
   /** WhatsApp the buyer their receipt and "Start learning" link */
   learning_welcome_whatsapp: false,
   learning_welcome_template: "course_purchased",

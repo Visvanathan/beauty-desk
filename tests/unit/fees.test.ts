@@ -18,18 +18,14 @@ import {
   instalmentDueDate,
   instalmentStatus,
   isInterState,
-  lateFeeFor,
   paymentProblem,
   receiptGst,
   receiptNumber,
   refundNumber,
   refundProblem,
-  reminderOffsets,
-  reminderToSend,
   repriceSnapshot,
   upgradeProblem,
   voidCreditProblem,
-  type LateFeeRule,
 } from "@/modules/fees/rules";
 
 const course = { fee: 45000, kitFee: 12000, registrationFee: 1000, gstRate: 0, gstInclusive: true };
@@ -178,30 +174,7 @@ describe("discount approval", () => {
   });
 });
 
-describe("late fee", () => {
-  const inst = { dueDate: "2026-12-01", status: "DUE", lateFee: 0, lateFeeWaived: false, amount: 10000, paidAmount: 0 };
-  const once: LateFeeRule = { kind: "once", amount: 200, afterDays: 5, cap: 0 };
-  const perDay: LateFeeRule = { kind: "per_day", amount: 50, afterDays: 3, cap: 500 };
-  it("adds a fixed amount once after the grace days", () => {
-    expect(lateFeeFor(once, inst, "2026-12-06", false)).toBe(0);
-    expect(lateFeeFor(once, inst, "2026-12-07", false)).toBe(200);
-    expect(lateFeeFor(once, { ...inst, lateFee: 200 }, "2027-01-30", false)).toBe(200);
-  });
-  it("adds per day up to the cap", () => {
-    expect(lateFeeFor(perDay, inst, "2026-12-05", false)).toBe(50);
-    expect(lateFeeFor(perDay, inst, "2026-12-10", false)).toBe(300);
-    expect(lateFeeFor(perDay, inst, "2027-02-01", false)).toBe(500);
-  });
-  it("adds nothing when waived, on hold, cancelled, principal paid, or no rule", () => {
-    expect(lateFeeFor(perDay, { ...inst, lateFeeWaived: true }, "2026-12-20", false)).toBe(0);
-    expect(lateFeeFor(perDay, inst, "2026-12-20", true)).toBe(0);
-    expect(lateFeeFor(perDay, { ...inst, status: "CANCELLED" }, "2026-12-20", false)).toBe(0);
-    expect(lateFeeFor(perDay, { ...inst, paidAmount: 10000, lateFee: 100 }, "2026-12-20", false)).toBe(100);
-    expect(lateFeeFor({ kind: "none", amount: 100, afterDays: 0, cap: 0 }, inst, "2026-12-20", false)).toBe(0);
-  });
-});
-
-describe("dues and reminders", () => {
+describe("dues", () => {
   it("buckets dues and ages them", () => {
     expect(dueBucket("2026-12-01", "2026-12-05")).toBe("overdue");
     expect(dueBucket("2026-12-05", "2026-12-05")).toBe("today");
@@ -210,16 +183,6 @@ describe("dues and reminders", () => {
     expect(daysOverdue("2026-11-05", "2026-12-05")).toBe(30);
     expect(ageing(30)).toBe("8–30 days");
     expect(ageing(61)).toBe("60+ days");
-  });
-  it("reads the reminder days and sends each once, the latest reached", () => {
-    expect(reminderOffsets("-3, 0, 3, 7, 15, x, 500")).toEqual([-3, 0, 3, 7, 15]);
-    const o = [-3, 0, 3, 7, 15];
-    expect(reminderToSend("2026-12-10", "2026-12-06", o, [])).toBeNull();
-    expect(reminderToSend("2026-12-10", "2026-12-07", o, [])).toBe(-3);
-    expect(reminderToSend("2026-12-10", "2026-12-07", o, [-3])).toBeNull();
-    // missed a few days: only the latest one goes
-    expect(reminderToSend("2026-12-10", "2026-12-18", o, [-3])).toBe(7);
-    expect(reminderToSend("2026-12-10", "2027-02-10", o, [])).toBeNull();
   });
 });
 

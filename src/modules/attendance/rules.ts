@@ -33,7 +33,7 @@ type SessionTimes = { status: string; startAt: Date; endAt: Date; registerOpened
 /**
  * Is the register taking marks? Opened by the trainer (any time on the day), or by itself from
  * `openBeforeMinutes` before the start when auto-open is on, until it is closed. With auto-open the
- * register stops taking marks once the auto-close time has passed, even if the schedule hasn't run.
+ * register stops taking marks `autoCloseMinutes` after the end; the trainer closes it to mark the absent.
  */
 export function registerState(s: SessionTimes, cfg: RegisterConfig, now: Date): RegisterState {
   if (s.status === "CANCELLED") return "cancelled";
@@ -45,13 +45,6 @@ export function registerState(s: SessionTimes, cfg: RegisterConfig, now: Date): 
     if (now.getTime() >= from && now.getTime() <= until) return "open";
   }
   return "not_open";
-}
-
-/** Should the schedule close this register now? Open (or auto-open) registers close `autoCloseMinutes` after the end. */
-export function closeDue(s: SessionTimes, cfg: RegisterConfig, now: Date): boolean {
-  if (s.status === "CANCELLED" || s.registerClosedAt) return false;
-  if (!s.registerOpenedAt && !cfg.autoOpen) return false;
-  return now.getTime() >= s.endAt.getTime() + cfg.autoCloseMinutes * 60_000;
 }
 
 /** Is the class running now: from `openBeforeMinutes` before the start until the end. */
@@ -155,5 +148,5 @@ export function leaveCovers(leave: { from: string; to: string; enrolmentId: numb
   return leave.status === "APPROVED" && day >= leave.from && day <= leave.to && (leave.enrolmentId === null || leave.enrolmentId === enrolmentId);
 }
 
-/** Smoothly roll a class into a "closed" state when the schedule runs. */
+/** Marks that approved leave turns into LEAVE when a register closes. */
 export const leaveConverts = (status: MarkStatus) => status === "ABSENT";

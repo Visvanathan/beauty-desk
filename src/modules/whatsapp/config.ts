@@ -3,7 +3,7 @@ import { channelOn } from "@/lib/channels";
 
 /**
  * WhatsApp Cloud API settings, from .env (never the database). Messages only go out (phone codes,
- * fee reminders, receipts, absent alerts); nothing comes in. WhatsApp is optional: with these
+ * receipts, absent alerts); nothing comes in. WhatsApp is optional: with these
  * blank, or WHATSAPP_ENABLED=false, nothing is sent and the rest of the app works as before.
  *
  *   WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN   the number and a permanent System User token

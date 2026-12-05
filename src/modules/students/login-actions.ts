@@ -9,6 +9,7 @@ import { sendOtp, verifyOtp } from "@/modules/otp/service";
 import { normalisePhone } from "@/modules/crm/rules";
 import { audit } from "@/modules/audit/log";
 import { isBlockedStatus } from "./rules";
+import { flagUnusualUse } from "@/modules/learning/service";
 
 export type StudentLoginState = { error?: string; admissionNo?: string };
 export type CodeState = { error?: string; sent?: boolean; phone?: string };
@@ -47,6 +48,7 @@ export async function studentLogin(_state: StudentLoginState, formData: FormData
 
   await createSession("STUDENT", student.id, { method: "PASSWORD" });
   await audit({ studentId: student.id, action: "student.signin", entity: "student", entityId: student.id, changes: { method: "PASSWORD" } });
+  await flagUnusualUse(student.id);
   redirect(nextPath(formData));
 }
 
@@ -77,6 +79,7 @@ export async function verifyLoginCode(_s: CodeState, fd: FormData): Promise<Code
   if (isBlockedStatus(student.status)) return { error: BLOCKED, phone: typed };
   await createSession("STUDENT", student.id, { method: "OTP" });
   await audit({ studentId: student.id, action: "student.signin", entity: "student", entityId: student.id, changes: { method: "OTP" } });
+  await flagUnusualUse(student.id);
   redirect(nextPath(fd));
 }
 

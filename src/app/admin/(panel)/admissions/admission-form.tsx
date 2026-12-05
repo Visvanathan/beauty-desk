@@ -361,7 +361,7 @@ export function AdmissionForm(p: {
 
         <Card icon={ShieldCheckIcon} title="Consent and source">
           <div className="space-y-4">
-            <Checkbox name="whatsappConsent" label="WhatsApp messages" help="Class reminders, fee reminders and certificates." defaultChecked={typed.whatsappConsent ? true : !Object.keys(typed).length} />
+            <Checkbox name="whatsappConsent" label="WhatsApp messages" help="Receipts, attendance alerts and certificates." defaultChecked={typed.whatsappConsent ? true : !Object.keys(typed).length} />
             <Checkbox name="photoConsent" label="Photos and videos for marketing" help="Asked separately: students' looks are often posted on Instagram." defaultChecked={!!typed.photoConsent} />
             <Field label="How did they hear about us" htmlFor="heardFrom">
               <Input id="heardFrom" name="heardFrom" defaultValue={val("heardFrom", p.prefill.heardFrom)} />

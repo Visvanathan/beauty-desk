@@ -5,13 +5,11 @@ import { getSettings } from "@/modules/settings/service";
 import type { Settings } from "@/modules/settings/defaults";
 import { audit } from "@/modules/audit/log";
 import { notify } from "@/modules/crm/service";
-import { deleteOldOtps } from "@/modules/otp/service";
 import { sendWhatsApp } from "@/modules/whatsapp/send";
 import {
   absentStreak,
   arrivalStatus,
   attendanceSummary,
-  closeDue,
   closingMarks,
   inClassWindow,
   isLow,
@@ -214,7 +212,7 @@ export async function decideLeave(id: number, approve: boolean, staffId: number,
   return { ok: true, converted };
 }
 
-// ───────────── Schedule (every 10 minutes, /api/cron/attendance) ─────────────
+// ───────────── After a register closes ─────────────
 
 const firstName = (name: string) => name.split(" ")[0];
 
@@ -225,45 +223,15 @@ async function counsellorOf(studentId: number): Promise<number | null> {
 }
 
 /**
- * Close registers that are due, message the absent, and check each affected student's % and
- * absence run. Safe to call more often or from two servers: closing, messages and alerts each happen once.
+ * After a register closes: message the absent and check each student's % and absence run.
+ * Runs right away when the trainer closes the register (no schedule). Each message and alert happens once.
  */
-export async function runAttendanceSchedule(now = new Date()) {
+export async function afterRegisterClosed(sessionId: number, absentIds: number[]) {
   const settings = await getSettings();
-  const tz = settings.timezone;
-  const cfg = registerConfig(settings);
-  const out = { closed: 0, absentMessages: 0, lowAlerts: 0, streakTasks: 0 };
-
-  // candidates: not closed, ended in the last 7 days
-  const candidates = await db.classSession.findMany({
-    where: { status: { not: "CANCELLED" }, registerClosedAt: null, endAt: { lte: now, gte: new Date(now.getTime() - 7 * 86_400_000) } },
-    select: { id: true, status: true, startAt: true, endAt: true, registerOpenedAt: true, registerClosedAt: true },
-    take: 200,
-  });
-  const touched = new Set<number>();
-  for (const s of candidates) {
-    if (!closeDue(s, cfg, now)) continue;
-    const r = await closeRegister(s.id, null, tz);
-    if (!r.closed) continue;
-    out.closed++;
-    out.absentMessages += await sendAbsentMessages(r.absentIds, settings);
-    for (const e of await db.attendance.findMany({ where: { classSessionId: s.id }, select: { enrolmentId: true } })) touched.add(e.enrolmentId);
-  }
-  // registers closed by trainers since the last run also need their absent messages and checks
-  const recent = await db.attendance.findMany({
-    where: { status: "ABSENT", alertSentAt: null, classSession: { registerClosedAt: { gte: new Date(now.getTime() - 86_400_000) } } },
-    select: { id: true, enrolmentId: true },
-    take: 500,
-  });
-  if (recent.length) {
-    out.absentMessages += await sendAbsentMessages(recent.map((r) => r.id), settings);
-    for (const r of recent) touched.add(r.enrolmentId);
-  }
-  const checked = await checkEnrolments([...touched], settings);
-  out.lowAlerts += checked.low;
-  out.streakTasks += checked.streaks;
-  const otps = await deleteOldOtps(now);
-  return { ...out, oldCodesDeleted: otps.count };
+  const absentMessages = await sendAbsentMessages(absentIds, settings);
+  const enrolmentIds = (await db.attendance.findMany({ where: { classSessionId: sessionId }, select: { enrolmentId: true } })).map((a) => a.enrolmentId);
+  const checked = await checkEnrolments(enrolmentIds, settings);
+  return { absentMessages, lowAlerts: checked.low, streakTasks: checked.streaks };
 }
 
 /** WhatsApp "you missed today's class" once per absent mark (when switched on). Marks are flagged either way. */

@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Low attendance" };
 
 /**
  * Students below the attendance threshold (Settings → Attendance), worst first. The same check runs
- * in the schedule to bell the counsellor and message the student once per drop.
+ * when a register closes, to bell the counsellor and message the student once per drop.
  */
 export default async function LowAttendancePage() {
   const me = await requireStaff("attendance.view");
@@ -35,7 +35,7 @@ export default async function LowAttendancePage() {
   });
   const sums = await summaries(enrolments.map((e) => e.id), settings);
 
-  // same rule as the schedule: below the threshold and at least three classes counted
+  // same rule as the check on closing a register: below the threshold and at least three classes counted
   const low: { e: (typeof enrolments)[number]; sum: AttendanceSummary }[] = [];
   for (const e of enrolments) {
     const sum = sums.get(e.id);

@@ -82,7 +82,7 @@ New → Contacted → Interested → Visit / demo booked → Visited → Negotia
 
 - **Board view** (cards per stage, drag to move) and **list view** (filters, bulk actions)
 - **One pipeline, for courses.** The separate bridal pipeline (built in Phase 4) is switched off, along with its pipeline switch on the board, reports, import and Settings → Enquiries. Booking requests, bridal included, come in through `/book` as requested appointments in Bookings, and simple service questions ("price for keratin?") are answered and turned into a booking or client, not tracked as a lead.
-- Moving to **Visit / demo booked** asks for the date and time; the visit shows on the counsellor's morning list
+- Moving to **Visit / demo booked** asks for the date and time; the visit shows on the counsellor's Follow-ups page
 - Moving to **Lost** asks for a reason (fees too high, joined another academy, timing, location, not reachable, just asking, other) and optionally a "try again on" date that brings it back as a follow-up
 - **Admitted** is set only by a real admission or online purchase, never by hand
 - **Stale rule:** leads with no activity for N days (setting) are flagged
@@ -105,7 +105,6 @@ New → Contacted → Interested → Visit / demo booked → Visited → Negotia
 - **Today's follow-ups** list (the counsellor's home screen): overdue first, then today, grouped by time; one tap to call, then the **outcome** form
 - **Call outcome:** connected / no answer / busy / switched off / wrong number; notes; next follow-up (quick picks: tomorrow, 3 days, next week, custom); stage change
 - **Tasks:** other to-dos on a lead (send fee details, arrange demo, call back guardian)
-- **Morning list:** a bell notification to each counsellor with their follow-ups due and visits for the day (setting, sent by `/api/cron/crm`)
 
 ---
 
@@ -137,7 +136,7 @@ New → Contacted → Interested → Visit / demo booked → Visited → Negotia
 |---|---|
 | **Enquiries** | Board, list, lead page (details, timeline, calls, tasks), quick add, import, merge, reports |
 | **Follow-ups** | Today, overdue, upcoming, tasks |
-| **Settings → Enquiries** | Sources, stages, lost reasons, assignment rule, response time flag, the public form's text, morning list |
+| **Settings → Enquiries** | Sources, stages, lost reasons, assignment rule, response time flag, the public form's text |
 
 ---
 

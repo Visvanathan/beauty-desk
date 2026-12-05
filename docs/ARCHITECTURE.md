@@ -277,10 +277,10 @@ Channels: **WhatsApp** (Cloud API templates), **email** (SMTP), **push** (FCM to
 | Event | Student / guardian | Staff |
 |---|---|---|
 | New enquiry | — | Push + bell to assigned counsellor |
-| Follow-up due / overdue | — | Push + bell, morning list |
-| Visit / demo booked | — | Bell, on the morning list |
+| Follow-up due / overdue | — | Follow-ups page |
+| Visit / demo booked | — | Follow-ups page |
 | Admission done | WhatsApp welcome, email | Bell to Owner |
-| Fee due in 3 days / today / overdue | WhatsApp, email | Daily list to Accountant |
+| Fee due / overdue | WhatsApp with payment link, sent from the dues list | Dues list |
 | Payment received | WhatsApp + receipt PDF | Bell |
 | Class tomorrow / class rescheduled / cancelled | WhatsApp | Trainer push |
 | Absent | WhatsApp to student (and guardian if set) | — |
@@ -292,7 +292,6 @@ Channels: **WhatsApp** (Cloud API templates), **email** (SMTP), **push** (FCM to
 | Bill closed | Client: WhatsApp invoice, feedback request 2 hours later | — |
 | Low rating (1–3) | — | Manager push |
 | Rebook due, birthday, win-back, package expiring | Client: WhatsApp offer | — |
-| Daily summary | — | Owner WhatsApp at 9 pm |
 
 WhatsApp messages are approved templates (utility category). Their names are typed in Settings; they are created and approved in WhatsApp Manager.
 
@@ -300,28 +299,19 @@ WhatsApp messages are approved templates (utility category). Their names are typ
 
 ## 11. Background jobs
 
-There is no queue, worker process or Redis (the E-Commerce project's BullMQ worker is not used). Emails and WhatsApp messages are sent right after the action that triggers them. Timed work runs from `/api/cron/*` routes that the server's crontab calls with `CRON_SECRET` (README → Schedule): `crm` every 15 min, `attendance` and `learning` every 10 min, `fees` daily. Each route is safe to call twice or from two servers.
+**None.** There is no cron, queue, worker process or Redis (the E-Commerce project's BullMQ worker is not used). Emails and WhatsApp messages are sent during the action that triggers them, and upkeep runs at a moment someone acts:
 
-The table lists what is planned to run on a schedule; a job joins one of the cron routes when its feature is built.
-
-| Job | When |
+| Work | When it happens |
 |---|---|
-| Expire OTPs and pairing codes | every 15 min (delete after 1 day) |
-| Close open attendance registers and mark absentees | every 10 min |
-| Class reminders for tomorrow | daily 6 pm |
-| Absent alerts | after each register closes |
-| Fee reminders (due in 3 days, today, overdue 3 / 7 / 15 days) | daily 10 am |
-| Late fees added | daily 1 am |
-| Follow-up morning list and overdue alerts | daily 9 am, hourly check |
-| Make class sessions for the next 30 days from timetables | daily |
-| Online access expiry and drip unlock notices | daily |
-| Cancel unpaid online checkouts | every 10 min |
-| Appointment reminders (day before, 2 hours before) | hourly |
-| Mark unattended appointments as no-show | every 30 min |
-| Rebooking, birthday, anniversary, win-back and package expiry messages | daily 11 am |
-| Package, membership, wallet, voucher and points expiry | daily 1 am |
-| Founder daily summary | daily 9 pm |
-| Video processing status poll (if webhook missed) | every 5 min while any video is processing |
+| Absent marks, absent message, low-attendance and absence-run alerts | The trainer closes the register |
+| Delete phone codes older than a day | A new phone code is made |
+| Cancel unpaid online checkouts older than an hour | A new checkout starts |
+| Flag a student signed in from many IP addresses | Each student sign-in |
+| Payment link paid / cancelled / expired | Razorpay webhook |
+| Video ready | Bunny webhook, or opening the course or lesson in the admin |
+| Online certificate | The last lesson is completed (or staff issue it from Certificates) |
+
+Anything that needs a clock (automatic late fees, scheduled reminders, nudges, the morning list, a daily summary, registers closing by themselves) is not built.
 
 ---
 
@@ -349,10 +339,10 @@ Settings are rows in the `settings` key-value table (copied). Groups in Admin �
 - **Branches and classrooms**
 - **Sign-in** and **Attendance**
 - **Admissions:** form fields on/off and required, documents list, consent text, admission number format
-- **Fees:** payment modes, receipt formats, late fee rule, reminder schedule, discount reasons
+- **Fees:** payment modes, receipt formats, discount reasons
 - **Certificates:** templates, number format
 - **Online learning:** device limit, default access days, watermark, video provider
-- **Enquiries:** sources, stages, lost reasons, auto-assign rule, form text, morning list
+- **Enquiries:** sources, stages, lost reasons, auto-assign rule, form text
 - **Parlour:** booking rules, deposits, cancellation window, reminders, invoice format, thermal printer, loyalty, rebooking and win-back offers
 - **Notifications:** event × channel grid
 - **Mobile app**, **AI assistant**
@@ -436,7 +426,7 @@ AI_ASSISTANT_REDIRECT_ORIGINS=
 
 Same as the E-Commerce project ([../E-Commerce/docs/DEPLOYMENT.md](../../E-Commerce/docs/DEPLOYMENT.md)):
 - Ubuntu 24.04 VPS, Node 22, PostgreSQL 17, nginx, Let's Encrypt
-- PM2 with `ecosystem.config.cjs`: `<academy>-web`, plus crontab entries for the `/api/cron/*` routes
+- PM2 with `ecosystem.config.cjs`: `<academy>-web` (no crontab entries needed)
 - HTTPS is **required**: session cookies are `Secure`
 - nginx: `client_max_body_size 50m` for assignment videos and documents
 - Daily `pg_dump` and a copy of `storage/private`

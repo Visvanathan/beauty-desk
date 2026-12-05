@@ -14,7 +14,7 @@ import { batchWhere } from "@/modules/batches/service";
 import { privateFolder } from "@/modules/students/service";
 import { isBlockedStatus } from "@/modules/students/rules";
 import { arrivalStatus, changeProblem, inClassWindow, isMarkStatus, leaveProblem, registerState } from "./rules";
-import { closeRegister, createMark, decideLeave, graceMinutes, openRegister, registerConfig, setMark } from "./service";
+import { afterRegisterClosed, closeRegister, createMark, decideLeave, graceMinutes, openRegister, registerConfig, setMark } from "./service";
 
 const text = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max) || null;
 
@@ -50,6 +50,11 @@ export async function closeAttendance(sessionId: number): Promise<FormState> {
   const r = await closeRegister(s.id, me.id, settings.timezone);
   refreshSession(s.id);
   if (!r.closed) return { error: "This register is already closed." };
+  try {
+    await afterRegisterClosed(s.id, r.absentIds);
+  } catch (e) {
+    console.error("[attendance] after close", e); // the register is closed either way
+  }
   return { ok: r.absentIds.length ? `Register closed. ${r.absentIds.length} marked absent.` : "Register closed. Everyone was marked." };
 }
 

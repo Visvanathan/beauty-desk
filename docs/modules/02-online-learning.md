@@ -77,7 +77,7 @@ Built like the E-Commerce project's storefront (`(site)` route group, same SEO h
    - Tax invoice PDF (number series `INV`)
    - WhatsApp + email: invoice and "Start learning" link that signs them in on that phone
    - The thank-you page shows **Start learning**
-- Unpaid checkouts are cancelled after 60 minutes by the learning schedule (`/api/cron/learning`).
+- Unpaid checkouts are cancelled after 60 minutes (done as the next checkout starts).
 - **Bundles:** several courses at one price.
 - **Gift / pay for someone else:** optional (buyer's phone and learner's phone differ).
 - **Refund** within the policy window and if under X% watched (setting): from the admin, through Razorpay refund API, access removed.
@@ -150,7 +150,6 @@ Speed (0.75×–2×), quality, resume where you left off, next lesson, notes bes
 - **Course progress** = required lessons completed ÷ required lessons
 - Students see progress per course and per section
 - **Trainers / admin see:** per student (progress, last active, time watched, quiz scores, assignments) and per course (completion funnel, drop-off lesson, average watch %)
-- **Nudges** (learning schedule): inactive for 7 days → WhatsApp "Continue where you left off"; access ending in 7 days → reminder
 - Skipping ahead: allowed by default; setting "lessons in order" locks each lesson until the previous one is complete
 
 ---
@@ -201,7 +200,7 @@ Beauty skills are practical, so assignments are the core of online assessment.
 - **Drip:** lesson unlocks N days after enrolment, or on a date, or after the previous section
 - **Device limit:** 2 signed-in devices per student by default
 - **Concurrent playback limit:** only one video playing at a time per student; a second device starting playback pauses the first
-- **Unusual use alert:** many different IPs or cities in a day → flag on the student for the admin to check
+- **Unusual use alert:** many different IP addresses in a day (checked at each sign-in) → flag on the student for the admin to check
 - Access paused automatically while an offline student's fees are overdue beyond X days (setting, off by default)
 
 ---

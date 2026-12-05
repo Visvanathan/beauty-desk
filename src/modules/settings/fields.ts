@@ -161,16 +161,6 @@ export const SETTING_PAGES: SettingPage[] = [
           },
         ],
       },
-      {
-        title: "Reminders",
-        description: "Sent by the schedule (README → Schedule). Counsellors also see everything due on the Follow-ups page.",
-        icon: "bell",
-        column: "aside",
-        fields: [
-          { key: "crm_morning_digest", label: "Morning list to each counsellor", type: "bool", help: "A bell notification with their follow-ups and visits for the day." },
-          { key: "crm_digest_hour", label: "Send at (hour, 0–23)", type: "number", help: "Academy time." },
-        ],
-      },
     ],
   },
   // Appointments: GST on bills, gift vouchers, the marketing message
@@ -246,7 +236,7 @@ export const SETTING_PAGES: SettingPage[] = [
           { key: "attendance_grace_minutes", label: "Late after (minutes from the start)", type: "number", half: true },
           { key: "attendance_open_before_minutes", label: "Registers may open from (minutes before the start)", type: "number", half: true },
           { key: "attendance_auto_open", label: "Open each register by itself at the start time", type: "bool", help: "Otherwise the trainer taps Start attendance." },
-          { key: "attendance_auto_close_minutes", label: "Close open registers (minutes after the end)", type: "number", half: true, help: "Done by the schedule (README → Schedule)." },
+          { key: "attendance_auto_close_minutes", label: "Self-opened registers stop taking marks (minutes after the end)", type: "number", half: true, help: "The trainer still closes the register to mark the absent." },
         ],
       },
       {
@@ -261,7 +251,7 @@ export const SETTING_PAGES: SettingPage[] = [
       },
       {
         title: "Messages to students",
-        description: "WhatsApp templates, off until switched on. Needs WhatsApp in .env and the schedule.",
+        description: "WhatsApp templates, off until switched on. Sent when the trainer closes the register. Needs WhatsApp in .env.",
         icon: "chat",
         column: "aside",
         fields: [
@@ -327,7 +317,7 @@ export const SETTING_PAGES: SettingPage[] = [
       },
       {
         title: "Messages",
-        description: "WhatsApp templates (needs WhatsApp in .env, approved templates and the schedule).",
+        description: "WhatsApp templates (needs WhatsApp in .env and approved templates).",
         icon: "chat",
         column: "aside",
         fields: [
@@ -335,10 +325,6 @@ export const SETTING_PAGES: SettingPage[] = [
           { key: "learning_welcome_template", label: "Purchase template", type: "text", help: "{{1}} first name, {{2}} course, {{3}} link." },
           { key: "learning_graded_whatsapp", label: "Tell the student when an assignment is graded", type: "bool" },
           { key: "learning_graded_template", label: "Graded template", type: "text", help: "{{1}} first name, {{2}} assignment, {{3}} Approved / Redo, {{4}} link." },
-          { key: "learning_nudges", label: "Nudge inactive students and expiring access", type: "bool" },
-          { key: "learning_inactive_days", label: "Inactive for (days)", type: "number", help: "0 = no inactivity nudge." },
-          { key: "learning_nudge_template", label: "Continue learning template", type: "text", help: "{{1}} first name, {{2}} course, {{3}} link." },
-          { key: "learning_expiry_template", label: "Access ending template", type: "text", help: "{{1}} first name, {{2}} course, {{3}} end date." },
         ],
       },
     ],
@@ -372,7 +358,7 @@ export const SETTING_PAGES: SettingPage[] = [
       },
     ],
   },
-  // Fees: payment modes, GST state, discounts, refunds, late fee, reminders, receipts (docs/modules/01-academy-management.md § 8)
+  // Fees: payment modes, GST state, discounts, refunds, receipts (docs/modules/01-academy-management.md § 8)
   {
     id: "fees",
     title: "Fees",
@@ -416,38 +402,6 @@ export const SETTING_PAGES: SettingPage[] = [
         description: "Shown to staff when they record a refund.",
         icon: "inbox",
         fields: [{ key: "refund_policy", label: "Refund policy", type: "textarea" }],
-      },
-      {
-        title: "Late fee",
-        description: "Added each night by the schedule (README → Schedule). Never added for students on hold; staff can waive it with a reason.",
-        icon: "bell",
-        column: "aside",
-        fields: [
-          {
-            key: "late_fee_rule",
-            label: "Rule",
-            type: "select",
-            options: [
-              { value: "none", label: "No late fee" },
-              { value: "once", label: "A fixed amount, once" },
-              { value: "per_day", label: "An amount per day, up to a cap" },
-            ],
-          },
-          { key: "late_fee_amount", label: "Amount (₹)", type: "number" },
-          { key: "late_fee_after_days", label: "Grace days after the due date", type: "number" },
-          { key: "late_fee_cap", label: "Cap per instalment (₹, per day rule)", type: "number", help: "0 = no cap." },
-        ],
-      },
-      {
-        title: "Fee reminders",
-        description: "WhatsApp reminders with a Razorpay payment link. Stop as soon as the instalment is paid; students on hold are skipped.",
-        icon: "chat",
-        column: "aside",
-        fields: [
-          { key: "fee_reminders", label: "Send fee reminders", type: "bool", help: "Needs WhatsApp in .env, an approved template and the schedule." },
-          { key: "fee_reminder_days", label: "Days from the due date", type: "text", help: "Negative = before. Default: -3, 0, 3, 7, 15." },
-          { key: "fee_reminder_template", label: "Template name", type: "text", help: "Variables: {{1}} first name, {{2}} amount, {{3}} due date, {{4}} payment link (or the academy's phone)." },
-        ],
       },
     ],
   },

@@ -9,8 +9,25 @@ import { shouldAutoIssue } from "@/modules/certificates/rules";
 import { bunnyConfigured, bunnyEmbedUrl, localStreamUrl } from "@/modules/video/provider";
 import { audit } from "@/modules/audit/log";
 import { isoDate, todayIso } from "@/lib/dates";
-import { accessState, announcementFor, feesPauseAccess, type AccessState } from "./rules";
+import { accessState, announcementFor, feesPauseAccess, unusualUse, type AccessState } from "./rules";
 import { lessonPercents } from "./progress";
+
+/**
+ * Called after each student sign-in: flags the account when it was signed in to from many IP addresses
+ * within a day (Settings → Online learning). Shown on the student for staff to check. Never throws.
+ */
+export async function flagUnusualUse(studentId: number, now = new Date()) {
+  try {
+    const threshold = Math.round(Number((await getSettings()).learning_unusual_ips)) || 0;
+    if (threshold <= 0) return;
+    const since = new Date(now.getTime() - 86_400_000);
+    const ips = await db.auditLog.findMany({ where: { studentId, action: "student.signin", ip: { not: null }, createdAt: { gt: since } }, distinct: ["ip"], select: { ip: true } });
+    if (!unusualUse(ips.length, threshold)) return;
+    await db.student.updateMany({ where: { id: studentId, OR: [{ unusualUseAt: null }, { unusualUseAt: { lt: since } }] }, data: { unusualUseAt: now } });
+  } catch (e) {
+    console.error("[learning] unusual use check", e);
+  }
+}
 
 /** The signed-in student and their session, or a redirect to the portal sign-in. */
 export async function requireLearner(next = "/portal/learn") {

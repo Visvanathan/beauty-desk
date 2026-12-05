@@ -207,27 +207,6 @@ export const discountNeedsApproval = (discount: number, base: number, maxPercent
 /** May this staff member decide an approval for this % (Owners, or a role whose own limit covers it)? */
 export const canApproveDiscount = (role: { isOwner: boolean; maxDiscountPercent: number }, percent: number) => role.isOwner || role.maxDiscountPercent + 1e-9 >= percent;
 
-// ───────────── Late fee ─────────────
-
-export type LateFeeRule = { kind: "none" | "once" | "per_day"; amount: number; afterDays: number; cap: number };
-
-/**
- * The late fee an overdue instalment should carry today. "once": a fixed amount after N days.
- * "per_day": the amount for every day past the grace days, up to the cap (0 = no cap).
- * Nothing for a paid, cancelled or waived instalment, or a student on hold (the old fee is kept).
- */
-export function lateFeeFor(rule: LateFeeRule, i: { dueDate: string; status: string; lateFee: number; lateFeeWaived: boolean; amount: number; paidAmount: number }, today: string, onHold: boolean): number {
-  if (rule.kind === "none" || i.lateFeeWaived || i.status === "CANCELLED" || onHold) return i.lateFee;
-  // principal fully paid: the late fee doesn't grow any more
-  if (i.paidAmount >= i.amount) return i.lateFee;
-  const daysLate = Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${i.dueDate}T00:00:00Z`)) / 86_400_000);
-  if (daysLate <= rule.afterDays) return i.lateFee;
-  const want = rule.kind === "once" ? rule.amount : (daysLate - rule.afterDays) * rule.amount;
-  const capped = rule.kind === "per_day" && rule.cap > 0 ? Math.min(want, rule.cap) : want;
-  // a late fee never goes down by itself (a change of rule doesn't refund what was charged)
-  return Math.max(i.lateFee, round2(capped));
-}
-
 // ───────────── Dues ─────────────
 
 export type DueBucket = "overdue" | "today" | "week" | "later";
@@ -249,32 +228,6 @@ export function ageing(days: number): string {
   if (days <= 30) return "8–30 days";
   if (days <= 60) return "31–60 days";
   return "60+ days";
-}
-
-// ───────────── Reminders ─────────────
-
-/** "-3, 0, 3, 7, 15" → [-3, 0, 3, 7, 15] (days from the due date; negative = before). */
-export function reminderOffsets(text: string | null | undefined): number[] {
-  const out = new Set<number>();
-  for (const bit of String(text ?? "").split(/[,\s]+/)) {
-    if (!/^[-+]?\d{1,3}$/.test(bit)) continue;
-    const n = Number(bit);
-    if (n >= -30 && n <= 90) out.add(n);
-  }
-  return [...out].sort((a, b) => a - b);
-}
-
-/**
- * The reminder to send today for an instalment, or null. The latest offset already reached and not
- * yet sent wins, so a missed day doesn't send a pile of old reminders.
- */
-export function reminderToSend(dueIso: string, today: string, offsets: number[], sent: number[]): number | null {
-  const daysFromDue = Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${dueIso}T00:00:00Z`)) / 86_400_000);
-  const reached = offsets.filter((o) => o <= daysFromDue);
-  const latest = reached.at(-1);
-  if (latest === undefined || sent.includes(latest)) return null;
-  // older than a week past the latest offset: too stale to send
-  return daysFromDue - latest > 7 ? null : latest;
 }
 
 // ───────────── Refunds, voids, cash ─────────────
