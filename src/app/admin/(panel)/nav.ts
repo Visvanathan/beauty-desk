@@ -2,6 +2,7 @@ import {
   BanknotesIcon,
   BookOpenIcon,
   CalendarDaysIcon,
+  ChartBarIcon,
   ClipboardDocumentCheckIcon,
   ClockIcon,
   Cog6ToothIcon,
@@ -11,6 +12,7 @@ import {
   IdentificationIcon,
   PlayCircleIcon,
   PresentationChartLineIcon,
+  ReceiptPercentIcon,
   UserGroupIcon,
   UserPlusIcon,
 } from "@heroicons/react/24/outline";
@@ -66,6 +68,13 @@ export const ADMIN_NAV: NavGroup[] = [
   {
     label: "Bookings",
     items: [{ key: "parlour", label: "Bookings", href: "/admin/bookings", icon: CalendarDaysIcon, permission: "parlour.view", feature: "feature_parlour" }],
+  },
+  {
+    label: "Business",
+    items: [
+      { key: "expenses", label: "Expenses", href: "/admin/expenses", match: "/admin/expenses", icon: ReceiptPercentIcon, permission: "expenses.view" },
+      { key: "reports", label: "Reports", href: "/admin/reports/revenue", match: "/admin/reports", icon: ChartBarIcon, permission: "reports.view" },
+    ],
   },
   {
     label: "Account",

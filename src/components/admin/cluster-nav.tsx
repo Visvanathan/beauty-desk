@@ -151,8 +151,8 @@ export function ClusterLayout({ items, children }: { items: ClusterItem[]; child
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <nav aria-label="Section" className="flex gap-6 overflow-x-auto lg:flex-col lg:gap-7">
+    <div className="grid gap-8 lg:grid-cols-[18rem_minmax(0,1fr)] print:block">
+      <nav aria-label="Section" className="flex gap-6 overflow-x-auto lg:flex-col lg:gap-7 print:hidden">
         {groups.map((g, i) => (
           <div key={g.label ?? i}>
             {g.label && (

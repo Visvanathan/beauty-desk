@@ -97,6 +97,8 @@ model Branch {
   dayCloses    CashDayClose[]
   certificates Certificate[]
   invoices     Invoice[]
+  expenses     Expense[]
+  recurringExpenses RecurringExpense[]
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
@@ -413,6 +415,7 @@ model Trainer {
   courses         TrainerCourse[]
   batches         BatchTrainer[]
   sessions        ClassSession[]
+  payouts         TrainerPayout[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -2178,4 +2181,110 @@ model Invoice {
 
   @@index([studentId])
   @@map("invoices")
+}
+
+// ───────────────────────── Expenses (docs/modules/05-founder-dashboard.md § 7) ─────────────────────────
+
+model ExpenseCategory {
+  id        Int                @id @default(autoincrement())
+  name      String             @unique @db.VarChar(80)
+  /// written to by the app (trainer payouts): can be renamed, never deleted
+  isSystem  Boolean            @default(false)
+  isActive  Boolean            @default(true)
+  sortOrder Int                @default(0)
+  expenses  Expense[]
+  recurring RecurringExpense[]
+
+  @@map("expense_categories")
+}
+
+enum ExpenseSource {
+  MANUAL
+  RECURRING
+  PAYOUT
+}
+
+enum ExpenseStatus {
+  /// made from a recurring expense on its date, waiting for someone to confirm it was paid
+  TO_CONFIRM
+  CONFIRMED
+}
+
+/// Money paid out. Amount includes GST; gst is the part of it that was GST.
+model Expense {
+  id          Int               @id @default(autoincrement())
+  date        DateTime          @db.Date
+  /// blank = the whole academy
+  branchId    Int?
+  branch      Branch?           @relation(fields: [branchId], references: [id])
+  categoryId  Int
+  category    ExpenseCategory   @relation(fields: [categoryId], references: [id])
+  amount      Decimal           @db.Decimal(12, 2)
+  gst         Decimal           @default(0) @db.Decimal(12, 2)
+  /// CASH / BANK / UPI / CARD
+  paidVia     String?           @db.VarChar(10)
+  paidTo      String?           @db.VarChar(120)
+  billNo      String?           @db.VarChar(60)
+  /// bill photo or PDF, a private file
+  file        String?           @db.VarChar(255)
+  notes       String?           @db.VarChar(500)
+  source      ExpenseSource     @default(MANUAL)
+  status      ExpenseStatus     @default(CONFIRMED)
+  /// a recurring expense makes at most one entry a month
+  recurringId Int?
+  recurring   RecurringExpense? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  month       String?           @db.VarChar(7)
+  payoutId    Int?              @unique
+  payout      TrainerPayout?    @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+  createdById Int?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([recurringId, month])
+  @@index([date])
+  @@index([categoryId])
+  @@map("expenses")
+}
+
+/// Rent, salaries, software: set once, an entry "to confirm" appears each month from dayOfMonth.
+model RecurringExpense {
+  id         Int             @id @default(autoincrement())
+  categoryId Int
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id])
+  branchId   Int?
+  branch     Branch?         @relation(fields: [branchId], references: [id])
+  amount     Decimal         @db.Decimal(12, 2)
+  /// 1 to 28, so every month has it
+  dayOfMonth Int
+  paidTo     String?         @db.VarChar(120)
+  notes      String?         @db.VarChar(300)
+  /// the first month (YYYY-MM) it applies to
+  startMonth String          @db.VarChar(7)
+  isActive   Boolean         @default(true)
+  expenses   Expense[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@map("recurring_expenses")
+}
+
+/// A trainer's pay for one month, worked out from their pay type and approved by the Owner or Manager.
+/// Approving writes the matching expense.
+model TrainerPayout {
+  id           Int            @id @default(autoincrement())
+  trainerId    Int
+  trainer      Trainer        @relation(fields: [trainerId], references: [id], onDelete: Restrict)
+  month        String         @db.VarChar(7)
+  payType      TrainerPayType
+  rate         Decimal        @db.Decimal(10, 2)
+  /// classes held, hours, batches or fees collected: what the rate was multiplied by
+  quantity     Decimal        @db.Decimal(12, 2)
+  amount       Decimal        @db.Decimal(12, 2)
+  note         String?        @db.VarChar(300)
+  approvedById Int?
+  expense      Expense?
+  createdAt    DateTime       @default(now())
+
+  @@unique([trainerId, month])
+  @@map("trainer_payouts")
 }

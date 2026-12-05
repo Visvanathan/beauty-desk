@@ -49,6 +49,8 @@ export function parseCsv(text: string): string[][] {
 
 /** One CSV cell, quoted when it needs to be. Cells starting with = + - @ are prefixed so Excel doesn't run them as formulas. */
 export function csvCell(value: unknown): string {
+  // a number can't carry a formula, so negatives stay plain numbers for Excel
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
   let s = value === null || value === undefined ? "" : String(value);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

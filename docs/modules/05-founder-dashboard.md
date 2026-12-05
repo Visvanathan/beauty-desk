@@ -2,7 +2,9 @@
 
 The founder's view of the whole business: admissions, revenue, pending fees, course performance, expenses and profit, with reports and a nightly summary on WhatsApp.
 
-Modules: `insights`, `reports`, `expenses`, `ai`. Charts follow the E-Commerce project (Recharts, `dashboard-widgets.tsx`).
+Modules: `insights` (dashboard and report maths and reads), `expenses`; `ai` comes in Phase 14. Charts are plain CSS bars (no chart library).
+
+> **Built (lean Phase 12):** § 2 dashboard (tiles, revenue chart, ageing, upcoming batches, most overdue), § 5 pending fees, § 6 course performance (demand, pricing, trainer cost, margin, fill), § 7 expenses, recurring expenses, trainer payouts and cash-basis profit, and the finance reports of § 9 (revenue, expenses and profit, courses, pending fees, GST) with CSV and Print / PDF. Not built yet: course mode filter, saved presets, accrual view, ad spend per source, § 8 scorecards, attendance / completion / ratings in § 6, and the Security reports. Every definition in § 12 is in `src/modules/insights/rules.ts`.
 
 **Contents**
 1. [Who sees what](#1-who-sees-what)

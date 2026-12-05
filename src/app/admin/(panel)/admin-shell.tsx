@@ -122,7 +122,7 @@ export function AdminShell({ initialCollapsed, visible, soon = [], badges, unrea
   return (
     <div className="min-h-screen bg-gray-50">
       {/* ───── Topbar ───── */}
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-x-4 border-b border-gray-950/5 bg-white px-4 md:px-6">
+      <header className="sticky top-0 z-30 flex h-16 print:hidden items-center gap-x-4 border-b border-gray-950/5 bg-white px-4 md:px-6">
         <button type="button" onClick={() => setMobileOpen(true)} className="-m-1.5 rounded-lg p-1.5 text-gray-400 hover:text-gray-500 lg:hidden" aria-label="Open sidebar">
           <Bars3Icon className="size-6" />
         </button>
@@ -186,7 +186,7 @@ export function AdminShell({ initialCollapsed, visible, soon = [], badges, unrea
         {/* ───── Sidebar (desktop) ───── */}
         <aside
           className={cx(
-            "sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 overflow-y-auto lg:block",
+            "sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 overflow-y-auto lg:block print:hidden",
             collapsed ? "w-20" : "w-72",
           )}
         >
@@ -209,7 +209,7 @@ export function AdminShell({ initialCollapsed, visible, soon = [], badges, unrea
           </div>
         )}
 
-        <main className="min-w-0 flex-1 px-4 py-8 md:px-6 lg:px-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-8 md:px-6 lg:px-8 print:p-0">{children}</main>
         <Toaster />
       </div>
     </div>

@@ -59,8 +59,8 @@ Sign-in is email + password for staff, phone OTP or password for students, and p
 | `fee_plan_templates` | courseId, name, kind (FULL / INSTALMENTS / MONTHLY), parts (JSON: percent or amount, due rule), fullPaymentDiscount | |
 | `trainers` | staffId (unique), bio, specialisations, experienceYears, instagram, showOnSite | Profile for a staff member |
 | `trainer_courses` | trainerId, courseId | Can teach |
-| `trainer_pay_rules` | trainerId, courseId?, kind (SALARY / PER_SESSION / PER_HOUR / PER_BATCH / PERCENT), amount | |
-| `trainer_payouts` | trainerId, month, lines (JSON), total, status (DRAFT / APPROVED / PAID), approvedById, expenseId? | |
+| `trainer_pay_rules` | trainerId, courseId?, kind (SALARY / PER_SESSION / PER_HOUR / PER_BATCH / PERCENT), amount | Not built: one pay type and amount on `trainers` is used |
+| `trainer_payouts` | see Expenses and reports below | ✓ |
 | `batches` | courseId, branchId, classroomId, name, startDate, endDate, capacity, status, liveLink | |
 | `batch_trainers` | batchId, trainerId, role (LEAD / ASSISTANT) | |
 | `batch_slots` | batchId, weekday, startTime, endTime | Timetable |
@@ -184,9 +184,10 @@ Built (lean Phase 13): `parlour_services`, `parlour_appointments`, `parlour_bill
 
 | Table | Key fields |
 |---|---|
-| `expense_categories` | name, isSystem |
-| `expenses` | date, branchId, categoryId, amount, gst, paidVia, paidTo, billNo, file, notes, source (MANUAL / RECURRING / PAYOUT / AD_SPEND), sourceId, status (TO_CONFIRM / CONFIRMED), createdById |
-| `recurring_expenses` | categoryId, branchId, amount, dayOfMonth, paidTo, isActive |
+| `expense_categories` ✓ | name, isSystem (Trainer payouts), isActive, sortOrder |
+| `expenses` ✓ | date, branchId? (blank = whole academy), categoryId, amount (GST included), gst, paidVia, paidTo, billNo, file (private), notes, source (MANUAL / RECURRING / PAYOUT), status (TO_CONFIRM / CONFIRMED), recurringId + month (unique: one entry a month), payoutId, createdById |
+| `recurring_expenses` ✓ | categoryId, branchId?, amount, dayOfMonth (1–28), paidTo, notes, startMonth, isActive |
+| `trainer_payouts` ✓ | trainerId, month (unique per trainer), payType, rate, quantity, amount, note, approvedById; its expense links back |
 | `saved_reports` | staffId, report, filters (JSON), schedule (WEEKLY / MONTHLY / null), recipients |
 
 ## AI assistant ✳

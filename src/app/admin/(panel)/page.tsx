@@ -20,6 +20,10 @@ import { db } from "@/lib/db";
 import { getSettings } from "@/modules/settings/service";
 import { Card } from "@/components/ui";
 import { StatRow, type StatTileProps } from "@/components/admin/stat-tile";
+import { periodParams } from "@/components/admin/period-filter";
+import { insightScope } from "@/modules/insights/service";
+import { periodRange } from "@/modules/insights/rules";
+import { FounderDashboard } from "./founder-dashboard";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -38,11 +42,12 @@ function greeting(timeZone: string) {
 }
 
 /**
- * The staff home: today's numbers for the signed-in role and shortcuts to daily work.
- * The full founder dashboard (docs/modules/05-founder-dashboard.md) arrives in Phase 12.
+ * The staff home: today's numbers for the signed-in role and shortcuts to daily work. Roles that may
+ * see money ("Dashboard money") get the founder dashboard (docs/modules/05-founder-dashboard.md) instead of the small tiles.
  */
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: PageProps<"/admin">) {
   const [staff, settings] = await Promise.all([requireStaff(), getSettings()]);
+  const founder = can(staff, "dashboard.view");
   const tz = settings.timezone;
   const today = todayIso(tz);
   const startOfToday = zonedToUtc(today, "00:00", tz);
@@ -70,6 +75,22 @@ export default async function DashboardPage() {
     { label: "Active staff", icon: UserGroupIcon, color: "sky", value: staffCount, sub: "Can sign in", url: "/admin/team/users" },
     { label: "Branches", icon: BuildingStorefrontIcon, color: "indigo", value: branchCount, sub: "Open", url: "/admin/settings/branches" },
   ];
+  async function founderSection() {
+    const f = periodParams(await searchParams);
+    const { scope, branches, branchId } = await insightScope(staff, f.branch);
+    return (
+      <FounderDashboard
+        period={periodRange(f.key, new Date(), tz, f.custom)}
+        scope={scope}
+        branches={branches}
+        branchId={branchId}
+        tz={tz}
+        today={today}
+        academyName={settings.academy_name}
+        features={{ academy, online: settings.feature_online_learning, bookings: settings.feature_parlour }}
+      />
+    );
+  }
   const actions = ACTIONS.filter((a) => can(staff, a.permission) && (a.permission === "enquiries.view" || academy));
 
   return (
@@ -90,7 +111,7 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      <StatRow tiles={tiles} />
+      {founder ? await founderSection() : <StatRow tiles={tiles} />}
 
       {actions.length > 0 && (
         <Card title="Quick actions" description="Shortcuts to the jobs you do every day." className="mt-6">
