@@ -50,6 +50,8 @@ export const SETTING_PAGES: SettingPage[] = [
         fields: [
           { key: "academy_name", label: "Academy name", type: "text", half: true },
           { key: "tagline", label: "Tagline", type: "text" },
+          { key: "logo", label: "Logo image URL", type: "url", half: true, help: "Leave empty for the built-in logo." },
+          { key: "favicon", label: "Favicon URL", type: "url", half: true, help: "The small icon in the browser tab. Leave empty for the academy emblem." },
           { key: "owner_name", label: "Founder / proprietor", type: "text", half: true },
           { key: "since", label: "Established (year)", type: "optional-number", half: true, placeholder: "e.g. 2015" },
           { key: "gstin", label: "GSTIN", type: "text", half: true, help: "Leave blank if not GST registered." },
