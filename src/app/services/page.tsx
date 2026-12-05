@@ -88,7 +88,7 @@ export default async function ServicesPage() {
       </p>
 
       {team.length > 0 && (
-        <section id="team" className="mt-20 scroll-mt-8">
+        <section id="team" className="mt-20 scroll-mt-28">
           <h2 className="font-serif text-3xl font-semibold text-secondary">Our salon team</h2>
           <p className="mt-2 text-[15px] text-muted">The stylists and artists who take your appointments. Academy classes are taught by our <Link href="/trainers" className="font-semibold text-primary hover:underline">trainers</Link>.</p>
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
