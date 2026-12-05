@@ -8,7 +8,6 @@ export const SETTING_DEFAULTS = {
   academy_name: "BeautyDesk",
   tagline: "Professional makeup, hair, nail and skin courses.",
   logo: null as string | null,
-  favicon: null as string | null,
   /** blank = the theme colours in src/app/theme.css */
   brand_color: "",
   accent_color: "",

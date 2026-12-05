@@ -42,7 +42,7 @@ function parseField(field: SettingField, form: FormData): { value?: unknown; err
     case "select":
       return field.options?.some((o) => o.value === text) ? { value: text } : { error: "Choose from the list" };
     case "url":
-      if (!text) return { value: field.key === "logo" || field.key === "favicon" ? null : "" };
+      if (!text) return { value: field.key === "logo" ? null : "" };
       return /^(https?:\/\/|\/)/.test(text) ? { value: text } : { error: "Start with https:// (or / for a file on this site)" };
     default:
       return { value: text.slice(0, field.type === "textarea" ? 5000 : 500) };

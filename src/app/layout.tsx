@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Barlow_Condensed, Cormorant_Garamond, Instrument_Sans, Mukta_Malar, Outfit } from "next/font/google";
-import { getSettings } from "@/modules/settings/service";
 import "./globals.css";
 
 const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
@@ -12,16 +11,11 @@ const cormorant = Cormorant_Garamond({ variable: "--font-cormorant", subsets: ["
 // Storefront text font; covers Latin and Tamil
 const mukta = Mukta_Malar({ variable: "--font-mukta", subsets: ["latin", "tamil"], weight: ["400", "500", "700"] });
 
-// Favicon: the one set in Admin → Settings, otherwise the academy emblem in /public
-export async function generateMetadata(): Promise<Metadata> {
-  const { favicon } = await getSettings();
-  return {
-    title: { default: "BeautyDesk", template: "%s" },
-    icons: favicon
-      ? { icon: favicon, apple: favicon }
-      : { icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon.svg", type: "image/svg+xml" }], apple: "/apple-icon.png" },
-  };
-}
+// Favicon: the academy emblem in /public
+export const metadata: Metadata = {
+  title: { default: "BeautyDesk", template: "%s" },
+  icons: { icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon.svg", type: "image/svg+xml" }], apple: "/apple-icon.png" },
+};
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
