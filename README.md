@@ -148,7 +148,7 @@ For academies that also offer beauty services to clients, or service businesses 
 ### Common
 - **Roles and permissions:** Owner, Manager, Counsellor, Front desk, Accountant, Trainer, Stylist, Receptionist, plus custom roles. A grid of sections × abilities, as in the E-Commerce project.
 - **Emails, WhatsApp messages and phone alerts** for every key event, each switchable in Settings
-- **Mobile app API** (`/api/app/*`) for an Expo app for staff and trainers
+- **Mobile app API** (`/api/app/*`) for the staff app (Expo, its own project in `../staff-app`: pairing, today, register, enquiries, fee collection, bookings and bills)
 - **Feature switches:** hide online learning, Bookings, WhatsApp or the AI assistant for a business that doesn't use them. A business with no academy can switch off the academy areas.
 - **Channel switches** in `.env`: `MAIL_ENABLED`, `WHATSAPP_ENABLED` and `SMS_ENABLED` (`false` switches that channel off everywhere, even with its keys filled in)
 - **Two languages:** English plus one optional second language (for example Tamil or Hindi) on the public site and student portal
