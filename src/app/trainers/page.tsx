@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { getSettings } from "@/modules/settings/service";
-import { TRAINERS_FALLBACK } from "@/content/site";
 import { PublicSite } from "@/components/public-site";
 
 export const metadata: Metadata = { title: "Our trainers" };
 
-/** Trainers marked "show on site" in Admin → Trainers; the static profiles in src/content/site.ts until there are any. */
+/** Trainers marked "show on site" in Admin → Trainers, with the photo uploaded there. */
 export default async function TrainersPage() {
   const s = await getSettings();
   const rows = await db.trainer.findMany({
@@ -14,18 +13,17 @@ export default async function TrainersPage() {
     orderBy: { staff: { name: "asc" } },
     select: { bio: true, specialisations: true, experienceYears: true, instagram: true, staff: { select: { name: true, photo: true } } },
   });
-  const trainers = rows.length
-    ? rows.map((t) => ({
-        name: t.staff.name,
-        photo: t.staff.photo,
-        role: [t.specialisations || "Beauty arts", t.experienceYears ? `${t.experienceYears} yrs experience` : ""].filter(Boolean).join(" · "),
-        text: t.bio || "",
-        instagram: t.instagram,
-      }))
-    : TRAINERS_FALLBACK.map((t) => ({ ...t, photo: null as string | null, instagram: null as string | null }));
+  const trainers = rows.map((t) => ({
+    name: t.staff.name,
+    photo: t.staff.photo,
+    role: [t.specialisations || "Beauty arts", t.experienceYears ? `${t.experienceYears} yrs experience` : ""].filter(Boolean).join(" · "),
+    text: t.bio || "",
+    instagram: t.instagram,
+  }));
 
   return (
-    <PublicSite settings={s} eyebrow="Our trainers" title="Learn from people who do this for a living." intro="Every trainer still works with real clients, so what you learn in class is what salons and brides are asking for right now.">
+    <PublicSite settings={s} eyebrow="Academy trainers" title="Learn from people who do this for a living." intro="Our trainers teach the academy courses. Every one still works with real clients, so what you learn in class is what salons and brides are asking for right now.">
+      {trainers.length === 0 && <p className="text-muted">Our trainer profiles are coming soon.</p>}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {trainers.map((t) => (
           <article key={t.name} className="rounded-3xl border border-line bg-card p-8">

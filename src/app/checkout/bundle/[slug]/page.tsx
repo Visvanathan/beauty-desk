@@ -7,7 +7,6 @@ import { getSettings } from "@/modules/settings/service";
 import { onlinePrice, quote } from "@/modules/learning/checkout";
 import { checkoutBundle, checkoutNeedsCode } from "@/modules/learning/checkout-actions";
 import { bundleSaving } from "@/modules/learning/rules";
-import { courseImage } from "@/content/site";
 import { CheckoutView } from "../../checkout-view";
 
 type Props = PageProps<"/checkout/bundle/[slug]">;
@@ -46,7 +45,7 @@ export default async function BundleCheckoutPage({ params }: Props) {
     <CheckoutView
       settings={settings}
       back={{ href: "/courses", label: "All courses" }}
-      image={bundle.image ?? courseImage(first.image, first.name, first.category.name)}
+      image={bundle.image ?? first.image}
       eyebrow={`Bundle · ${courses.length} courses`}
       title={bundle.name}
       subtitle={saving ? `Save ${saving.percent}% against buying them one by one` : "Online courses together"}

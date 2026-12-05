@@ -87,41 +87,19 @@ export const ABOUT = {
   ],
 };
 
+/** Gallery, academy side: classes, practicals and student work. */
 export const GALLERY = [
   { image: IMAGES.makeup, caption: "Bridal makeup practical" },
-  { image: IMAGES.hair, caption: "Hair styling session" },
-  { image: IMAGES.nails, caption: "Gel nail art" },
-  { image: IMAGES.skin, caption: "Skin care module" },
-  { image: IMAGES.brushes, caption: "Kit and tools" },
+  { image: IMAGES.hair, caption: "Hair styling class" },
   { image: IMAGES.studio, caption: "Our training studio" },
   { image: IMAGES.products, caption: "Product knowledge class" },
-  { image: IMAGES.salon, caption: "Salon floor practice" },
-  { image: IMAGES.hero, caption: "Portfolio shoot day" },
+  { image: IMAGES.brushes, caption: "Student kit and tools" },
+  { image: IMAGES.hero, caption: "Student portfolio shoot" },
 ];
 
-export const TRAINERS_FALLBACK = [
-  { name: "Lead makeup trainer", role: "Bridal & editorial makeup", text: "Over a decade of bridal and fashion work, and the patience to break every look into steps you can repeat." },
-  { name: "Senior hair educator", role: "Cutting, colour & styling", text: "Trained in international techniques and known for making precision cutting feel approachable." },
-  { name: "Skin & nail specialist", role: "Aesthetics and nail art", text: "Combines skin science with creative nail design, with a strong focus on hygiene and client safety." },
+/** Gallery, salon side: work done for clients. Shown only when Services is switched on. */
+export const SALON_GALLERY = [
+  { image: IMAGES.nails, caption: "Gel nail art" },
+  { image: IMAGES.skin, caption: "Facial and skin care" },
+  { image: IMAGES.salon, caption: "Our salon floor" },
 ];
-
-export const SERVICES = [
-  { title: "Bridal makeup", price: "From ₹15,000", text: "Trial session, HD or airbrush makeup, draping and hairstyling on the day." },
-  { title: "Party & occasion makeup", price: "From ₹3,500", text: "Engagements, receptions, festivals and photo shoots." },
-  { title: "Hair styling", price: "From ₹1,200", text: "Blow-dry, curls, updos and occasion styling." },
-  { title: "Facials & skin care", price: "From ₹1,500", text: "Clean-ups, hydrating facials and skin consultations." },
-  { title: "Nail art", price: "From ₹800", text: "Gel polish, nail art and extensions." },
-  { title: "Student-led sessions", price: "Special rates", text: "Supervised services by senior students, at reduced prices." },
-];
-
-/** A stock photo for a course that has no image of its own, picked from its name or category. */
-export function courseImage(image: string | null | undefined, ...words: string[]) {
-  if (image) return image;
-  const text = words.join(" ").toLowerCase();
-  if (/nail/.test(text)) return IMAGES.nails;
-  if (/hair/.test(text)) return IMAGES.hair;
-  if (/skin|facial|aesthetic/.test(text)) return IMAGES.skin;
-  if (/bridal/.test(text)) return IMAGES.makeup;
-  if (/makeup|make-up/.test(text)) return IMAGES.brushes;
-  return IMAGES.products;
-}

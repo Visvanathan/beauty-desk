@@ -7,7 +7,6 @@ import { readSession } from "@/lib/auth/session";
 import { getSettings } from "@/modules/settings/service";
 import { onlinePrice, quote } from "@/modules/learning/checkout";
 import { checkout, checkoutNeedsCode } from "@/modules/learning/checkout-actions";
-import { courseImage } from "@/content/site";
 import { duration } from "@/components/public-site";
 import { CheckoutView } from "../checkout-view";
 
@@ -46,7 +45,7 @@ export default async function CheckoutPage({ params }: Props) {
     <CheckoutView
       settings={settings}
       back={{ href: `/courses/${course.slug}`, label: "Back to course" }}
-      image={courseImage(course.image, course.name, course.category.name)}
+      image={course.image}
       eyebrow={course.category.name}
       title={course.name}
       subtitle={`${duration(course.durationValue, course.durationUnit)} · online course`}

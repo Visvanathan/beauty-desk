@@ -1374,6 +1374,8 @@ model Client {
   email        String?              @db.VarChar(191)
   /// the same person as a student, matched by phone
   studentId    Int?
+  /// set by staff on the client's page; clients sign in with phone + password
+  passwordHash String?              @db.VarChar(255)
   /// can't sign in while set
   blockedAt    DateTime?
   lastSeenAt   DateTime?
@@ -1402,6 +1404,8 @@ model ParlourService {
   offerPrice   Decimal?             @db.Decimal(10, 2)
   /// minutes; sets the appointment's end time
   durationMin  Int                  @default(30)
+  /// uploaded photo, shown on the public Services page
+  image        String?              @db.VarChar(255)
   isActive     Boolean              @default(true)
   appointments ParlourAppointment[]
   plans        ParlourPlan[]
@@ -1505,6 +1509,8 @@ model ParlourPlan {
   sessions        Int?
   /// memberships: % off every service
   discountPercent Int?
+  /// uploaded photo, shown on the public Services page
+  image           String?         @db.VarChar(255)
   isActive        Boolean         @default(true)
   sold            ClientPlan[]
   createdAt       DateTime        @default(now())

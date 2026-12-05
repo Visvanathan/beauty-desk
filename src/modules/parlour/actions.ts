@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
 import { db } from "@/lib/db";
+import { deleteUpload, IMAGE_TYPES, isFile, saveUpload, UploadError } from "@/lib/storage";
 import { isIsoDate, isTime, zonedToUtc } from "@/lib/dates";
 import { toNumber } from "@/lib/money";
 import { requireStaff } from "@/modules/team/access";
@@ -29,6 +30,20 @@ async function clientFor(phoneText: string, nameText: string): Promise<{ id: num
   return db.client.create({ data: { phone, name }, select: { id: true } });
 }
 
+/** The photo field ("image"): a new file → its URL, "remove" ticked → null, untouched → undefined. */
+async function imageFrom(fd: FormData, folder: string): Promise<string | null | undefined | { error: string }> {
+  const file = fd.get("image");
+  if (isFile(file)) {
+    try {
+      return await saveUpload(file, folder, { types: IMAGE_TYPES, maxMb: 5 });
+    } catch (e) {
+      if (e instanceof UploadError) return { error: e.message };
+      throw e;
+    }
+  }
+  return fd.get("removeImage") === "on" ? null : undefined;
+}
+
 // ───────────── Services ─────────────
 
 const ServiceSchema = z
@@ -45,9 +60,15 @@ export async function saveService(serviceId: number | null, _s: FormState, fd: F
   const me = await requireStaff("parlour.edit");
   const parsed = ServiceSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
-  const s = serviceId ? await db.parlourService.update({ where: { id: serviceId }, data: parsed.data }) : await db.parlourService.create({ data: parsed.data });
-  await audit({ staffId: me.id, action: serviceId ? "parlour.service_updated" : "parlour.service_created", entity: "parlour_service", entityId: s.id, changes: parsed.data });
+  const image = await imageFrom(fd, "services");
+  if (image && typeof image === "object") return { errors: { image: [image.error] } };
+  const old = serviceId ? await db.parlourService.findUnique({ where: { id: serviceId }, select: { image: true } }) : null;
+  const data = { ...parsed.data, ...(image !== undefined && { image }) };
+  const s = serviceId ? await db.parlourService.update({ where: { id: serviceId }, data }) : await db.parlourService.create({ data });
+  if (image !== undefined && old?.image && old.image !== image) await deleteUpload(old.image);
+  await audit({ staffId: me.id, action: serviceId ? "parlour.service_updated" : "parlour.service_created", entity: "parlour_service", entityId: s.id, changes: { ...parsed.data, ...(image !== undefined && { image: image ? "changed" : "removed" }) } });
   revalidatePath("/admin/parlour", "layout");
+  revalidatePath("/services");
   return { ok: serviceId ? "Service saved." : "Service added." };
 }
 
@@ -57,6 +78,7 @@ export async function toggleService(serviceId: number): Promise<FormState> {
   if (!s) return { error: "Not found." };
   await db.parlourService.update({ where: { id: s.id }, data: { isActive: !s.isActive } });
   revalidatePath("/admin/parlour", "layout");
+  revalidatePath("/services");
   return { ok: s.isActive ? "Service switched off." : "Service switched on." };
 }
 
@@ -149,10 +171,15 @@ export async function savePlan(planId: number | null, kind: keyof typeof PLAN_KI
     if (!(discountPercent >= 1 && discountPercent <= 90)) return { errors: { discountPercent: ["1 to 90%"] } };
     extra = { discountPercent };
   }
-  const data = { ...parsed.data, ...extra };
+  const image = await imageFrom(fd, "packages");
+  if (image && typeof image === "object") return { errors: { image: [image.error] } };
+  const old = planId ? await db.parlourPlan.findUnique({ where: { id: planId }, select: { image: true } }) : null;
+  const data = { ...parsed.data, ...extra, ...(image !== undefined && { image }) };
   const p = planId ? await db.parlourPlan.update({ where: { id: planId }, data }) : await db.parlourPlan.create({ data: { ...data, kind } });
-  await audit({ staffId: me.id, action: planId ? "parlour.plan_updated" : "parlour.plan_created", entity: "parlour_plan", entityId: p.id, changes: data });
+  if (image !== undefined && old?.image && old.image !== image) await deleteUpload(old.image);
+  await audit({ staffId: me.id, action: planId ? "parlour.plan_updated" : "parlour.plan_created", entity: "parlour_plan", entityId: p.id, changes: { ...parsed.data, ...extra, ...(image !== undefined && { image: image ? "changed" : "removed" }) } });
   revalidatePath("/admin/parlour", "layout");
+  revalidatePath("/services");
   return { ok: planId ? "Saved." : `${PLAN_KINDS[kind]} added.` };
 }
 
@@ -162,6 +189,7 @@ export async function togglePlan(planId: number): Promise<FormState> {
   if (!p) return { error: "Not found." };
   await db.parlourPlan.update({ where: { id: p.id }, data: { isActive: !p.isActive } });
   revalidatePath("/admin/parlour", "layout");
+  revalidatePath("/services");
   return { ok: p.isActive ? "Stopped selling it. Clients who bought it keep it." : "On sale again." };
 }
 

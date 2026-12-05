@@ -36,6 +36,7 @@ export default async function CoursesPage() {
   return (
     <PublicSite
       settings={settings}
+      cta
       eyebrow="Courses"
       title={<>Find the course <em className="text-primary">that feels like you.</em></>}
       intro="From two-week short courses to six-month career programmes, every course is hands-on and taught in small batches. Not sure where to start? Book a free demo and we'll help you choose."

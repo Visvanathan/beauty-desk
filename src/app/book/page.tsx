@@ -11,7 +11,8 @@ import { BookingForm } from "./booking-form";
 export const metadata: Metadata = { title: "Book an appointment" };
 
 /** Public booking request. Guests type name and phone; signed-in regular clients don't. Staff confirm the time. */
-export default async function BookPage() {
+export default async function BookPage({ searchParams }: PageProps<"/book">) {
+  const picked = Number((await searchParams).service) || undefined;
   const settings = await getSettings();
   if (!settings.feature_parlour) notFound();
   const session = await readSession("CLIENT");
@@ -21,9 +22,9 @@ export default async function BookPage() {
   ]);
 
   return (
-    <PublicSite settings={settings} eyebrow="Book" title="Book an appointment." intro="Pick a service and a time that suits you. We'll call or WhatsApp you to confirm.">
+    <PublicSite settings={settings} eyebrow="Salon appointment" title="Book an appointment." intro="Pick a salon service and a time that suits you. We'll call or WhatsApp you to confirm.">
       <div className="mx-auto max-w-xl rounded-3xl border border-line bg-card p-8">
-        <BookingForm services={services.map((s) => ({ id: s.id, label: `${s.name} · ${servicePriceText(s)}` }))} signedInAs={client?.name ?? null} today={todayIso(settings.timezone)} />
+        <BookingForm services={services.map((s) => ({ id: s.id, label: `${s.name} · ${servicePriceText(s)}` }))} signedInAs={client?.name ?? null} picked={services.some((x) => x.id === picked) ? picked : undefined} today={todayIso(settings.timezone)} />
       </div>
     </PublicSite>
   );

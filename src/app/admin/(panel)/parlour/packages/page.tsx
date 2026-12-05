@@ -10,6 +10,7 @@ import { can, requireStaff } from "@/modules/team/access";
 import { savePlan, togglePlan } from "@/modules/parlour/actions";
 import { billNumber, PLAN_KINDS, type PlanKind } from "@/modules/parlour/rules";
 import { Badge, Card, Field, Input, PageHeader, Select, Table } from "@/components/ui";
+import { ImageInput } from "@/components/image-input";
 import { ActionModal } from "@/components/admin/action-modal";
 import { ClusterLayout } from "@/components/admin/cluster-nav";
 import { ActionButton } from "../../learning/forms";
@@ -113,6 +114,7 @@ function PlanFields({ kind, services, p }: { kind: PlanKind; services: ServiceOp
         <Field label="Price (₹)"><Input name="price" type="number" step="0.01" min={1} defaultValue={p ? toNumber(p.price) : ""} required /></Field>
         <Field label="Valid for (days)" help="From the day it is sold"><Input name="validDays" type="number" min={1} max={3650} defaultValue={p?.validDays ?? (kind === "PACKAGE" ? 180 : 365)} required /></Field>
       </div>
+      <Field label="Photo" help="Shown with it on the website’s Services page."><ImageInput name="image" current={p?.image} /></Field>
     </div>
   );
 }

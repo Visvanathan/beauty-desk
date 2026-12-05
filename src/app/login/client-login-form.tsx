@@ -1,19 +1,56 @@
 "use client";
 
-import { useActionState } from "react";
-import { sendClientCode, verifyClientCode, type ClientCodeState } from "@/modules/clients/login-actions";
+import { useActionState, useState } from "react";
+import { clientLogin, sendClientCode, verifyClientCode, type ClientCodeState, type ClientLoginState } from "@/modules/clients/login-actions";
 
 const field = "w-full rounded-xl border border-line-strong/60 bg-white px-4 py-3.5 text-[15px] outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-4 focus:ring-primary/10";
 const button = "w-full rounded-full bg-primary px-5 py-4 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60";
 const label = "mb-2 block text-sm font-medium text-secondary";
 
-/** Parlour client sign-in: phone number + a code. */
-export function ClientLoginForm({ otp }: { otp: boolean }) {
-  if (!otp) return <p className="mt-7 text-sm leading-6 text-muted">Client sign-in isn&apos;t available yet. Please call or WhatsApp us to book.</p>;
+type Mode = "password" | "code";
+const LABELS: Record<Mode, string> = { password: "Phone & password", code: "Phone code" };
+
+/** Client sign-in: phone number + the password given at the front desk, or a phone code when SMS / WhatsApp is set up. */
+export function ClientLoginForm({ otp, demo }: { otp: boolean; demo?: { phone: string; password: string } }) {
+  const modes: Mode[] = otp ? ["password", "code"] : ["password"];
+  const [mode, setMode] = useState<Mode>("password");
   return (
     <div className="mt-7">
-      <PhoneForm />
+      {modes.length > 1 && (
+        <div className="mb-6 flex gap-6 border-b border-line text-sm font-semibold" role="tablist">
+          {modes.map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={mode === m ? "-mb-px border-b-2 border-primary pb-3 text-secondary" : "-mb-px border-b-2 border-transparent pb-3 text-muted hover:text-secondary"}>
+              {LABELS[m]}
+            </button>
+          ))}
+        </div>
+      )}
+      {mode === "password" ? <PasswordForm demo={demo} /> : <PhoneForm />}
     </div>
+  );
+}
+
+function PasswordForm({ demo }: { demo?: { phone: string; password: string } }) {
+  const [state, action, pending] = useActionState<ClientLoginState, FormData>(clientLogin, {});
+  return (
+    <form action={action} className="space-y-5">
+      {demo && (
+        <p className="rounded-xl border border-line bg-card px-4 py-3 text-sm leading-6 text-muted">
+          Demo client: phone <span className="font-mono font-semibold text-secondary">{demo.phone}</span>, password <span className="font-mono font-semibold text-secondary">{demo.password}</span>
+        </p>
+      )}
+      <div>
+        <label className={label} htmlFor="client-login-phone">Phone number</label>
+        <input id="client-login-phone" name="phone" type="tel" autoComplete="tel" required defaultValue={state.phone ?? demo?.phone} className={field} placeholder="Your mobile number" />
+      </div>
+      <div>
+        <label className={label} htmlFor="client-login-password">Password</label>
+        <input id="client-login-password" name="password" type="password" autoComplete="current-password" required defaultValue={demo?.password} className={field} placeholder="Your password" />
+      </div>
+      {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
+      <button disabled={pending} className={button}>{pending ? "Signing in…" : "Sign in"}</button>
+      <p className="text-center text-xs leading-5 text-muted">Ask us at the front desk for your password on your next visit.</p>
+    </form>
   );
 }
 

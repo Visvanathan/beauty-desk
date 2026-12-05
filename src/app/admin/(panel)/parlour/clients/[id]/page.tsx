@@ -5,12 +5,13 @@ import { db } from "@/lib/db";
 import { formatDay, formatTime, zonedIsoDate, zonedTime } from "@/lib/dates";
 import { formatINR, toNumber } from "@/lib/money";
 import { getSettings } from "@/modules/settings/service";
-import { requireStaff } from "@/modules/team/access";
+import { can, requireStaff } from "@/modules/team/access";
 import { formatPhone } from "@/modules/crm/rules";
 import { APPOINTMENT_STATUS, billNumber, PAY_MODES, type PayMode } from "@/modules/parlour/rules";
 import { Badge, Card, PageHeader, Table } from "@/components/ui";
 import { ClusterLayout } from "@/components/admin/cluster-nav";
 import { parlourNav } from "../../nav";
+import { ClientPasswordForm } from "./client-password-form";
 
 export const metadata: Metadata = { title: "Client" };
 
@@ -92,6 +93,11 @@ export default async function ClientPage({ params }: PageProps<"/admin/parlour/c
             ))}
           </Table>
         </Card>
+        {can(me, "parlour.edit") && (
+          <Card title="Client login" description={client.passwordHash ? "This client can log in at /login → Client with their phone number and password. Saving a new password signs them out everywhere." : "No password yet. Set one so the client can log in at /login → Client with their phone number and see their appointments and bills."}>
+            <ClientPasswordForm clientId={client.id} />
+          </Card>
+        )}
       </ClusterLayout>
     </>
   );

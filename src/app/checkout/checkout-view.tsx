@@ -11,7 +11,7 @@ import { CheckoutForm } from "./[slug]/checkout-form";
 type Props = {
   settings: Settings;
   back: { href: string; label: string };
-  image: string;
+  image: string | null;
   eyebrow: string;
   title: string;
   subtitle: string;

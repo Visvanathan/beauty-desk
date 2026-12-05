@@ -7,6 +7,7 @@ import { can, requireStaff } from "@/modules/team/access";
 import { saveService, toggleService } from "@/modules/parlour/actions";
 import { servicePrice } from "@/modules/parlour/rules";
 import { Badge, Field, Input, PageHeader, Table } from "@/components/ui";
+import { ImageInput } from "@/components/image-input";
 import { ActionModal } from "@/components/admin/action-modal";
 import { ClusterLayout } from "@/components/admin/cluster-nav";
 import { ActionButton } from "../../learning/forms";
@@ -74,6 +75,7 @@ function ServiceFields({ s }: { s?: ServiceRow }) {
         <Field label="Offer price (₹)" help="Leave blank for no offer"><Input name="offerPrice" type="number" step="0.01" min={0} defaultValue={s?.offerPrice != null ? toNumber(s.offerPrice) : ""} /></Field>
         <Field label="Time (minutes)"><Input name="durationMin" type="number" min={5} step={5} defaultValue={s?.durationMin ?? 30} required /></Field>
       </div>
+      <Field label="Photo" help="Shown with this service on the website’s Services page."><ImageInput name="image" current={s?.image} /></Field>
     </div>
   );
 }

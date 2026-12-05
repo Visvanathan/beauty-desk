@@ -27,7 +27,7 @@ export default async function HomePage() {
   });
 
   return (
-    <PublicShell settings={settings}>
+    <PublicShell settings={settings} cta>
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute -left-40 top-20 size-[32rem] rounded-full bg-accent/60 blur-3xl" />

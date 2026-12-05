@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ArrowLeftIcon, CalendarDaysIcon, CreditCardIcon, IdentificationIcon } from "@heroicons/react/24/outline";
 import { getSettings } from "@/modules/settings/service";
 import { otpDriver } from "@/modules/otp/service";
+import { isDemoMode } from "@/lib/demo";
+import { DEMO_CLIENT } from "@/lib/demo-accounts";
 import { IMAGES } from "@/content/site";
 import { BrandStyle } from "@/components/brand-style";
 import { Wordmark } from "@/components/wordmark";
@@ -43,7 +45,7 @@ export default async function StudentLoginPage({ searchParams }: PageProps<"/log
           <h1 className="mt-4 font-serif text-5xl font-semibold leading-tight text-secondary">Welcome back.</h1>
           <p className="mt-3 text-[15px] leading-7 text-muted">
             {asClient
-              ? "Log in with your phone number to see your appointments and bills."
+              ? "Log in with your phone number and password to see your appointments, bills and packages."
               : "Log in with the phone number you gave at admission, or your student ID and password."}
           </p>
 
@@ -54,7 +56,7 @@ export default async function StudentLoginPage({ searchParams }: PageProps<"/log
             </div>
           )}
 
-          {asClient ? <ClientLoginForm otp={otp} /> : <StudentLoginForm otp={otp} next={typeof params.next === "string" && /^\/portal(\/[\w\-/]*)?$/.test(params.next) ? params.next : ""} />}
+          {asClient ? <ClientLoginForm otp={otp} demo={isDemoMode() ? DEMO_CLIENT : undefined} /> : <StudentLoginForm otp={otp} next={typeof params.next === "string" && /^\/portal(\/[\w\-/]*)?$/.test(params.next) ? params.next : ""} />}
 
           <p className="mt-10 text-center text-sm text-muted">
             {asClient ? <>New here? <Link href="/book" className="font-semibold text-primary hover:underline">Book without logging in</Link>.</> : "New student? Ask the front desk to set up your portal login."}

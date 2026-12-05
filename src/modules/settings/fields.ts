@@ -58,8 +58,8 @@ export const SETTING_PAGES: SettingPage[] = [
           { key: "whatsapp", label: "WhatsApp number", type: "text", half: true, help: "With country code, digits only — e.g. 919876543210." },
           { key: "email", label: "Email", type: "email", half: true },
           { key: "address", label: "Main address", type: "textarea", help: "Each branch has its own address in Branches." },
-          { key: "map_url", label: "Google Maps link", type: "url", half: true },
-          { key: "map_embed", label: "Map embed URL", type: "url" },
+          { key: "map_url", label: "Google Maps link", type: "url", half: true, help: "Used for “Get directions”. Leave empty to search the main address." },
+          { key: "map_embed", label: "Map embed URL", type: "url", help: "Google Maps → Share → Embed a map → copy the src link. Leave empty to show the main address on the map." },
         ],
       },
       {

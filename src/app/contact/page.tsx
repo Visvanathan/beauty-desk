@@ -9,8 +9,12 @@ export const metadata: Metadata = { title: "Contact us" };
 export default async function ContactPage() {
   const s = await getSettings();
   const phone = s.mobile.replace(/[^\d+]/g, "");
+  // Settings → Contact "Map embed URL" if set (a pasted <iframe> works too); otherwise Google Maps for the address, which needs no API key.
+  const place = encodeURIComponent(s.address.replace(/\s+/g, " ").trim());
+  const mapSrc = s.map_embed.match(/src="([^"]+)"/)?.[1] ?? (s.map_embed || `https://www.google.com/maps?q=${place}&output=embed`);
+  const directions = s.map_url || `https://www.google.com/maps/search/?api=1&query=${place}`;
   const rows = [
-    { icon: MapPinIcon, label: "Studio address", value: s.address, extra: s.map_url ? <ExternalLink href={s.map_url}>Get directions</ExternalLink> : null },
+    { icon: MapPinIcon, label: "Studio address", value: s.address, extra: <ExternalLink href={directions}>Get directions</ExternalLink> },
     { icon: PhoneIcon, label: "Call us", value: s.mobile ? <a href={`tel:${phone}`} className="hover:text-primary">{s.mobile}</a> : "Call the academy" },
     { icon: ChatBubbleLeftRightIcon, label: "WhatsApp", value: s.whatsapp ? <a href={`https://wa.me/${s.whatsapp}`} target="_blank" rel="noreferrer" className="hover:text-primary">Message us on WhatsApp</a> : "Ask the desk" },
     { icon: EnvelopeIcon, label: "Email", value: <a href={`mailto:${s.email}`} className="hover:text-primary">{s.email}</a> },
@@ -39,17 +43,14 @@ export default async function ContactPage() {
             <p className="mt-3 text-[15px] leading-7 text-on-dark-muted">Share a few details and a counsellor will call you with fees, batch dates and a time for your free demo class.</p>
             <Link href="/enquiry" className={`${btn} mt-7`}>Send an enquiry</Link>
           </div>
-          {s.map_embed ? (
-            <div className="flex-1 overflow-hidden rounded-[2rem] border border-line bg-card">
-              <iframe title={`Map to ${s.academy_name}`} src={s.map_embed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-full min-h-80 w-full border-0" />
-            </div>
-          ) : (
-            <div className="rounded-[2rem] border border-line bg-card p-8 sm:p-10">
-              <h2 className="font-serif text-2xl font-semibold text-secondary">Visiting the studio?</h2>
-              <p className="mt-3 text-[15px] leading-7 text-muted">Walk-ins are welcome during opening hours. To meet a trainer or watch a live class, call ahead and we&apos;ll set a time.</p>
-            </div>
-          )}
+          <div className="rounded-[2rem] border border-line bg-card p-8 sm:p-10">
+            <h2 className="font-serif text-2xl font-semibold text-secondary">Visiting the studio?</h2>
+            <p className="mt-3 text-[15px] leading-7 text-muted">Walk-ins are welcome during opening hours. To meet a trainer or watch a live class, call ahead and we&apos;ll set a time.</p>
+          </div>
         </div>
+      </div>
+      <div className="mt-8 overflow-hidden rounded-[2rem] border border-line bg-card">
+        <iframe title={`Map to ${s.academy_name}`} src={mapSrc} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen className="block h-[26rem] w-full border-0" />
       </div>
     </PublicSite>
   );

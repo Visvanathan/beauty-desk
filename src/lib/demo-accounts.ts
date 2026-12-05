@@ -4,6 +4,9 @@
  */
 export const DEMO_PASSWORD = "demo12345";
 
+/** The demo client (prisma/seed/demo-parlour.ts); every demo client gets DEMO_PASSWORD. */
+export const DEMO_CLIENT = { phone: "9000000101", password: DEMO_PASSWORD };
+
 export type DemoStaff = { name: string; email: string; role: string; sees: string };
 
 export const DEMO_STAFF: DemoStaff[] = [

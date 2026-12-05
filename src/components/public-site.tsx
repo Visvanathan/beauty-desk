@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRightIcon, ArrowUpRightIcon, Bars3Icon, ClockIcon, EnvelopeIcon, MapPinIcon, PhoneIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import type { Settings } from "@/modules/settings/defaults";
 import { formatINR, type DecimalLike } from "@/lib/money";
-import { ANNOUNCEMENT, courseImage, NAV } from "@/content/site";
+import { ANNOUNCEMENT, NAV } from "@/content/site";
 import { BrandStyle } from "@/components/brand-style";
 import { Wordmark } from "@/components/wordmark";
 import { cx } from "@/components/ui";
@@ -18,9 +18,9 @@ export const container = "mx-auto w-full max-w-7xl px-5 lg:px-8";
 // ───────────────────────── Page shell ─────────────────────────
 
 /** A standard inner page: header, a hero band with title and intro, the content and the footer. */
-export function PublicSite({ settings, eyebrow, title, intro, children, aside }: { settings: Settings; eyebrow: string; title: React.ReactNode; intro: string; children: React.ReactNode; aside?: React.ReactNode }) {
+export function PublicSite({ settings, eyebrow, title, intro, children, aside, cta }: { settings: Settings; eyebrow: string; title: React.ReactNode; intro: string; children: React.ReactNode; aside?: React.ReactNode; cta?: boolean }) {
   return (
-    <PublicShell settings={settings}>
+    <PublicShell settings={settings} cta={cta}>
       <section className="relative overflow-hidden border-b border-line bg-card">
         <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 size-[28rem] rounded-full bg-accent/70 blur-3xl" />
         <div className={cx(container, "relative grid gap-10 py-16 lg:grid-cols-[1fr_auto] lg:items-end lg:py-24")}>
@@ -37,8 +37,8 @@ export function PublicSite({ settings, eyebrow, title, intro, children, aside }:
   );
 }
 
-/** Header + footer around any public page. */
-export function PublicShell({ settings, children, cta = true }: { settings: Settings; children: React.ReactNode; cta?: boolean }) {
+/** Header + footer around any public page. `cta` adds the free-demo band; only the academy pages that sell courses turn it on. */
+export function PublicShell({ settings, children, cta = false }: { settings: Settings; children: React.ReactNode; cta?: boolean }) {
   return (
     <main className="min-h-screen bg-surface text-ink" style={{ fontFamily: "var(--font-store, inherit)" }}>
       <BrandStyle settings={settings} />
@@ -52,6 +52,13 @@ export function PublicShell({ settings, children, cta = true }: { settings: Sett
 
 // ───────────────────────── Header ─────────────────────────
 
+/** Main menu: academy pages first, then Services (salon) when it is switched on. Booking starts from the Services page. */
+function navLinks(settings: Settings) {
+  const links = NAV.filter((n) => n.href !== "/contact");
+  if (settings.feature_parlour) links.push({ href: "/services", label: "Services" });
+  return [...links, ...NAV.filter((n) => n.href === "/contact")];
+}
+
 export function PublicHeader({ settings }: { settings: Settings }) {
   return (
     <>
@@ -62,13 +69,11 @@ export function PublicHeader({ settings }: { settings: Settings }) {
             <Wordmark name={settings.academy_name} logo={settings.logo} caption="Beauty Academy" />
           </Link>
           <nav className="hidden items-center gap-8 text-[15px] font-medium text-secondary/80 lg:flex" aria-label="Main navigation">
-            {NAV.map((n) => <Link key={n.href} href={n.href} className="transition hover:text-primary">{n.label}</Link>)}
-            {settings.feature_parlour && <Link href="/services" className="transition hover:text-primary">Services</Link>}
-            {settings.feature_parlour && <Link href="/book" className="transition hover:text-primary">Book</Link>}
+            {navLinks(settings).map((n) => <Link key={n.href} href={n.href} className="transition hover:text-primary">{n.label}</Link>)}
           </nav>
           <div className="hidden items-center gap-3 lg:flex">
             <Link href="/login" className="rounded-full px-4 py-2.5 text-sm font-semibold text-secondary transition hover:text-primary">Log in</Link>
-            <Link href="/enquiry" className={cx(btn, "px-5 py-2.5")}>Book a free demo</Link>
+            <Link href="/enquiry" className={cx(btn, "px-5 py-2.5")}>Free demo class</Link>
           </div>
           <details className="group relative lg:hidden">
             <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-full border border-line bg-card text-secondary" aria-label="Open menu">
@@ -77,12 +82,10 @@ export function PublicHeader({ settings }: { settings: Settings }) {
             </summary>
             <div className="absolute right-0 top-14 w-72 rounded-2xl border border-line bg-card p-3 shadow-pop">
               <nav className="grid text-[15px] font-medium text-secondary" aria-label="Mobile navigation">
-                {NAV.map((n) => <Link key={n.href} href={n.href} className="rounded-xl px-4 py-3 hover:bg-surface">{n.label}</Link>)}
-                {settings.feature_parlour && <Link href="/services" className="rounded-xl px-4 py-3 hover:bg-surface">Services</Link>}
-                {settings.feature_parlour && <Link href="/book" className="rounded-xl px-4 py-3 hover:bg-surface">Book an appointment</Link>}
-                <Link href="/login" className="rounded-xl px-4 py-3 hover:bg-surface">Student log in</Link>
+                {navLinks(settings).map((n) => <Link key={n.href} href={n.href} className="rounded-xl px-4 py-3 hover:bg-surface">{n.label}</Link>)}
+                <Link href="/login" className="rounded-xl px-4 py-3 hover:bg-surface">Log in</Link>
               </nav>
-              <Link href="/enquiry" className={cx(btn, "mt-2 w-full")}>Book a free demo</Link>
+              <Link href="/enquiry" className={cx(btn, "mt-2 w-full")}>Free demo class</Link>
             </div>
           </details>
         </div>
@@ -123,14 +126,22 @@ export function PublicFooter({ settings }: { settings: Settings }) {
             <li><Link className={linkCls} href="/about">About us</Link></li>
             <li><Link className={linkCls} href="/trainers">Our trainers</Link></li>
             <li><Link className={linkCls} href="/gallery">Student work</Link></li>
-            {settings.feature_parlour && <li><Link className={linkCls} href="/services">Beauty services</Link></li>}
-            {settings.feature_parlour && <li><Link className={linkCls} href="/book">Book an appointment</Link></li>}
           </ul>
+          {settings.feature_parlour && (
+            <>
+              <h2 className={cx(col, "mt-10")}>Salon</h2>
+              <ul className="mt-5 space-y-3 text-sm">
+                <li><Link className={linkCls} href="/services">Services and prices</Link></li>
+                <li><Link className={linkCls} href="/services#team">Our salon team</Link></li>
+                <li><Link className={linkCls} href="/gallery#salon">Salon work</Link></li>
+              </ul>
+            </>
+          )}
         </div>
         <div>
           <h2 className={col}>Help</h2>
           <ul className="mt-5 space-y-3 text-sm">
-            <li><Link className={linkCls} href="/enquiry">Book a free demo</Link></li>
+            <li><Link className={linkCls} href="/enquiry">Free demo class</Link></li>
             <li><Link className={linkCls} href="/login">Student log in</Link></li>
             <li><Link className={linkCls} href="/contact">Contact us</Link></li>
             <li><Link className={linkCls} href="/policies/refunds">Refund policy</Link></li>
@@ -215,7 +226,7 @@ export function CourseCard({ course }: { course: CourseCardData }) {
   return (
     <article className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-card transition duration-300 hover:-translate-y-1 hover:shadow-lift">
       <Link href={`/courses/${course.slug}`} className="flex flex-1 flex-col">
-        <Photo src={courseImage(course.image, course.name, course.category.name)} className="h-56">
+        <Photo src={course.image} className="h-56">
           <span className="absolute left-4 top-4 rounded-full bg-card/95 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-secondary">{course.category.name}</span>
         </Photo>
         <div className="flex flex-1 flex-col p-6">

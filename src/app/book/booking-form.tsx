@@ -6,7 +6,7 @@ import { CheckCircleIcon } from "@heroicons/react/24/outline";
 import { requestBooking } from "@/modules/parlour/public-actions";
 import { Field, Input, Select, Textarea } from "@/components/ui";
 
-export function BookingForm({ services, signedInAs, today }: { services: { id: number; label: string }[]; signedInAs: string | null; today: string }) {
+export function BookingForm({ services, signedInAs, today, picked }: { services: { id: number; label: string }[]; signedInAs: string | null; today: string; picked?: number }) {
   const [state, action, pending] = useActionState(requestBooking, undefined);
 
   if (state?.sent) {
@@ -35,7 +35,7 @@ export function BookingForm({ services, signedInAs, today }: { services: { id: n
         </>
       )}
       <Field label="Service">
-        <Select name="serviceId" required defaultValue="">
+        <Select name="serviceId" required defaultValue={picked ? String(picked) : ""}>
           <option value="" disabled>Pick a service</option>
           {services.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </Select>

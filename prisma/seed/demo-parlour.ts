@@ -4,6 +4,8 @@
  * receptionist are shown on the website's Services page. Skipped when any service already exists.
  */
 import type { PrismaClient } from "../../src/generated/prisma/client";
+import { hashPassword } from "../../src/lib/auth/tokens";
+import { DEMO_PASSWORD } from "../../src/lib/demo-accounts";
 import { addDays, todayIso, zonedToUtc } from "../../src/lib/dates";
 import { billTotals, servicePrice } from "../../src/modules/parlour/rules";
 
@@ -36,6 +38,12 @@ const CLIENTS: { name: string; phone: string }[] = [
 
 const TIMES = ["10:00", "11:30", "13:00", "15:00", "16:30", "18:00"];
 const MODES = ["CASH", "UPI", "UPI", "CARD"];
+
+/** Demo clients sign in at /login → Client with their phone and the demo password. Runs on every seed, for databases seeded before client passwords existed. */
+export async function seedDemoClientPasswords(db: PrismaClient) {
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  await db.client.updateMany({ where: { phone: { in: CLIENTS.map((c) => c.phone) }, passwordHash: null }, data: { passwordHash } });
+}
 
 export async function seedDemoParlour(db: PrismaClient) {
   if ((await db.parlourService.count()) > 0) return;

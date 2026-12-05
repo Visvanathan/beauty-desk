@@ -9,7 +9,6 @@ import { siteUrl } from "@/lib/site-url";
 import { averageRating, bundleSaving, formatDuration, LESSON_KINDS } from "@/modules/learning/rules";
 import { onlinePrice } from "@/modules/learning/checkout";
 import { getSettings } from "@/modules/settings/service";
-import { courseImage } from "@/content/site";
 import { btn, container, duration, Eyebrow, Photo, PublicShell } from "@/components/public-site";
 
 type Props = PageProps<"/courses/[slug]">;
@@ -72,7 +71,7 @@ export default async function CoursePage({ params }: Props) {
   ];
 
   return (
-    <PublicShell settings={settings}>
+    <PublicShell settings={settings} cta>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <section className="border-b border-line bg-card">
         <div className={`${container} py-10 lg:py-14`}>
@@ -92,7 +91,7 @@ export default async function CoursePage({ params }: Props) {
                 ))}
               </dl>
             </div>
-            <Photo src={courseImage(course.image, course.name, course.category.name)} className="aspect-[4/3] rounded-[2rem]" />
+            <Photo src={course.image} className="aspect-[4/3] rounded-[2rem]" />
           </div>
         </div>
       </section>
