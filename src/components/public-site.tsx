@@ -63,10 +63,10 @@ function navLinks(settings: Settings) {
 export function PublicHeader({ settings }: { settings: Settings }) {
   return (
     <>
-      <div className="bg-secondary px-4 py-2 text-center text-xs font-medium tracking-wide text-on-dark">{ANNOUNCEMENT}</div>
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-surface/85 backdrop-blur-md">
-        <div className={cx(container, "flex h-[72px] items-center justify-between gap-6")}>
-          <Link href="/" className="shrink-0" aria-label={`${settings.academy_name} home`}>
+      <div className="bg-secondary px-4 py-2 text-center text-[11px] font-medium leading-5 tracking-wide text-on-dark sm:text-xs">{ANNOUNCEMENT}</div>
+      <header className="relative z-40 border-b border-line/70 bg-surface">
+        <div className={cx(container, "flex h-16 items-center justify-between gap-4 lg:h-18 lg:gap-6")}>
+          <Link href="/" className="min-w-0 shrink" aria-label={`${settings.academy_name} home`}>
             <Wordmark name={settings.academy_name} logo={settings.logo} caption="Beauty Academy" />
           </Link>
           <nav className="hidden items-center gap-8 text-[15px] font-medium text-secondary/80 lg:flex" aria-label="Main navigation">
@@ -76,17 +76,24 @@ export function PublicHeader({ settings }: { settings: Settings }) {
             <Link href="/login" className="rounded-full px-4 py-2.5 text-sm font-semibold text-secondary transition hover:text-primary">Log in</Link>
             <Link href="/enquiry" className={cx(btn, "px-5 py-2.5")}>Free demo class</Link>
           </div>
-          <details className="group relative lg:hidden">
-            <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-full border border-line bg-card text-secondary" aria-label="Open menu">
+          <details className="group lg:hidden">
+            <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-card px-4 text-sm font-semibold text-secondary [&::-webkit-details-marker]:hidden" aria-label="Open menu">
               <Bars3Icon className="size-5 group-open:hidden" />
               <XMarkIcon className="hidden size-5 group-open:block" />
+              Menu
             </summary>
-            <div className="absolute right-0 top-14 w-72 rounded-2xl border border-line bg-card p-3 shadow-pop">
-              <nav className="grid text-[15px] font-medium text-secondary" aria-label="Mobile navigation">
-                {navLinks(settings).map((n) => <Link key={n.href} href={n.href} className="rounded-xl px-4 py-3 hover:bg-surface">{n.label}</Link>)}
-                <Link href="/login" className="rounded-xl px-4 py-3 hover:bg-surface">Log in</Link>
+            <div className="absolute inset-x-0 top-full border-b border-line bg-card shadow-pop">
+              <nav className={cx(container, "grid divide-y divide-line py-2 text-base font-medium text-secondary")} aria-label="Mobile navigation">
+                {navLinks(settings).map((n) => (
+                  <Link key={n.href} href={n.href} className="flex items-center justify-between py-3.5 hover:text-primary">
+                    {n.label}<ArrowRightIcon className="size-4 text-muted" />
+                  </Link>
+                ))}
               </nav>
-              <Link href="/enquiry" className={cx(btn, "mt-2 w-full")}>Free demo class</Link>
+              <div className={cx(container, "grid grid-cols-2 gap-3 pb-5 pt-2")}>
+                <Link href="/login" className={cx(btnOutline, "px-4 py-3")}>Log in</Link>
+                <Link href="/enquiry" className={cx(btn, "px-4 py-3")}>Free demo</Link>
+              </div>
             </div>
           </details>
         </div>

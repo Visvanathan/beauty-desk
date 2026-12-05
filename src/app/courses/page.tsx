@@ -67,7 +67,7 @@ export default async function CoursesPage() {
       {courses.length ? (
         <div className="space-y-16">
           {[...groups.entries()].map(([name, list]) => (
-            <section key={name} id={encodeURIComponent(name)} className="scroll-mt-28">
+            <section key={name} id={encodeURIComponent(name)} className="scroll-mt-8">
               {groups.size > 1 && <h2 className="mb-6 font-serif text-3xl font-semibold text-secondary">{name}</h2>}
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {list.map((course) => <CourseCard key={course.id} course={course} />)}

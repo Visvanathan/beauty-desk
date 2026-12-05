@@ -41,7 +41,7 @@ export default async function GalleryPage() {
           <a href="#salon" className="rounded-full border border-line bg-card px-4 py-2 text-sm font-semibold text-secondary hover:border-primary hover:text-primary">Salon</a>
         </nav>
       )}
-      <section id="academy" className="scroll-mt-28">
+      <section id="academy" className="scroll-mt-8">
         {salon && (
           <div className="mb-8">
             <h2 className="font-serif text-3xl font-semibold text-secondary">Academy: classes and student work</h2>
@@ -51,7 +51,7 @@ export default async function GalleryPage() {
         <Grid items={photos.academy} />
       </section>
       {salon && (
-        <section id="salon" className="mt-20 scroll-mt-28">
+        <section id="salon" className="mt-20 scroll-mt-8">
           <div className="mb-8">
             <h2 className="font-serif text-3xl font-semibold text-secondary">Salon: work for our clients</h2>
             <p className="mt-2 text-[15px] text-muted">Done by our salon team. <Link href="/services" className="font-semibold text-primary hover:underline">See services and book</Link></p>
