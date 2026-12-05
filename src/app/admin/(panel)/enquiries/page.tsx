@@ -90,7 +90,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
       <PageHeader
         breadcrumbs={[{ label: "Enquiries" }]}
         title="Enquiries"
-        description={bridal ? "Bridal and event enquiries for the parlour: quote, trial, advance, booked." : me.role.ownRecordsOnly ? "Your leads. New enquiries given to you appear here." : "Every enquiry from the website, calls and walk-ins."}
+        description={bridal ? "Bridal and event enquiries: quote, trial, advance, booked." : me.role.ownRecordsOnly ? "Your leads. New enquiries given to you appear here." : "Every enquiry from the website, calls and walk-ins."}
         actions={
           <>
             {o.canAssign && <AssignButton staff={o.staff} bulkFrom="lead-bulk" />}

@@ -32,7 +32,7 @@ export default async function PipelineSettingsPage() {
           {!readOnly && <div className="border-t border-gray-200"><AddStage /></div>}
         </Card>
         {settings.feature_parlour && (
-          <Card icon={SparklesIcon} title="Bridal & events stages" description="The parlour pipeline for bridal and event bookings. Done is the won stage and is set by hand; stages that ask for a time ask for the trial date." bodyClassName="p-0">
+          <Card icon={SparklesIcon} title="Bridal & events stages" description="The pipeline for bridal and event bookings. Done is the won stage and is set by hand; stages that ask for a time ask for the trial date." bodyClassName="p-0">
             <ul className="divide-y divide-gray-950/5">{stages.filter((s) => s.pipeline === "PARLOUR").map(row)}</ul>
             {!readOnly && <div className="border-t border-gray-200"><AddStage pipeline="PARLOUR" /></div>}
           </Card>

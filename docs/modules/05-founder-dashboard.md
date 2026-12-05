@@ -67,7 +67,7 @@ Each tile and chart opens the matching report with the same filters.
 
 - **Collected** (money actually received) vs **billed** (fee plans and invoices raised in the period) vs **expected** (instalments falling due in the period)
 - Split: offline course fees, online course sales, kit fees, registration fees, late fees, **parlour services, parlour packages and memberships, gift vouchers**
-- **Parlour:** revenue by service and stylist, average bill, client retention, chair use %, package and wallet liability ([06-parlour-salon.md § Reports](06-parlour-salon.md#11-reports))
+- **Parlour:** revenue by service and stylist, average bill, client retention, chair use %, package and voucher liability ([06-parlour-salon.md § Reports](06-parlour-salon.md#9-reports))
 - By course, batch, branch, payment mode (cash / UPI / card / bank / Razorpay)
 - Refunds and voids in the period
 - GST collected (CGST, SGST, IGST) for the accountant
@@ -143,7 +143,7 @@ Every report: filters, sort, totals row, **CSV** and **PDF** export (exports log
 | Online | Sales, invoices, progress, completion, assignments pending |
 | Certificates | Issued, eligible not issued, revoked |
 | CRM | Leads, funnel, sources, lost reasons, counsellor performance |
-| Parlour | Every report in [06 § Reports](06-parlour-salon.md#11-reports) |
+| Parlour | Every report in [06 § Reports](06-parlour-salon.md#9-reports) |
 | Finance | Revenue by stream, expenses by category, profit by month and branch, trainer and stylist payouts |
 | Security | Sign-in log, audit log |
 

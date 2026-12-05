@@ -80,3 +80,13 @@ export async function seedDemoParlour(db: PrismaClient) {
     }
   }
 }
+
+/** Two packages and a membership to sell on a bill. Skipped when any exist. */
+export async function seedDemoParlourPlans(db: PrismaClient) {
+  if ((await db.parlourPlan.count()) > 0) return;
+  const facial = await db.parlourService.findFirst({ where: { name: "Classic facial" } });
+  const spa = await db.parlourService.findFirst({ where: { name: "Hair spa" } });
+  if (facial) await db.parlourPlan.create({ data: { kind: "PACKAGE", name: "6 facials", serviceId: facial.id, sessions: 6, price: 4500, validDays: 180 } });
+  if (spa) await db.parlourPlan.create({ data: { kind: "PACKAGE", name: "5 hair spas", serviceId: spa.id, sessions: 5, price: 4000, validDays: 150 } });
+  await db.parlourPlan.create({ data: { kind: "MEMBERSHIP", name: "Gold membership", discountPercent: 15, price: 2000, validDays: 365 } });
+}

@@ -127,7 +127,7 @@ export function EnquiryForm(p: EnquiryFormProps) {
             </Field>
           </div>
           <Field label="Venue or city" htmlFor="eventPlace" error={e?.eventPlace}>
-            <Input id="eventPlace" name="eventPlace" defaultValue={v.eventPlace} placeholder="e.g. Hall name, or at the parlour" />
+            <Input id="eventPlace" name="eventPlace" defaultValue={v.eventPlace} placeholder="e.g. Hall name, or at our studio" />
           </Field>
         </>
       ) : (

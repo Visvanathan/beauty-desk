@@ -14,7 +14,7 @@ import { parlourNav } from "../../nav";
 
 export const metadata: Metadata = { title: "Client" };
 
-/** One client: contact, totals, and their appointments and bills. */
+/** One client: contact, totals, packages / membership / vouchers bought, and their appointments and bills. */
 export default async function ClientPage({ params }: PageProps<"/admin/parlour/clients/[id]">) {
   const me = await requireStaff("parlour.view");
   if (me.role.ownRecordsOnly) forbidden();
@@ -25,12 +25,16 @@ export default async function ClientPage({ params }: PageProps<"/admin/parlour/c
         include: {
           appointments: { orderBy: { startsAt: "desc" }, take: 50, include: { service: true, stylist: { select: { name: true } } } },
           bills: { orderBy: { createdAt: "desc" }, take: 50, include: { lines: true } },
+          plans: { orderBy: { endsAt: "desc" }, take: 20 },
+          vouchers: { orderBy: { createdAt: "desc" }, take: 20 },
         },
       })
     : null;
   if (!client) notFound();
   const { timezone } = await getSettings();
   const spent = client.bills.reduce((a, b) => a + toNumber(b.total), 0);
+  const now = new Date();
+  const day = (d: Date) => formatDay(zonedIsoDate(d, timezone), { year: true });
   const when = (d: Date) => `${formatDay(zonedIsoDate(d, timezone), { year: true })}, ${formatTime(zonedTime(d, timezone))}`;
 
   return (
@@ -41,6 +45,28 @@ export default async function ClientPage({ params }: PageProps<"/admin/parlour/c
         description={`${formatPhone(client.phone)}${client.email ? ` · ${client.email}` : ""} · ${client.bills.length} visits · ${formatINR(spent)} spent`}
       />
       <ClusterLayout items={parlourNav(me)}>
+        {(client.plans.length > 0 || client.vouchers.length > 0) && (
+          <Card title="Packages, membership and vouchers" bodyClassName="p-0">
+            <Table head={["", "Details", "Valid till", ""]}>
+              {client.plans.map((p) => (
+                <tr key={`p${p.id}`}>
+                  <td className="font-medium text-gray-950">{p.name}</td>
+                  <td className="text-gray-600">{p.kind === "PACKAGE" ? `${(p.sessions ?? 0) - p.sessionsUsed} of ${p.sessions} sessions left` : `${p.discountPercent}% off services`}</td>
+                  <td className="text-gray-600">{day(p.endsAt)}</td>
+                  <td>{p.endsAt <= now ? <Badge>ended</Badge> : p.kind === "PACKAGE" && p.sessionsUsed >= (p.sessions ?? 0) ? <Badge>used up</Badge> : <Badge tone="green">active</Badge>}</td>
+                </tr>
+              ))}
+              {client.vouchers.map((v) => (
+                <tr key={`v${v.id}`}>
+                  <td className="font-medium text-gray-950">Gift voucher <span className="font-mono">{v.code}</span></td>
+                  <td className="text-gray-600">{formatINR(v.balance)} left of {formatINR(v.amount)}</td>
+                  <td className="text-gray-600">{day(v.expiresAt)}</td>
+                  <td>{v.expiresAt <= now ? <Badge>ended</Badge> : toNumber(v.balance) <= 0 ? <Badge>used up</Badge> : <Badge tone="green">active</Badge>}</td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        )}
         <Card title="Appointments" bodyClassName="p-0">
           <Table head={["When", "Service", "Staff", "Status"]} empty={client.appointments.length ? undefined : "No appointments"}>
             {client.appointments.map((a) => (

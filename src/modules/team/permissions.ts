@@ -87,7 +87,7 @@ export const SECTIONS = {
   },
   ai: {
     label: "AI assistant",
-    help: "Ask Claude or ChatGPT about admissions, fees and the parlour (read-only)",
+    help: "Ask Claude or ChatGPT about admissions, fees and appointments (read-only)",
     abilities: { view: "Use" },
   },
   team: {

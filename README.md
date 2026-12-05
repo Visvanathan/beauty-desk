@@ -19,7 +19,7 @@ One system for enquiries, admissions, students, courses, batches, trainers, atte
 | [docs/modules/02-online-learning.md](docs/modules/02-online-learning.md) | Course catalogue, online payments, recorded lessons, student portal, quizzes, practical assignments, completion certificates |
 | [docs/modules/03-enquiries-crm.md](docs/modules/03-enquiries-crm.md) | Website, phone and walk-in enquiries, lead pipeline, follow-ups, counsellors, conversion to admission |
 | [docs/modules/05-founder-dashboard.md](docs/modules/05-founder-dashboard.md) | Admissions, revenue, pending fees, course performance, expenses, reports, daily summary |
-| [docs/modules/06-parlour-salon.md](docs/modules/06-parlour-salon.md) | Parlour side: services, clients, appointments, billing, packages and memberships, stylist commissions, bridal bookings, student clinic |
+| [docs/modules/06-parlour-salon.md](docs/modules/06-parlour-salon.md) | Parlour side: services, clients, appointments, billing with GST, packages, memberships, gift vouchers, client marketing, bridal bookings |
 | [docs/DATABASE.md](docs/DATABASE.md) | Every table, grouped by area, with key fields and rules |
 | [docs/API.md](docs/API.md) | Routes: public pages, student portal, admin panel, mobile app API, webhooks |
 
@@ -134,11 +134,13 @@ The academy and parlour don't sell beauty products, so there is no inventory, st
 For academies that also run a parlour, or parlours on their own. Switch it off if not needed. In the admin panel it is called **Appointments**, and the people who do the work are **Staff**.
 - **Services:** name, price and duration (the duration sets the appointment's end time)
 - **Appointments:** one day's list, book by phone (new clients are added on the spot), pick a staff member or "Any", double bookings of the same staff refused, cancel, no-show
-- **Bills:** from an appointment or a walk-in, extra services, a discount within the role's limit, paid by cash, UPI or card; print in **A5 or 80 mm** (thermal). No GST on bills.
+- **Bills:** from an appointment or a walk-in, extra services, a discount within the role's limit, paid by cash, UPI or card; print in **A5 or 80 mm** (thermal). **GST** is optional (Settings → Appointments: rate, and whether prices include it); a bill with GST prints as a tax invoice with CGST and SGST.
 - **Clients:** list and profile with visit and bill history
 - **Stylist login:** a Stylist sees only their own appointments, with no billing or client details
 - **Website:** **guest booking** at `/book` and a **regular-client login** (phone code) with My appointments and My bills; every booking request lands in Enquiries (Appointments pipeline), and "Book appointment" on the enquiry books it and marks the enquiry won. Staff ticked "Show on the website" appear under **Meet our team** on the Services page, with a photo and short bio.
-- **Not included** (in the spec, left out to keep it simple): packages, memberships, wallet, gift vouchers, loyalty, commissions and payouts, shifts and stations, walk-in queue, WhatsApp reminders, student clinic, client marketing. Spec: [06-parlour-salon.md](docs/modules/06-parlour-salon.md).
+- **Packages and memberships:** a package is a number of sessions of one service (e.g. 6 facials for ₹4,500); a membership gives a % off every service (e.g. ₹2,000 a year for 15% off). Both are sold on a bill and valid for a set number of days. On the client's next bill the membership discount is taken automatically and "Use 1 session" takes a package session at ₹0.
+- **Gift vouchers:** sold on a bill for any amount; the code is printed on the bill. Anyone with the code can pay with it until the balance or the date runs out.
+- **Client marketing:** pick a group (not seen for 30–180 days, membership ending soon, package sessions left, everyone) and a message; each client's row opens WhatsApp with the message ready to send. Nothing is sent automatically.
 
 ### Common
 - **Roles and permissions:** Owner, Manager, Counsellor, Front desk, Accountant, Trainer, Stylist, Receptionist, plus custom roles. A grid of sections × abilities, as in the E-Commerce project.
@@ -185,7 +187,7 @@ src/
 │   ├── learning/  video/  quizzes/  assignments/  storefront/  coupons/
 │   ├── crm/  whatsapp/
 │   ├── expenses/
-│   ├── parlour/  clients/  packages/  commissions/
+│   ├── parlour/
 │   ├── insights/  reports/  notifications/  mobile/  ai/  audit/
 ├── components/             shared UI
 ├── lib/                    db (prisma), auth, storage, money, dates, i18n
@@ -219,7 +221,7 @@ Each phase ends with working screens, seeded demo data and tests for its busines
 - ~~**Phase 10, inventory and operations**~~ **removed:** no beauty products are sold, so there are no items, stock, suppliers, purchases or desk sales. Phase numbers below are kept so references stay valid.
 - ~~**Phase 11, Instagram and WhatsApp**~~ **removed:** no Instagram or Facebook, no WhatsApp inbox and no automations. WhatsApp only sends templates (phone codes, fee reminders, receipts, attendance alerts), already built in Phases 2, 6 and 7. Phase numbers below are kept so references stay valid.
 - [ ] **Phase 12, founder dashboard and reports:** expenses with categories and bills, trainer payouts, dashboard widgets, every report in [05-founder-dashboard.md](docs/modules/05-founder-dashboard.md), CSV / PDF export, daily WhatsApp summary.
-- [x] **Phase 13, appointments (lean):** **services** (price, duration), **appointments** by day with staff, clash check, cancel and no-show; **bills** from an appointment or walk-in with a discount within the role's limit, cash / UPI / card, printed in A5 or 80 mm (bill number `P-<id>`, no GST); **clients** with their history; the **Stylist** role sees only their own appointments; **guest booking** at `/book` and **regular-client login** with My appointments and My bills, both tracked in Enquiries (Appointments pipeline), where "Book appointment" books it and marks the enquiry won; staff shown on the website (**Meet our team** on `/services`, photo and bio from Team → Staff). Seed: 11 services, 8 clients, a week of billed appointments and the next few days' bookings. Unit tests in `tests/unit/parlour.test.ts`. *Left out on purpose:* GST on bills, packages, memberships, wallet, vouchers, loyalty, commissions, shifts, walk-in queue, reminders, student clinic and client marketing ([06-parlour-salon.md](docs/modules/06-parlour-salon.md) keeps the full spec).
+- [x] **Phase 13, appointments (lean):** **services** (price, duration), **appointments** by day with staff, clash check, cancel and no-show; **bills** from an appointment or walk-in with a discount within the role's limit, cash / UPI / card, printed in A5 or 80 mm (bill number `P-<id>`, no GST); **clients** with their history; the **Stylist** role sees only their own appointments; **guest booking** at `/book` and **regular-client login** with My appointments and My bills, both tracked in Enquiries (Appointments pipeline), where "Book appointment" books it and marks the enquiry won; staff shown on the website (**Meet our team** on `/services`, photo and bio from Team → Staff). Seed: 11 services, 8 clients, a week of billed appointments and the next few days' bookings. Unit tests in `tests/unit/parlour.test.ts`. Then added: **GST on bills** (optional), **packages**, **memberships**, **gift vouchers** and **client marketing** (Appointments → Packages and → Marketing; Settings → Appointments).
 - [ ] **Phase 14, mobile app API and AI assistant:** `/api/app/*` for staff, trainers and stylists (dashboard, today's classes and appointments, attendance, leads and follow-ups, fee collection, billing, push alerts). AI assistant at `/mcp/academy`, copied from the E-Commerce project with academy tools.
 - [ ] **Phase 15, tests and deployment:** Playwright tests (sign-in, admission to receipt, online purchase to first lesson, manual attendance, online booking to paid bill), GitHub Actions, PM2 config and `docs/DEPLOYMENT.md` adapted from the E-Commerce project.
 

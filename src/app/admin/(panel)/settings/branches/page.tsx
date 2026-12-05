@@ -21,7 +21,7 @@ export default async function BranchesPage() {
       <PageHeader
         breadcrumbs={[{ label: "Settings", href: "/admin/settings/general" }, { label: "Branches" }]}
         title="Branches"
-        description="Each branch has its own address, staff, classrooms and number series. A branch can run the academy, the parlour, or both."
+        description="Each branch has its own address, staff, classrooms and number series. A branch can run the academy, take appointments, or both."
         actions={canEdit && <ButtonLink href="/admin/settings/branches/new" icon={PlusIcon}>Add branch</ButtonLink>}
       />
       <ClusterLayout items={SETTINGS_NAV}>
@@ -43,7 +43,7 @@ export default async function BranchesPage() {
                 <td>
                   <div className="flex flex-wrap gap-1">
                     {b.hasAcademy && <Badge tone="brand">Academy</Badge>}
-                    {b.hasParlour && <Badge tone="gray">Parlour</Badge>}
+                    {b.hasParlour && <Badge tone="gray">Appointments</Badge>}
                   </div>
                 </td>
                 <td className="text-gray-500">{b._count.staff}</td>

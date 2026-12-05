@@ -78,7 +78,7 @@ export function LeadDetailsForm({ leadId, lead, open, sources, courses, branches
               </Select>
             </Field>
             <Field label="Venue / place" htmlFor="eventPlace">
-              <Input id="eventPlace" name="eventPlace" defaultValue={lead.bridal.eventPlace} placeholder="Hall, city, or at the parlour" />
+              <Input id="eventPlace" name="eventPlace" defaultValue={lead.bridal.eventPlace} placeholder="Hall, city, or at our studio" />
             </Field>
             <Field label="People to get ready" htmlFor="peopleCount" error={e?.peopleCount}>
               <Input id="peopleCount" name="peopleCount" type="number" min={1} defaultValue={lead.bridal.peopleCount} />

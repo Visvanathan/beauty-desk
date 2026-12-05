@@ -153,6 +153,8 @@ All ✓ in Phase 9. Differences from the first plan: there is no separate `onlin
 
 ## Parlour
 
+Built (lean Phase 13): `parlour_services`, `parlour_appointments`, `parlour_bills` (with memberDiscount, gstRate, gstInclusive, gst, voucherId, voucherUsed), `parlour_bill_lines` (kind: SERVICE / PACKAGE / MEMBERSHIP / PACKAGE_USE / VOUCHER), `parlour_plans` (packages and memberships), `client_plans` (what each client bought, with sessions used and end date) and `parlour_vouchers` (code, amount, balance, expiry). The table below is the first, fuller plan.
+
 | Table | Key fields |
 |---|---|
 | `stations` | branchId, name, type (CHAIR / BED / PEDICURE / ROOM), isActive |
@@ -161,13 +163,11 @@ All ✓ in Phase 9. Differences from the first plan: there is no separate `onlin
 | `service_combos` | name, serviceIds, price |
 | `stylists` | staffId (unique), level (JUNIOR / SENIOR / EXPERT), photo, showOnBooking |
 | `stylist_skills` | stylistId, serviceId |
-| `stylist_shifts` | stylistId, branchId, weekday, startTime, endTime, breaks (JSON) |
 | `clients` ✓ (early: name, phone, email, studentId?, blockedAt, lastSeenAt; made for client sign-in, the rest in Phase 13) | name, phone (unique, normalised), gender, dob, anniversary, email, photo, sourceId, tags, skinType, hairType, allergies, preferredStylistId, notes, studentId?, leadId?, photoConsent, whatsappConsent, noShowCount, firstVisitAt, lastVisitAt, lifetimeSpend |
 | `patch_tests` | clientId, product, result, testedAt, validUntil, staffId |
 | `client_photos` | clientId, appointmentId?, kind (BEFORE / AFTER), file |
 | `appointments` | branchId, clientId, startAt, endAt, status (BOOKED / CONFIRMED / CHECKED_IN / IN_SERVICE / DONE / CANCELLED / NO_SHOW), channel (DESK / PHONE / ONLINE / WALK_IN), isClinic, supervisorId?, depositPaymentId?, billId?, notes, cancelReason |
 | `appointment_services` | appointmentId, serviceId, stylistId?, studentEnrolmentId?, stationId, startAt, endAt, price |
-| `walk_in_queue` | branchId, clientId?, name, phone, services, joinedAt, calledAt, status |
 | `parlour_bills` | number, branchId, clientId?, appointmentId?, status (OPEN / PAID / VOID), subtotal, discount, discountReason, gst break-up, total, tip, invoicePdf, closedById, closedAt |
 | `bill_lines` | billId, kind (SERVICE / PACKAGE / MEMBERSHIP / VOUCHER), refId, stylistId?, qty, price, discount, gst, total |
 | `bill_payments` | billId, mode (CASH / UPI / CARD / RAZORPAY / WALLET / VOUCHER / PACKAGE / POINTS), amount, reference |
@@ -176,14 +176,8 @@ All ✓ in Phase 9. Differences from the first plan: there is no separate `onlin
 | `client_packages` | clientId, packageId, billLineId, balance (JSON: sessions left / wallet left), startsAt, expiresAt, status |
 | `package_redemptions` | clientPackageId, billId, serviceId?, amount, sessions |
 | `gift_vouchers` | codeHash, kind (AMOUNT / SERVICE), value, balance, soldBillId, expiresAt, redeemedAt |
-| `loyalty_ledger` | clientId, billId?, points (+/−), reason, expiresAt |
-| `commission_rules` | stylistId?, level?, serviceId?, categoryId?, kind (PERCENT / FIXED), value, onDiscounted, priority |
-| `commission_slabs` | stylistId?, level?, fromAmount, percent |
-| `commissions` | stylistId, billLineId, amount, month |
-| `stylist_payouts` | stylistId, month, lines (JSON), total, status, approvedById, expenseId? |
 | `bridal_quotes` | leadId, clientId?, events (JSON: event, date, people, services, artists, place, travel), total, advanceDue, status, pdfPath |
 | `bridal_events` | quoteId, date, startAt, endAt, place, artistIds, checklist (JSON) |
-| `clinic_days` | branchId, date, startAt, endAt, supervisorIds, courseIds |
 | `parlour_feedback` | appointmentId / billId, clientId, stylistId, rating, comment, followedUpById, followedUpAt |
 
 ## Expenses and reports

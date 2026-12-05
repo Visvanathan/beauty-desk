@@ -42,7 +42,7 @@ export function BranchForm({ branch }: { branch?: BranchData }) {
         </div>
         <div className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
           <Checkbox name="hasAcademy" label="Runs the academy" help="Classes, batches, admissions" defaultChecked={branch?.hasAcademy ?? true} />
-          <Checkbox name="hasParlour" label="Runs a parlour" help="Appointments and billing" defaultChecked={branch?.hasParlour ?? false} />
+          <Checkbox name="hasParlour" label="Takes appointments" help="Appointments and billing" defaultChecked={branch?.hasParlour ?? false} />
           <Checkbox name="isActive" label="Active" help="Closed branches are hidden from new records" defaultChecked={branch?.isActive ?? true} />
         </div>
         {(e?.hasAcademy || e?.isActive) && <p className="mt-2 text-xs text-red-600">{e?.hasAcademy?.[0] ?? e?.isActive?.[0]}</p>}

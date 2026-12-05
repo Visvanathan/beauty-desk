@@ -6,6 +6,8 @@ export const PARLOUR_NAV: ClusterItem[] = [
   { label: "Bills", href: "/admin/parlour/bills", icon: "receipt" },
   { label: "Clients", href: "/admin/parlour/clients", icon: "contacts" },
   { label: "Services", href: "/admin/parlour/services", icon: "sparkles" },
+  { label: "Packages", href: "/admin/parlour/packages", icon: "ticket" },
+  { label: "Marketing", href: "/admin/parlour/marketing", icon: "megaphone" },
 ];
 
 /** Stylists ("own records only") see just their own appointments. */
