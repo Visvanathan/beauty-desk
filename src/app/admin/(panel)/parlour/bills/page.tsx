@@ -23,16 +23,18 @@ export default async function ParlourBillsPage() {
   const today = zonedToUtc(todayIso(timezone), "00:00", timezone);
   const [bills, todays] = await Promise.all([
     db.parlourBill.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { client: true, lines: true } }),
-    db.parlourBill.groupBy({ by: ["mode"], where: { createdAt: { gte: today } }, _sum: { total: true } }),
+    db.parlourBill.groupBy({ by: ["mode"], where: { createdAt: { gte: today } }, _sum: { total: true, voucherUsed: true } }),
   ]);
-  const todayTotal = todays.reduce((a, m) => a + toNumber(m._sum.total), 0);
+  // takings: what came in by cash / UPI / card, so the part paid by gift voucher is left out
+  const paid = (m: (typeof todays)[number]) => toNumber(m._sum.total) - toNumber(m._sum.voucherUsed);
+  const todayTotal = todays.reduce((a, m) => a + paid(m), 0);
 
   return (
     <>
       <PageHeader
         breadcrumbs={[{ label: "Appointments", href: "/admin/parlour" }, { label: "Bills" }]}
         title="Bills"
-        description={`Today ${formatINR(todayTotal)}${todays.length ? ` · ${todays.map((m) => `${PAY_MODES[m.mode as PayMode] ?? m.mode} ${formatINR(m._sum.total)}`).join(" · ")}` : ""}`}
+        description={`Today ${formatINR(todayTotal)}${todays.length ? ` · ${todays.map((m) => `${PAY_MODES[m.mode as PayMode] ?? m.mode} ${formatINR(paid(m))}`).join(" · ")}` : ""}`}
         actions={can(me, "parlour.edit") && <ButtonLink href="/admin/parlour/bills/new" icon={PlusIcon}>Walk-in bill</ButtonLink>}
       />
       <ClusterLayout items={parlourNav(me)}>

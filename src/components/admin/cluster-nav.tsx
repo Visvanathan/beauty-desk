@@ -182,6 +182,7 @@ export const SETTINGS_NAV: ClusterItem[] = [
   { label: "Attendance", href: "/admin/settings/attendance", icon: "calendar" },
   { label: "Certificates", href: "/admin/settings/certificates", icon: "approve" },
   { label: "Online learning", href: "/admin/settings/learning", icon: "play" },
+  { label: "Appointments", href: "/admin/settings/appointments", icon: "calendar" },
   { label: "Sign-in", href: "/admin/settings/signin", icon: "contacts" },
   { label: "Enquiries", href: "/admin/settings/enquiries", icon: "inbox", group: "Enquiries" },
   { label: "Pipeline & sources", href: "/admin/settings/enquiries/pipeline", icon: "squares", group: "Enquiries" },

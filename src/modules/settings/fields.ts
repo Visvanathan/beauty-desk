@@ -165,6 +165,34 @@ export const SETTING_PAGES: SettingPage[] = [
       },
     ],
   },
+  // Appointments: GST on bills, gift vouchers, the marketing message
+  {
+    id: "appointments",
+    title: "Appointments",
+    href: "/admin/settings/appointments",
+    sections: [
+      {
+        title: "GST on bills",
+        description: "Leave the rate at 0 if the salon doesn't charge GST. Bills show CGST and SGST, half each. Fill in the GSTIN in General.",
+        icon: "rupee",
+        fields: [
+          { key: "parlour_gst_rate", label: "GST rate (%)", type: "number", half: true, help: "Salon services are usually 18." },
+          { key: "parlour_gst_inclusive", label: "Service prices already include GST", type: "bool", help: "Off: GST is added on top of the price." },
+        ],
+      },
+      {
+        title: "Gift vouchers",
+        icon: "gift",
+        column: "aside",
+        fields: [{ key: "parlour_voucher_days", label: "Valid for (days)", type: "number", help: "From the day it is sold." }],
+      },
+      {
+        title: "Client marketing",
+        icon: "chat",
+        fields: [{ key: "parlour_marketing_message", label: "Default message", type: "textarea", help: "Offered on Appointments → Marketing. {name} becomes the client's first name." }],
+      },
+    ],
+  },
   // Sign-in
   {
     id: "signin",

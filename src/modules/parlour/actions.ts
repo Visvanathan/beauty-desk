@@ -1,5 +1,6 @@
 "use server";
 
+import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
@@ -13,7 +14,7 @@ import { getSettings } from "@/modules/settings/service";
 import { normalisePhone } from "@/modules/crm/rules";
 import { getStages } from "@/modules/crm/service";
 import { parlourStylists } from "./service";
-import { billTotals, overlaps, PAY_MODES, type BillLine } from "./rules";
+import { billTotals, LINE_KINDS, overlaps, PAY_MODES, PLAN_KINDS, validUntil, voucherCode, type BillLine } from "./rules";
 
 const fieldErrors = (e: z.ZodError) => z.flattenError(e).fieldErrors as Record<string, string[]>;
 
@@ -123,9 +124,97 @@ export async function setAppointmentStatus(appointmentId: number, status: "CANCE
   return { ok: "Saved." };
 }
 
+
+// ───────────── Packages and memberships ─────────────
+
+const PlanSchema = z.object({
+  name: z.string().trim().min(2, "Name it").max(120),
+  price: z.coerce.number().min(1, "Enter the price").max(1_000_000),
+  validDays: z.coerce.number().int().min(1, "At least 1 day").max(3650),
+});
+
+export async function savePlan(planId: number | null, kind: keyof typeof PLAN_KINDS, _s: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireStaff("parlour.edit");
+  const parsed = PlanSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  let extra: { serviceId: number; sessions: number } | { discountPercent: number };
+  if (kind === "PACKAGE") {
+    const service = await db.parlourService.findUnique({ where: { id: Number(fd.get("serviceId")) || 0 }, select: { id: true } });
+    if (!service) return { errors: { serviceId: ["Pick the service"] } };
+    const sessions = Math.round(Number(fd.get("sessions")));
+    if (!(sessions >= 2 && sessions <= 100)) return { errors: { sessions: ["2 to 100 sessions"] } };
+    extra = { serviceId: service.id, sessions };
+  } else {
+    const discountPercent = Math.round(Number(fd.get("discountPercent")));
+    if (!(discountPercent >= 1 && discountPercent <= 90)) return { errors: { discountPercent: ["1 to 90%"] } };
+    extra = { discountPercent };
+  }
+  const data = { ...parsed.data, ...extra };
+  const p = planId ? await db.parlourPlan.update({ where: { id: planId }, data }) : await db.parlourPlan.create({ data: { ...data, kind } });
+  await audit({ staffId: me.id, action: planId ? "parlour.plan_updated" : "parlour.plan_created", entity: "parlour_plan", entityId: p.id, changes: data });
+  revalidatePath("/admin/parlour", "layout");
+  return { ok: planId ? "Saved." : `${PLAN_KINDS[kind]} added.` };
+}
+
+export async function togglePlan(planId: number): Promise<FormState> {
+  await requireStaff("parlour.edit");
+  const p = await db.parlourPlan.findUnique({ where: { id: planId } });
+  if (!p) return { error: "Not found." };
+  await db.parlourPlan.update({ where: { id: p.id }, data: { isActive: !p.isActive } });
+  revalidatePath("/admin/parlour", "layout");
+  return { ok: p.isActive ? "Stopped selling it. Clients who bought it keep it." : "On sale again." };
+}
+
 // ───────────── Bills ─────────────
 
-const LineSchema = z.array(z.object({ name: z.string().trim().min(1).max(120), price: z.number().min(0).max(1_000_000), qty: z.number().int().min(1).max(99) })).min(1).max(50);
+export type ClientExtras = {
+  name: string;
+  membership: { name: string; percent: number; endsAt: string } | null;
+  packages: { id: number; name: string; serviceId: number; left: number; endsAt: string }[];
+};
+
+/** The client's active membership (the best one) and packages with sessions left. */
+async function extrasFor(clientId: number): Promise<Omit<ClientExtras, "name">> {
+  const plans = await db.clientPlan.findMany({ where: { clientId, endsAt: { gt: new Date() } }, orderBy: { endsAt: "asc" } });
+  const best = plans.filter((p) => p.kind === "MEMBERSHIP").sort((a, b) => (b.discountPercent ?? 0) - (a.discountPercent ?? 0))[0];
+  return {
+    membership: best ? { name: best.name, percent: best.discountPercent ?? 0, endsAt: best.endsAt.toISOString() } : null,
+    packages: plans
+      .filter((p) => p.kind === "PACKAGE" && p.serviceId && (p.sessions ?? 0) > p.sessionsUsed)
+      .map((p) => ({ id: p.id, name: p.name, serviceId: p.serviceId!, left: (p.sessions ?? 0) - p.sessionsUsed, endsAt: p.endsAt.toISOString() })),
+  };
+}
+
+/** The bill screen looks the client up as soon as the phone number is typed. */
+export async function lookupClient(phoneText: string): Promise<ClientExtras | null> {
+  await requireStaff("parlour.edit");
+  const phone = normalisePhone(phoneText);
+  const client = phone ? await db.client.findUnique({ where: { phone }, select: { id: true, name: true } }) : null;
+  return client ? { name: client.name, ...(await extrasFor(client.id)) } : null;
+}
+
+export async function clientExtras(clientId: number): Promise<Omit<ClientExtras, "name">> {
+  await requireStaff("parlour.view");
+  return extrasFor(clientId);
+}
+
+/** A gift voucher's balance, or why it can't be used. */
+export async function checkVoucher(codeText: string): Promise<{ code: string; balance: number } | { error: string }> {
+  await requireStaff("parlour.edit");
+  const code = codeText.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const v = code ? await db.parlourVoucher.findUnique({ where: { code } }) : null;
+  if (!v) return { error: "No voucher with this code." };
+  if (v.expiresAt <= new Date()) return { error: "This voucher has expired." };
+  if (toNumber(v.balance) <= 0) return { error: "This voucher is used up." };
+  return { code: v.code, balance: toNumber(v.balance) };
+}
+
+const LineSchema = z
+  .array(z.object({ name: z.string().trim().min(1).max(120), price: z.number().min(0).max(1_000_000), qty: z.number().int().min(1).max(99), kind: z.enum(LINE_KINDS).default("SERVICE"), ref: z.number().int().optional() }))
+  .min(1)
+  .max(50);
+
+class BillError extends Error {}
 
 export async function createBill(_s: FormState, fd: FormData): Promise<FormState> {
   const me = await requireStaff("parlour.edit");
@@ -139,9 +228,6 @@ export async function createBill(_s: FormState, fd: FormData): Promise<FormState
   }
   const mode = String(fd.get("mode") ?? "");
   if (!(mode in PAY_MODES)) return { error: "Pick how the client paid." };
-  const t = billTotals(lines, Number(fd.get("discount")) || 0);
-  if (t.subtotal <= 0) return { error: "The bill total is zero." };
-  if (!me.role.isOwner && t.discount > (t.subtotal * me.role.maxDiscountPercent) / 100) return { error: `Your role can give at most ${me.role.maxDiscountPercent}% discount.` };
 
   const appointmentId = Number(fd.get("appointmentId")) || null;
   let clientId: number;
@@ -155,14 +241,74 @@ export async function createBill(_s: FormState, fd: FormData): Promise<FormState
     clientId = c.id;
   }
 
-  const bill = await db.$transaction(async (tx) => {
-    const b = await tx.parlourBill.create({
-      data: { clientId, appointmentId, subtotal: t.subtotal, discount: t.discount, total: t.total, mode, createdById: me.id, lines: { create: lines } },
+  // prices of plans and package sessions come from the database, never from the form
+  const now = new Date();
+  const extras = await extrasFor(clientId);
+  const plans = await db.parlourPlan.findMany({ where: { id: { in: lines.filter((l) => l.kind === "PACKAGE" || l.kind === "MEMBERSHIP").map((l) => l.ref ?? 0) }, isActive: true } });
+  const sessionsWanted = new Map<number, number>();
+  for (const l of lines) {
+    if (l.kind === "PACKAGE" || l.kind === "MEMBERSHIP") {
+      const p = plans.find((x) => x.id === l.ref && x.kind === l.kind);
+      if (!p) return { error: `${l.name} is no longer on sale.` };
+      Object.assign(l, { name: p.name, price: toNumber(p.price), qty: 1 });
+    } else if (l.kind === "PACKAGE_USE") {
+      const pk = extras.packages.find((x) => x.id === l.ref);
+      if (!pk) return { error: "That package has no sessions left or has expired." };
+      sessionsWanted.set(pk.id, (sessionsWanted.get(pk.id) ?? 0) + l.qty);
+      if (sessionsWanted.get(pk.id)! > pk.left) return { error: `${pk.name}: only ${pk.left} session(s) left.` };
+      l.price = 0;
+    } else if (l.kind === "VOUCHER") {
+      if (l.price < 100) return { error: "A gift voucher is at least ₹100." };
+      Object.assign(l, { name: "Gift voucher", qty: 1 });
+    }
+  }
+
+  // membership % off services: the client's own, or one bought on this very bill
+  const memberPercent = Math.max(extras.membership?.percent ?? 0, ...plans.filter((p) => p.kind === "MEMBERSHIP").map((p) => p.discountPercent ?? 0));
+  const voucherCodeText = String(fd.get("voucher") ?? "").trim();
+  const voucher = voucherCodeText ? await checkVoucher(voucherCodeText) : null;
+  if (voucher && "error" in voucher) return { error: `Gift voucher: ${voucher.error}` };
+  const settings = await getSettings();
+  const t = billTotals(lines, Number(fd.get("discount")) || 0, { memberPercent, gstRate: settings.parlour_gst_rate, gstInclusive: settings.parlour_gst_inclusive, voucherBalance: voucher?.balance });
+  if (t.subtotal <= 0 && !sessionsWanted.size) return { error: "The bill total is zero." };
+  if (!me.role.isOwner && t.discount > ((t.subtotal - t.memberDiscount) * me.role.maxDiscountPercent) / 100) return { error: `Your role can give at most ${me.role.maxDiscountPercent}% discount.` };
+
+  let billId: number;
+  try {
+    billId = await db.$transaction(async (tx) => {
+      const v = voucher ? await tx.parlourVoucher.findUnique({ where: { code: voucher.code }, select: { id: true } }) : null;
+      const b = await tx.parlourBill.create({
+        data: {
+          clientId, appointmentId, mode, createdById: me.id,
+          subtotal: t.subtotal, memberDiscount: t.memberDiscount, discount: t.discount,
+          gstRate: settings.parlour_gst_rate, gstInclusive: settings.parlour_gst_inclusive, gst: t.gst, total: t.total,
+          voucherId: t.voucherUsed > 0 ? v?.id : null, voucherUsed: t.voucherUsed,
+          lines: { create: lines.map((l) => ({ kind: l.kind ?? "SERVICE", name: l.name, price: l.price, qty: l.qty })) },
+        },
+      });
+      if (appointmentId) await tx.parlourAppointment.update({ where: { id: appointmentId }, data: { status: "DONE" } });
+      // checked again inside the transaction, so two bills at once can't overspend
+      if (v && t.voucherUsed > 0) {
+        const r = await tx.parlourVoucher.updateMany({ where: { id: v.id, balance: { gte: t.voucherUsed }, expiresAt: { gt: now } }, data: { balance: { decrement: t.voucherUsed } } });
+        if (!r.count) throw new BillError("The gift voucher's balance changed. Check it again.");
+      }
+      for (const [id, qty] of sessionsWanted) {
+        const cp = await tx.clientPlan.findUniqueOrThrow({ where: { id } });
+        const r = await tx.clientPlan.updateMany({ where: { id, sessionsUsed: { lte: (cp.sessions ?? 0) - qty } }, data: { sessionsUsed: { increment: qty } } });
+        if (!r.count) throw new BillError(`${cp.name}: not enough sessions left.`);
+      }
+      for (const l of lines) {
+        const p = plans.find((x) => x.id === l.ref && (l.kind === "PACKAGE" || l.kind === "MEMBERSHIP"));
+        if (p) await tx.clientPlan.create({ data: { clientId, planId: p.id, kind: p.kind, name: p.name, serviceId: p.serviceId, sessions: p.sessions, discountPercent: p.discountPercent, endsAt: validUntil(now, p.validDays), billId: b.id } });
+        if (l.kind === "VOUCHER") await tx.parlourVoucher.create({ data: { code: voucherCode(randomInt), amount: l.price, balance: l.price, expiresAt: validUntil(now, settings.parlour_voucher_days || 365), clientId, billId: b.id } });
+      }
+      return b.id;
     });
-    if (appointmentId) await tx.parlourAppointment.update({ where: { id: appointmentId }, data: { status: "DONE" } });
-    return b;
-  });
-  await audit({ staffId: me.id, action: "parlour.bill_created", entity: "parlour_bill", entityId: bill.id, clientId, changes: { total: toNumber(bill.total), mode } });
+  } catch (e) {
+    if (e instanceof BillError) return { error: e.message };
+    throw e;
+  }
+  await audit({ staffId: me.id, action: "parlour.bill_created", entity: "parlour_bill", entityId: billId, clientId, changes: { total: t.total, voucherUsed: t.voucherUsed, mode } });
   revalidatePath("/admin/parlour", "layout");
-  redirect(`/admin/print/parlour-bill/${bill.id}`);
+  redirect(`/admin/print/parlour-bill/${billId}`);
 }

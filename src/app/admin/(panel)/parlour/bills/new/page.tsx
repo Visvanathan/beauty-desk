@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { toNumber } from "@/lib/money";
 import { requireStaff } from "@/modules/team/access";
+import { getSettings } from "@/modules/settings/service";
 import { formatPhone } from "@/modules/crm/rules";
-import { servicePrice } from "@/modules/parlour/rules";
+import { clientExtras } from "@/modules/parlour/actions";
+import { servicePrice, type PlanKind } from "@/modules/parlour/rules";
 import { Card, PageHeader } from "@/components/ui";
 import { BillForm } from "./bill-form";
 
@@ -15,7 +18,12 @@ export default async function NewParlourBillPage({ searchParams }: PageProps<"/a
   const appointmentId = Number((await searchParams).appointment) || null;
   const appointment = appointmentId ? await db.parlourAppointment.findUnique({ where: { id: appointmentId }, include: { client: true, service: true, bill: { select: { id: true } } } }) : null;
   if (appointmentId && (!appointment || appointment.status !== "BOOKED" || appointment.bill)) notFound();
-  const services = await db.parlourService.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
+  const [services, plans, settings, extras] = await Promise.all([
+    db.parlourService.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
+    db.parlourPlan.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
+    getSettings(),
+    appointment ? clientExtras(appointment.clientId) : null,
+  ]);
 
   return (
     <>
@@ -23,8 +31,15 @@ export default async function NewParlourBillPage({ searchParams }: PageProps<"/a
       <Card className="max-w-2xl">
         <BillForm
           services={services.map((s) => ({ id: s.id, name: s.name, price: servicePrice(s).price }))}
-          appointment={appointment && { id: appointment.id, client: `${appointment.client.name} · ${formatPhone(appointment.client.phone)}`, line: { name: appointment.service.name, price: servicePrice(appointment.service).price, qty: 1 } }}
+          plans={plans.map((p) => ({ id: p.id, kind: p.kind as PlanKind, name: p.name, price: toNumber(p.price), discountPercent: p.discountPercent }))}
+          appointment={appointment && extras && {
+            id: appointment.id,
+            client: `${appointment.client.name} · ${formatPhone(appointment.client.phone)}`,
+            line: { kind: "SERVICE", ref: appointment.service.id, name: appointment.service.name, price: servicePrice(appointment.service).price, qty: 1 },
+            extras,
+          }}
           maxDiscountPercent={me.role.isOwner ? 100 : me.role.maxDiscountPercent}
+          gst={{ rate: settings.parlour_gst_rate, inclusive: settings.parlour_gst_inclusive }}
         />
       </Card>
     </>

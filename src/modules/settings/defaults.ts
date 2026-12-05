@@ -177,6 +177,16 @@ export const SETTING_DEFAULTS = {
   /** pause a classroom / hybrid student's online lessons while a fee is overdue by more than this many days (0 = never) */
   learning_pause_overdue_days: 0,
 
+  // ── Appointments (bills, vouchers, client marketing) ──
+  /** GST % on appointment bills (0 = no GST) */
+  parlour_gst_rate: 0,
+  /** service prices already include GST */
+  parlour_gst_inclusive: true,
+  /** gift vouchers sold on a bill can be used for this many days */
+  parlour_voucher_days: 365,
+  /** the message offered on the Marketing page; {name} becomes the client's first name */
+  parlour_marketing_message: "Hi {name}, we miss you at the salon! Come back this month and get 15% off any service. Reply to book.",
+
   // ── Features (switch whole areas on or off) ──
   feature_academy: true,
   feature_online_learning: true,

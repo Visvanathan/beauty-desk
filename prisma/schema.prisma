@@ -1380,6 +1380,8 @@ model Client {
   sessions     Session[]
   appointments ParlourAppointment[]
   bills        ParlourBill[]
+  plans        ClientPlan[]
+  vouchers     ParlourVoucher[]
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
 
@@ -1402,6 +1404,7 @@ model ParlourService {
   durationMin  Int                  @default(30)
   isActive     Boolean              @default(true)
   appointments ParlourAppointment[]
+  plans        ParlourPlan[]
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
 
@@ -1446,14 +1449,27 @@ model ParlourBill {
   client        Client              @relation(fields: [clientId], references: [id])
   appointmentId Int?                @unique
   appointment   ParlourAppointment? @relation(fields: [appointmentId], references: [id])
-  subtotal      Decimal             @db.Decimal(10, 2)
-  discount      Decimal             @default(0) @db.Decimal(10, 2)
-  total         Decimal             @db.Decimal(10, 2)
+  subtotal       Decimal             @db.Decimal(10, 2)
+  /// the client's membership % off services, taken automatically
+  memberDiscount Decimal             @default(0) @db.Decimal(10, 2)
+  discount       Decimal             @default(0) @db.Decimal(10, 2)
+  /// GST % when the bill was made (0 = no GST) and whether prices already included it
+  gstRate        Decimal             @default(0) @db.Decimal(5, 2)
+  gstInclusive   Boolean             @default(true)
+  gst            Decimal             @default(0) @db.Decimal(10, 2)
+  /// what the bill is worth, GST included
+  total          Decimal             @db.Decimal(10, 2)
+  /// part of the total paid with a gift voucher; the rest was paid by `mode`
+  voucherId      Int?
+  voucher        ParlourVoucher?     @relation("VoucherRedeemed", fields: [voucherId], references: [id])
+  voucherUsed    Decimal             @default(0) @db.Decimal(10, 2)
   /// CASH / UPI / CARD
-  mode          String              @db.VarChar(10)
-  createdById   Int?
-  lines         ParlourBillLine[]
-  createdAt     DateTime            @default(now())
+  mode           String              @db.VarChar(10)
+  createdById    Int?
+  lines          ParlourBillLine[]
+  plansSold      ClientPlan[]
+  vouchersSold   ParlourVoucher[]    @relation("VoucherSold")
+  createdAt      DateTime            @default(now())
 
   @@index([createdAt])
   @@index([clientId])
@@ -1464,6 +1480,8 @@ model ParlourBillLine {
   id     Int         @id @default(autoincrement())
   billId Int
   bill   ParlourBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  /// SERVICE, PACKAGE or MEMBERSHIP (sold), PACKAGE_USE (a session from a package, ₹0), VOUCHER (sold)
+  kind   String      @default("SERVICE") @db.VarChar(12)
   /// copied from the service, so later price changes don't alter old bills
   name   String      @db.VarChar(120)
   price  Decimal     @db.Decimal(10, 2)
@@ -1471,6 +1489,69 @@ model ParlourBillLine {
 
   @@index([billId])
   @@map("parlour_bill_lines")
+}
+
+/// Sold ahead on a bill: a PACKAGE (sessions of one service, e.g. 6 facials) or a MEMBERSHIP (% off services)
+model ParlourPlan {
+  id              Int             @id @default(autoincrement())
+  kind            String          @db.VarChar(12)
+  name            String          @db.VarChar(120)
+  price           Decimal         @db.Decimal(10, 2)
+  /// valid for this many days from the day it is sold
+  validDays       Int
+  /// packages: the service and how many sessions
+  serviceId       Int?
+  service         ParlourService? @relation(fields: [serviceId], references: [id])
+  sessions        Int?
+  /// memberships: % off every service
+  discountPercent Int?
+  isActive        Boolean         @default(true)
+  sold            ClientPlan[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@map("parlour_plans")
+}
+
+/// A package or membership a client bought. Name, sessions and % are copied, so editing the plan changes nothing already sold.
+model ClientPlan {
+  id              Int         @id @default(autoincrement())
+  clientId        Int
+  client          Client      @relation(fields: [clientId], references: [id])
+  planId          Int
+  plan            ParlourPlan @relation(fields: [planId], references: [id])
+  kind            String      @db.VarChar(12)
+  name            String      @db.VarChar(120)
+  serviceId       Int?
+  sessions        Int?
+  sessionsUsed    Int         @default(0)
+  discountPercent Int?
+  endsAt          DateTime
+  billId          Int
+  bill            ParlourBill @relation(fields: [billId], references: [id])
+  createdAt       DateTime    @default(now())
+
+  @@index([clientId, endsAt])
+  @@map("client_plans")
+}
+
+/// A gift voucher sold on a bill. Anyone with the code can use it until the balance or the date runs out.
+model ParlourVoucher {
+  id        Int           @id @default(autoincrement())
+  code      String        @unique @db.VarChar(12)
+  amount    Decimal       @db.Decimal(10, 2)
+  balance   Decimal       @db.Decimal(10, 2)
+  expiresAt DateTime
+  /// who bought it
+  clientId  Int
+  client    Client        @relation(fields: [clientId], references: [id])
+  billId    Int
+  bill      ParlourBill   @relation("VoucherSold", fields: [billId], references: [id])
+  usedOn    ParlourBill[] @relation("VoucherRedeemed")
+  createdAt DateTime      @default(now())
+
+  @@index([clientId])
+  @@map("parlour_vouchers")
 }
 
 // ───────────────────────── Attendance (Phase 7) ─────────────────────────
