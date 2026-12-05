@@ -5,7 +5,6 @@ import { formatINR, type DecimalLike } from "@/lib/money";
 import { ANNOUNCEMENT, NAV } from "@/content/site";
 import { BrandStyle } from "@/components/brand-style";
 import { Wordmark } from "@/components/wordmark";
-import { PixelReveal } from "@/components/pixel-reveal";
 import { cx } from "@/components/ui";
 
 // ───────────────────────── Shared styles ─────────────────────────
@@ -159,9 +158,6 @@ export function PublicFooter({ settings }: { settings: Settings }) {
             <p className="flex gap-3"><ClockIcon className="mt-0.5 size-5 shrink-0 text-accent" />{settings.hours}</p>
           </address>
         </div>
-      </div>
-      <div className={cx(container, "pb-10 lg:pb-14")}>
-        <PixelReveal src="/images/branzia.png" alt="Branzia" width={1200} height={213} className="block h-auto w-full" />
       </div>
       <div className="border-t border-line-dark">
         <div className={cx(container, "flex flex-wrap items-center justify-between gap-3 py-6 text-xs")}>
