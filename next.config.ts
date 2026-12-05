@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // the browser tests build into their own folder, so their test-database pages never mix with .next
+  ...(process.env.NEXT_DIST_DIR && { distDir: process.env.NEXT_DIST_DIR }),
   experimental: {
     // enables forbidden() / unauthorized() for permission checks
     authInterrupts: true,

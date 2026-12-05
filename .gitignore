@@ -52,5 +52,6 @@ next-env.d.ts
 
 # test output
 /test-results
+/.next-e2e
 /playwright-report
 /blob-report

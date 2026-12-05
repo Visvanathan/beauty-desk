@@ -424,15 +424,13 @@ AI_ASSISTANT_REDIRECT_ORIGINS=
 
 ## 16. Hosting
 
-Same as the E-Commerce project ([../E-Commerce/docs/DEPLOYMENT.md](../../E-Commerce/docs/DEPLOYMENT.md)):
+See [DEPLOYMENT.md](DEPLOYMENT.md):
 - Ubuntu 24.04 VPS, Node 22, PostgreSQL 17, nginx, Let's Encrypt
-- PM2 with `ecosystem.config.cjs`: `<academy>-web` (no crontab entries needed)
+- PM2 with `ecosystem.config.cjs`: `beautydesk-web` (no crontab entries needed for the app)
 - HTTPS is **required**: session cookies are `Secure`
 - nginx: `client_max_body_size 50m` for assignment videos and documents
 - Daily `pg_dump` and a copy of `storage/private`
 - Vercel only for a public demo (files lost on deploy)
-
-`docs/DEPLOYMENT.md` for the academy is written in Phase 15.
 
 ---
 
