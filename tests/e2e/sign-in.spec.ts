@@ -26,3 +26,19 @@ test("client: phone and password open the portal", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/portal/);
 });
+
+test("staff app: the profile QR code pairs a phone once", async ({ page, request }) => {
+  await staffSignIn(page);
+  await page.goto("/admin/profile");
+  await page.getByRole("button", { name: "Show QR code" }).click();
+  await expect(page.getByAltText("QR code to sign in to the staff app")).toHaveAttribute("src", /^data:image\/png/);
+  await expect(page.getByText(/Expires in [12]:\d\d/)).toBeVisible();
+
+  // the same code the QR holds, as the app would post it
+  const code = (await page.locator("p.font-mono").textContent())!.trim();
+  const first = await request.post("/api/app/pair", { data: { code, device: "Test phone" } });
+  expect(first.status()).toBe(200);
+  expect((await first.json()).token).toBeTruthy();
+  const again = await request.post("/api/app/pair", { data: { code } });
+  expect(again.status()).toBe(422);
+});

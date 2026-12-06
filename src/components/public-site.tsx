@@ -6,6 +6,7 @@ import { ANNOUNCEMENT, NAV } from "@/content/site";
 import { BrandStyle } from "@/components/brand-style";
 import { Wordmark } from "@/components/wordmark";
 import { cx } from "@/components/ui";
+import { WhatsAppChat } from "@/components/whatsapp-chat";
 
 // ───────────────────────── Shared styles ─────────────────────────
 
@@ -98,6 +99,7 @@ export function PublicHeader({ settings }: { settings: Settings }) {
 
 export function PublicFooter({ settings }: { settings: Settings }) {
   const phone = settings.mobile.replace(/[^\d+]/g, "");
+  const wa = settings.whatsapp.replace(/\D/g, "");
   const socials = [
     ["Instagram", settings.instagram_url],
     ["Facebook", settings.facebook_url],
@@ -165,6 +167,7 @@ export function PublicFooter({ settings }: { settings: Settings }) {
           <Link className={linkCls} href="/policies/data-deletion">Data and privacy requests</Link>
         </div>
       </div>
+      {wa && <WhatsAppChat number={wa} name={settings.academy_name} salon={settings.feature_parlour} />}
     </footer>
   );
 }

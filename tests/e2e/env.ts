@@ -1,6 +1,6 @@
 /** Settings shared by the Playwright config, its global setup and the tests. */
 
-export const E2E_PORT = 3100;
+export const E2E_PORT = Number(process.env.E2E_PORT) || 3100;
 
 export const OWNER = { email: "owner@e2e.test", password: "e2e-owner-pass" };
 

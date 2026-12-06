@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { publicOrigin, redirectAllowed } from "@/modules/ai/oauth";
-import { formatCode, normaliseCode } from "@/modules/mobile/pairing";
+import { formatCode, normaliseCode, pairingLink } from "@/modules/mobile/pairing";
 import { bearer } from "@/lib/auth/app-token";
 
 describe("AI assistant redirect URIs", () => {
@@ -42,6 +42,12 @@ describe("staff app pairing and bearer token", () => {
   it("ignores case, spaces and dashes in the pairing code", () => {
     expect(normaliseCode(" k7qm-2xpa ")).toBe("K7QM2XPA");
     expect(formatCode("K7QM2XPA")).toBe("K7QM-2XPA");
+  });
+  it("puts the code and the site in the QR deep link", () => {
+    expect(pairingLink("K7QM-2XPA", "https://academy.example")).toBe("beautydesk://pair?code=K7QM2XPA&host=https%3A%2F%2Facademy.example");
+    process.env.ACADEMY_APP_SCHEME = "glowacademy";
+    expect(pairingLink("K7QM-2XPA", "http://localhost:3000")).toBe("glowacademy://pair?code=K7QM2XPA&host=http%3A%2F%2Flocalhost%3A3000");
+    delete process.env.ACADEMY_APP_SCHEME;
   });
   it("reads only a well-formed bearer token", () => {
     const token = "a".repeat(43);

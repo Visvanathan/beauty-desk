@@ -19,6 +19,15 @@ export function formatCode(code: string) {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
+/**
+ * What the QR on the profile page holds: `beautydesk://pair?code=K7QM2XPA&host=https://…`.
+ * The app reads the code and the site from it and posts the code to {host}/api/app/pair.
+ */
+export function pairingLink(code: string, site: string) {
+  const scheme = process.env.ACADEMY_APP_SCHEME?.trim() || "beautydesk";
+  return `${scheme}://pair?code=${normaliseCode(code)}&host=${encodeURIComponent(site)}`;
+}
+
 /** A new code for this staff member; any older unused code stops working. Returns the plain code once. */
 export async function createPairingCode(staffId: number) {
   const code = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");

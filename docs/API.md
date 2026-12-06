@@ -97,7 +97,7 @@ Rate limits (copied `rate-limit.ts`): `sendOtp` 3 per 10 minutes per phone and 1
 
 ## 7. Mobile app API (staff app)
 
-`/api/app/*`, adapted from the E-Commerce project. The app is paired from Admin → Profile → Staff app (a one-time code for 2 minutes) and then sends `Authorization: Bearer <token>`: a staff session with method `APP`, shown in My devices, kept signed in for 60 days after it was last used. Every endpoint checks the role's permissions, branches and "own records only"; writes go through the dashboard's own Server Actions, so the same rules, audit log and messages apply. JSON in and out; times are ISO strings, money is rupees.
+`/api/app/*`, adapted from the E-Commerce project. The app is paired from Admin → Profile → Staff app: a one-time code for 2 minutes, shown as a QR code (`{ACADEMY_APP_SCHEME}://pair?code=K7QM2XPA&host={site}`, scheme `beautydesk` by default) and as text to type. The app scans it, reads `host` and posts `code` there and then sends `Authorization: Bearer <token>`: a staff session with method `APP`, shown in My devices, kept signed in for 60 days after it was last used. Every endpoint checks the role's permissions, branches and "own records only"; writes go through the dashboard's own Server Actions, so the same rules, audit log and messages apply. JSON in and out; times are ISO strings, money is rupees.
 
 | Endpoint | Method | Purpose |
 |---|---|---|

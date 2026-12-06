@@ -19,7 +19,7 @@ export const SETTING_DEFAULTS = {
   owner_name: "",
   mobile: "+91 73587 20104",
   office_phone: "",
-  whatsapp: "919000000000",
+  whatsapp: "917358720104",
   email: "info@branzia.app",
   gstin: "",
   address: "12, Main Road, Demo City, Tamil Nadu 600001",

@@ -411,7 +411,7 @@ WHATSAPP_OTP_TEMPLATE=otp
 # Push notifications (Firebase service account JSON path)
 FCM_CREDENTIALS_PATH=
 
-# Staff app deep-link scheme for pairing: <scheme>://pair?code=...
+# Staff app deep-link scheme in the pairing QR: <scheme>://pair?code=...&host=...
 ACADEMY_APP_SCHEME=beautydesk
 
 # AI assistant: extra allowed OAuth redirect origins, comma separated
